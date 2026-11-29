@@ -14,7 +14,7 @@ import {
 // HU-50: el pedido de un solo día sigue aceptándose con los campos sueltos de siempre, y el de
 // varios días trae `dias`. Las dos formas llegan al servicio como la misma lista de días.
 
-const contacto = { nombre: 'Ana', telefono: '3511234567', correo: 'ana@example.com' };
+const contacto = { nombre: 'Ana', telefono: '+5493516123456', correo: 'ana@example.com' };
 const unDia = (fecha: string) => ({
   fecha,
   cantidadPersonas: 40,
