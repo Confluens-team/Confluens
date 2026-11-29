@@ -21,7 +21,7 @@ No leas esta carpeta entera. Abrí solo lo que la tarea necesita.
 |---|---|
 | Escribir cualquier código | `/AGENTS.md` (raíz) + `producto/dominio.md` |
 | Crear archivos, nombrar cosas o correr comandos | + `tecnico/convenciones.md` |
-| Implementar una historia del sprint en curso | + el `producto/sprint-0X.md` del sprint en curso. El Sprint 6 (20/11 al 04/12) todavía no tiene archivo: su alcance propuesto está en `producto/sprint-05.md`, «Lo que no entra» |
+| Implementar una historia del sprint en curso | + `producto/sprint-06.md` |
 | Tocar el modelo de datos o los enums | + `tecnico/modelo-datos.md` |
 | Cargar datos de prueba o precios | + `negocio/tarifario-2026.md` |
 | Entender por qué algo está hecho así | + `tecnico/adr/` |
@@ -43,6 +43,7 @@ docs/
 │   ├── sprint-03.md             Las 9 historias del Sprint 3, cerrado. Se conserva como referencia.
 │   ├── sprint-04.md             Las historias del Sprint 4, cerrado. Se conserva como referencia.
 │   ├── sprint-05.md             El Sprint 5, cerrado el 20/11/2026: alcance, criterios y lo que queda.
+│   ├── sprint-06.md             El Sprint 6 (en curso, último): propuesta con el arrastre de los anteriores.
 │   └── pendientes.md            Lo que todavía no definió el cliente. Qué NO asumir.
 ├── tecnico/
 │   ├── arquitectura.md          Monorepo, capas y límites entre workspaces.

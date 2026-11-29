@@ -9,7 +9,8 @@ Total: 53 historias · 244 + 6 story points\* · 6 historias sin estimar (HU-48 
 > **Al cierre del Sprint 5 (20/11/2026):** el PO estimó HU-54 y HU-55 en 5 puntos cada una y HU-56 en
 > 8 (14/11/2026). Entraron al Sprint 5 HU-50, HU-54, HU-55 y HU-56; HU-34 pasó al Sprint 6; HU-18 y
 > HU-22 salieron del Sprint 4 y HU-43 no entró en el 5, y las tres siguen sin sprint. HU-50 está
-> construida y se estima en la Planning. Detalle en `sprint-05.md`.
+> construida y se estima en la Planning. Detalle en `sprint-05.md`; la propuesta del Sprint 6, con lo que
+> quedó de los anteriores, en `sprint-06.md`.
 
 > **Cambios por la reunión con el cliente del 05/11/2026** (validados por el PO el 06/11/2026; las
 > reglas están en `dominio.md`, con la marca «Reunión 05/11/2026 → HU-xx»):
