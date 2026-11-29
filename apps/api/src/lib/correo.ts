@@ -33,7 +33,9 @@ export async function enviarCorreo(correo: Correo): Promise<void> {
     method: 'POST',
     headers: { Authorization: `Bearer ${clave}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      from: process.env['CORREO_REMITENTE'] ?? REMITENTE_POR_DEFECTO,
+      // `||` y no `??`: en el .env la variable suele quedar vacía (CORREO_REMITENTE=), y un remitente
+      // vacío hace que Resend rechace el envío.
+      from: process.env['CORREO_REMITENTE'] || REMITENTE_POR_DEFECTO,
       to: correo.para,
       subject: correo.asunto,
       text: correo.texto,
