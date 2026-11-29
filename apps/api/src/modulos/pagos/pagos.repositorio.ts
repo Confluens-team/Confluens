@@ -127,6 +127,22 @@ export async function buscarMedioPagoPorId(id: number, tx: Prisma.TransactionCli
   return tx.medioPago.findUnique({ where: { id } });
 }
 
+// HU-39 del backlog: baja lógica o reactivación, auditada en la misma transacción. La baja es un
+// cambio sensible (REGLAS_SENSIBLES de shared, campo `activo`). Los pagos ya registrados siguen
+// apuntando al medio: solo deja de ofrecerse y de aceptarse en los cobros nuevos.
+export async function cambiarEstadoMedioPago(
+  id: number,
+  activo: boolean,
+  tx: Prisma.TransactionClient = prisma,
+) {
+  return enTransaccion(tx, async (t) => {
+    const anterior = await t.medioPago.findUniqueOrThrow({ where: { id } });
+    const medio = await t.medioPago.update({ where: { id }, data: { activo } });
+    await registrarAuditoria(t, { entidad: 'MedioPago', entidadId: id, anterior, nuevo: medio });
+    return medio;
+  });
+}
+
 // Los pagos ya registrados referencian el medio por id: siguen apuntando a él y muestran el nombre
 // nuevo. Desde HU-53 solo se modifica el nombre.
 export async function modificarMedioPago(
@@ -281,6 +297,7 @@ export type PagosRepositorio = {
   crearMedioPago: typeof crearMedioPago;
   buscarMedioPagoPorId: typeof buscarMedioPagoPorId;
   modificarMedioPago: typeof modificarMedioPago;
+  cambiarEstadoMedioPago: typeof cambiarEstadoMedioPago;
   crear: typeof crear;
   confirmarPresupuestoYReservar: typeof confirmarPresupuestoYReservar;
   marcarCobrado: typeof marcarCobrado;
