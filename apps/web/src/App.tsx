@@ -18,8 +18,10 @@ import { AccesoCliente } from '@/paginas/auth/AccesoCliente';
 import { IniciarSesion } from '@/paginas/auth/IniciarSesion';
 import { OlvideContrasena } from '@/paginas/auth/OlvideContrasena';
 import { RestablecerContrasena } from '@/paginas/auth/RestablecerContrasena';
+import { VerificarCelular } from '@/paginas/auth/VerificarCelular';
 import { PanelInterno } from '@/paginas/panel/PanelInterno';
 import { CotizarEvento, type ResultadoCotizacion } from '@/paginas/presupuestos/CotizarEvento';
+import { leerDestino, olvidarDestino, recordarDestino } from '@/lib/destino-tras-ingreso';
 import { ConsultaRecibida } from '@/paginas/presupuestos/ConsultaRecibida';
 import { PresupuestoEstimado } from '@/paginas/presupuestos/PresupuestoEstimado';
 import { Landing } from '@/paginas/solicitudes/Landing';
@@ -28,6 +30,8 @@ import { Landing } from '@/paginas/solicitudes/Landing';
 //   /             landing pública
 //   /cotizar      cotizador del cliente registrado (?salon=<id> lo preselecciona)
 //   /presupuesto  presupuesto recién generado (viaja en el state de la navegación)
+//   /verificar-celular  código para verificar el celular del cliente (ADR 0015); mientras no lo
+//                 verifica, cualquier otra ruta lo trae acá
 //   /acceso       login del personal
 //   /olvide-contrasena       pide el enlace para restablecer la contraseña (cliente y personal)
 //   /restablecer-contrasena  pantalla del enlace del correo (?token=)
@@ -70,11 +74,18 @@ function SitioPublico({ sesionCliente }: { sesionCliente: Sesion | null }) {
   const salonDelAcceso = acceso.abierto ? acceso.salonId : pedido?.salonId;
   function cerrarAcceso() {
     setAcceso({ abierto: false });
+    olvidarDestino();
     if (pedido?.pedirAcceso) navigate(location.pathname, { replace: true, state: null });
   }
 
-  const irACotizar = (salonId?: number) =>
-    navigate(salonId ? `/cotizar?salon=${salonId}` : '/cotizar');
+  const rutaCotizar = (salonId?: number) => (salonId ? `/cotizar?salon=${salonId}` : '/cotizar');
+  const irACotizar = (salonId?: number) => navigate(rutaCotizar(salonId));
+
+  // Con el acceso abierto se recuerda a dónde va después de ingresar: si tiene que verificar el
+  // celular, la verificación lo lleva ahí al terminar (lib/destino-tras-ingreso.ts).
+  useEffect(() => {
+    if (accesoAbierto) recordarDestino(rutaCotizar(salonDelAcceso));
+  }, [accesoAbierto, salonDelAcceso]);
 
   // "Consultá para hacer tu evento": con la sesión del cliente va directo al cotizador; si no,
   // abre el modal y sigue al cotizador al ingresar.
@@ -119,8 +130,12 @@ function SitioPublico({ sesionCliente }: { sesionCliente: Sesion | null }) {
       <AccesoCliente
         abierto={accesoAbierto}
         onCerrar={cerrarAcceso}
-        onIngreso={() => {
+        onIngreso={(sesion) => {
           setAcceso({ abierto: false });
+          // ADR 0015: con el celular sin verificar no se navega acá; la verificación lo lleva al
+          // destino recordado al terminar. Navegar en este momento pisaba ese destino.
+          if (sesion.celularVerificado === false) return;
+          olvidarDestino();
           irACotizar(salonDelAcceso);
         }}
         onOlvido={() => {
@@ -225,13 +240,47 @@ function RutaRestablecerContrasena() {
   );
 }
 
+// ADR 0015: el cliente con el celular sin verificar tiene su propia ruta, /verificar-celular, y
+// cualquier otra lo manda ahí recordando a dónde iba (por ejemplo /cotizar?salon=2). Al verificarlo,
+// la sesión en cache cambia y esta ruta lo lleva a donde iba. «Salir» solo cierra la sesión: sin
+// sesión, esta misma ruta lo devuelve a la landing. Esperar al onSuccess de cerrar() para navegar no
+// servía: al vaciarse la sesión la pantalla se desmontaba antes y la navegación nunca ocurría.
+const RUTA_VERIFICAR_CELULAR = '/verificar-celular';
+
+function PedirVerificacion() {
+  const { pathname, search } = useLocation();
+  // Si ingresó desde el acceso del sitio («Cotizá»), va a donde iba el acceso y no a la landing.
+  const volverA = leerDestino() ?? pathname + search;
+  return <Navigate to={RUTA_VERIFICAR_CELULAR} replace state={{ volverA }} />;
+}
+
+function RutaVerificarCelular({ sesionCliente }: { sesionCliente: Sesion | null }) {
+  const volverA = (useLocation().state as { volverA?: string } | null)?.volverA;
+  const { mutate: cerrar } = useCerrarSesion();
+  const pendiente = sesionCliente?.celularVerificado === false;
+  // Verificó (o salió): el destino recordado ya se usó.
+  useEffect(() => {
+    if (!pendiente) olvidarDestino();
+  }, [pendiente]);
+
+  if (!sesionCliente) return <Navigate to="/" replace />;
+  if (sesionCliente.celularVerificado !== false) {
+    return <Navigate to={volverA ?? '/cotizar'} replace />;
+  }
+  return <VerificarCelular onSalir={() => cerrar()} />;
+}
+
 export default function App() {
   const { data: sesion, isLoading } = useSesion();
+  const { pathname } = useLocation();
   const sesionCliente = sesion?.rol === 'CLIENTE' ? sesion : null;
 
   // Mientras se resuelve GET /auth/yo no se sabe todavía si hay sesión: decidir la ruta antes
   // causaría un parpadeo (login → panel) en cada recarga para quien sí tiene sesión vigente.
   if (isLoading) return <PantallaDeCarga />;
+  if (sesionCliente?.celularVerificado === false && pathname !== RUTA_VERIFICAR_CELULAR) {
+    return <PedirVerificacion />;
+  }
 
   return (
     <>
@@ -243,6 +292,10 @@ export default function App() {
           <Route path="presupuesto" element={<RutaPresupuesto sesionCliente={sesionCliente} />} />
         </Route>
 
+        <Route
+          path="verificar-celular"
+          element={<RutaVerificarCelular sesionCliente={sesionCliente} />}
+        />
         <Route path="acceso" element={<RutaAcceso sesion={sesion} />} />
         <Route path="olvide-contrasena" element={<RutaOlvideContrasena />} />
         <Route path="restablecer-contrasena" element={<RutaRestablecerContrasena />} />

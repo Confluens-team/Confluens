@@ -1,5 +1,7 @@
 import type {
+  CambiarCelular,
   CambiarMiContrasena,
+  CodigoEnviado,
   Credenciales,
   PerfilCliente,
   RegistroCliente,
@@ -7,6 +9,7 @@ import type {
   RestablecerContrasena,
   Sesion,
   SolicitarRestablecimiento,
+  VerificarCelular,
 } from '@confluens/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -149,5 +152,52 @@ export function useCambiarMiContrasena() {
     onSuccess: (sesion) => {
       queryClient.setQueryData(CLAVE_SESION, sesion);
     },
+  });
+}
+
+// Verificación del celular del cliente con Bird Verify (ADR 0015). ---------------------------------
+
+// Manda el código al celular de la ficha (WhatsApp o SMS) y devuelve a qué número.
+export function usePedirCodigoCelular() {
+  return useMutation({
+    mutationFn: async () => {
+      const respuesta = await apiFetch<RespuestaExito<CodigoEnviado>>('/auth/celular/codigo', {
+        method: 'POST',
+      });
+      return respuesta.data;
+    },
+  });
+}
+
+// Con el código correcto la API devuelve la sesión con `celularVerificado: true`: al escribirla en
+// cache, App deja pasar al cliente a donde iba.
+export function useVerificarCelular() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (datos: VerificarCelular) => {
+      const respuesta = await apiFetch<RespuestaExito<Sesion>>('/auth/celular/verificar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(datos),
+      });
+      return respuesta.data;
+    },
+    onSuccess: (sesion) => {
+      queryClient.setQueryData(CLAVE_SESION, sesion);
+    },
+  });
+}
+
+// Corrige el número antes de verificarlo. El perfil cacheado tenía el número viejo.
+export function useCambiarCelular() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (datos: CambiarCelular) =>
+      apiFetch<void>('/auth/celular', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(datos),
+      }),
+    onSuccess: () => queryClient.removeQueries({ queryKey: ['perfil-cliente'] }),
   });
 }
