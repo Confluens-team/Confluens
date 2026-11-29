@@ -1,4 +1,4 @@
-import type { CrearServicio, ModificarServicio } from '@confluens/shared';
+import type { CrearServicio, FiltrosServicios, ModificarServicio, Rol } from '@confluens/shared';
 
 import { borrarFotoReemplazada } from '../../lib/cloudinary.js';
 import { ErrorApi } from '../../lib/errores.js';
@@ -6,9 +6,15 @@ import { comoConflictoSiYaExiste } from '../../lib/prisma-errores.js';
 import * as serviciosRepositorioReal from './servicios.repositorio.js';
 import type { ServiciosRepositorio } from './servicios.repositorio.js';
 
-// Sin lógica de negocio en el listado (mismo criterio que salones.servicio.ts en HU-01): es un
-// catálogo de consulta, no hay reglas RN-xx sobre qué se lista.
-export async function listarServicios(repo: ServiciosRepositorio = serviciosRepositorioReal) {
+// Sin parámetros, solo los activos: es lo que ofrecen el cotizador y el panel al presupuestar. Con
+// incluirInactivos, también los dados de baja (HU-35 del backlog), pero solo para el personal: el
+// cliente usa este listado en el cotizador (C5 de HU-48) y un servicio dado de baja no se le ofrece.
+export async function listarServicios(
+  { incluirInactivos }: FiltrosServicios = {},
+  rol?: Rol,
+  repo: ServiciosRepositorio = serviciosRepositorioReal,
+) {
+  if (incluirInactivos && rol !== undefined && rol !== 'CLIENTE') return repo.listarTodos();
   return repo.listarActivos();
 }
 
@@ -84,4 +90,19 @@ export async function modificarServicio(
     () => repo.modificar(id, datos),
     `Ya existe un servicio con el nombre "${datos.nombre}"`,
   );
+}
+
+// HU-35 del backlog: baja lógica (activo: false) o reactivación (activo: true) de un servicio. 404
+// si no existe. Repetir el estado que ya tiene no es un error, pero tampoco escribe: no deja un
+// cambio vacío en la auditoría.
+export async function cambiarEstadoServicio(
+  id: number,
+  activo: boolean,
+  repo: ServiciosRepositorio = serviciosRepositorioReal,
+) {
+  const servicio = await repo.buscarPorId(id);
+  if (!servicio) throw ErrorApi.noEncontrado('No existe el servicio indicado');
+  if (servicio.activo === activo) return servicio;
+
+  return repo.cambiarEstado(id, activo);
 }
