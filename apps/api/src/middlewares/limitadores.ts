@@ -73,3 +73,13 @@ export const limitadorEscrituras: RateLimitRequestHandler = crearLimitador(
   15 * MINUTO,
   'Demasiadas solicitudes seguidas. Esperá unos minutos y volvé a probar.',
 );
+
+/**
+ * Pedido del código de verificación del celular (ADR 0015): cada código cuesta. El mismo tope que
+ * aplica Bird por número (5 por hora), acá por IP, para que un script no gaste el saldo.
+ */
+export const limitadorCodigoCelular: RateLimitRequestHandler = crearLimitador(
+  5,
+  60 * MINUTO,
+  'Pediste muchos códigos seguidos. Esperá unos minutos y probá de nuevo.',
+);

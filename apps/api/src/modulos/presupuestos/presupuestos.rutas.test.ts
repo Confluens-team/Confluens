@@ -107,6 +107,7 @@ const clienteFixture = {
   apellido: null,
   telefono: '+54 9 351 555-1234',
   correo: 'marina@example.com',
+  celularVerificadoEn: null,
   activo: true,
   usuarioId: null,
   etiquetaId: null,

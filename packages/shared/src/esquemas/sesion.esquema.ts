@@ -131,12 +131,42 @@ export type Credenciales = z.infer<typeof esquemaCredenciales>;
 // creadoEn/actualizadoEn): el JWT ya contiene todo lo que un request autenticado
 // necesita para decidir permisos, así que no hace falta volver a consultar la base
 // en cada request protegido.
+//
+// `celularVerificado` viene solo en la sesión de un CLIENTE (ADR 0015): con `false`, la web muestra
+// la pantalla del código y la API le rechaza todo lo demás. No viaja en el JWT: se lee de la base en
+// cada pedido, igual que el rol vigente.
 export const esquemaSesion = z.object({
   id: esquemaId,
   email: z.email(),
   rol: esquemaRol,
+  celularVerificado: z.boolean().optional(),
 });
 export type Sesion = z.infer<typeof esquemaSesion>;
+
+// Verificación del celular del cliente con Bird Verify (ADR 0015).
+// Respuesta de POST /auth/celular/codigo: a qué número se mandó el código, para mostrárselo.
+export const esquemaCodigoEnviado = z.object({ celular: z.string().min(1) });
+export type CodigoEnviado = z.infer<typeof esquemaCodigoEnviado>;
+
+// Body de POST /auth/celular/verificar: el código de 6 dígitos que llegó por WhatsApp o SMS. Se
+// aceptan espacios o guiones al copiarlo, y se sacan antes de validar.
+export const esquemaVerificarCelular = z.object({
+  codigo: z
+    .string()
+    .transform((texto) => texto.replace(/[\s-]/g, ''))
+    .pipe(
+      z
+        .string()
+        .min(1, { error: 'Ingresá el código que te llegó', abort: true })
+        .regex(/^\d{6}$/, { error: 'El código tiene 6 dígitos' }),
+    ),
+});
+export type VerificarCelular = z.infer<typeof esquemaVerificarCelular>;
+
+// Body de PATCH /auth/celular: el cliente corrige su número antes de verificarlo (por ejemplo, si
+// se equivocó al registrarse). Mismas reglas que el registro.
+export const esquemaCambiarCelular = z.object({ telefono: esquemaCelular });
+export type CambiarCelular = z.infer<typeof esquemaCambiarCelular>;
 
 // Body de POST /auth/registro: alta de cuenta del Cliente desde la landing, para acceder al
 // cotizador con precios. Mensajes en español por la misma razón que esquemaCredenciales: es un

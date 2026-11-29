@@ -1,29 +1,39 @@
 import {
+  esquemaCambiarCelular,
   esquemaCambiarMiContrasena,
+  esquemaCodigoEnviado,
   esquemaCredenciales,
   esquemaPerfilCliente,
   esquemaRegistroCliente,
   esquemaRestablecerContrasena,
   esquemaSesion,
   esquemaSolicitarRestablecimiento,
+  esquemaVerificarCelular,
 } from '@confluens/shared';
 import { Router } from 'express';
 import { z } from 'zod';
 
 import { registroOpenApi } from '../../docs/openapi.js';
 import { asincrono } from '../../lib/asincrono.js';
-import { autenticar } from '../../middlewares/autenticar.js';
+import { autenticar, autenticarSinCelular } from '../../middlewares/autenticar.js';
 import { autorizar } from '../../middlewares/autorizar.js';
-import { limitadorCredenciales, limitadorRegistro } from '../../middlewares/limitadores.js';
+import {
+  limitadorCodigoCelular,
+  limitadorCredenciales,
+  limitadorRegistro,
+} from '../../middlewares/limitadores.js';
 import { validar } from '../../middlewares/validar.js';
 import {
+  cambiarCelular,
   cambiarContrasena,
   login,
   logout,
   olvidoContrasena,
+  pedirCodigoCelular,
   perfil,
   registro,
   restablecer,
+  verificarCelular,
   yo,
 } from './auth.controlador.js';
 
@@ -157,6 +167,58 @@ registroOpenApi.registerPath({
   },
 });
 
+registroOpenApi.registerPath({
+  method: 'post',
+  path: '/auth/celular/codigo',
+  tags: ['Auth'],
+  summary: 'Manda el código de verificación al celular del cliente, por WhatsApp o SMS (ADR 0015)',
+  responses: {
+    200: {
+      description: 'Código enviado; devuelve el número al que se mandó',
+      content: { 'application/json': { schema: z.object({ data: esquemaCodigoEnviado }) } },
+    },
+    401: { description: 'Sin sesión' },
+    403: { description: 'La sesión no es de un Cliente' },
+    422: { description: 'El celular ya está verificado, o Bird no acepta ese número' },
+    429: { description: 'Demasiados códigos pedidos (por IP o el tope de Bird por número)' },
+  },
+});
+
+registroOpenApi.registerPath({
+  method: 'post',
+  path: '/auth/celular/verificar',
+  tags: ['Auth'],
+  summary: 'Chequea el código y marca el celular del cliente como verificado (ADR 0015)',
+  request: { body: { content: { 'application/json': { schema: esquemaVerificarCelular } } } },
+  responses: {
+    200: {
+      description: 'Celular verificado; devuelve la sesión con celularVerificado: true',
+      content: { 'application/json': { schema: z.object({ data: esquemaSesion }) } },
+    },
+    400: { description: 'El código no tiene 6 dígitos' },
+    401: { description: 'Sin sesión' },
+    403: { description: 'La sesión no es de un Cliente' },
+    422: { description: 'Código incorrecto, vencido o con los intentos agotados' },
+    429: { description: 'Demasiados intentos (H2)' },
+  },
+});
+
+registroOpenApi.registerPath({
+  method: 'patch',
+  path: '/auth/celular',
+  tags: ['Auth'],
+  summary: 'Corrige el celular del cliente mientras no está verificado (ADR 0015)',
+  request: { body: { content: { 'application/json': { schema: esquemaCambiarCelular } } } },
+  responses: {
+    204: { description: 'Celular cambiado; sigue sin verificar' },
+    400: { description: 'No es un celular válido' },
+    401: { description: 'Sin sesión' },
+    403: { description: 'La sesión no es de un Cliente' },
+    409: { description: 'Ya existe una cuenta con ese celular' },
+    422: { description: 'El celular ya está verificado' },
+  },
+});
+
 export const rutasAuth = Router();
 
 // H2 de la auditoría de seguridad: los limitadores van antes de validar() para que el tope corte
@@ -168,7 +230,8 @@ rutasAuth.post(
   asincrono(login),
 );
 rutasAuth.post('/logout', asincrono(logout));
-rutasAuth.get('/yo', autenticar, yo);
+// autenticarSinCelular: el cliente sin verificar también tiene que saber que tiene sesión.
+rutasAuth.get('/yo', autenticarSinCelular, yo);
 rutasAuth.post(
   '/registro',
   limitadorRegistro,
@@ -195,4 +258,27 @@ rutasAuth.post(
   limitadorCredenciales,
   validar({ body: esquemaRestablecerContrasena }),
   asincrono(restablecer),
+);
+
+// Verificación del celular (ADR 0015): son las únicas rutas que un cliente sin verificar puede usar.
+const clienteSinVerificar = [autenticarSinCelular, autorizar('CLIENTE')] as const;
+rutasAuth.post(
+  '/celular/codigo',
+  limitadorCodigoCelular,
+  ...clienteSinVerificar,
+  asincrono(pedirCodigoCelular),
+);
+rutasAuth.post(
+  '/celular/verificar',
+  limitadorCredenciales,
+  ...clienteSinVerificar,
+  validar({ body: esquemaVerificarCelular }),
+  asincrono(verificarCelular),
+);
+rutasAuth.patch(
+  '/celular',
+  limitadorCredenciales,
+  ...clienteSinVerificar,
+  validar({ body: esquemaCambiarCelular }),
+  asincrono(cambiarCelular),
 );
