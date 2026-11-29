@@ -8,6 +8,7 @@ todos aprobados por la cátedra, más la **entrevista con el Responsable de Even
 que redefinió el canal público, la vigencia del presupuesto, el IVA y la política de precios, y la
 **reunión con el cliente del 05/11/2026** (validada por el PO el 06/11/2026), que cambió los roles,
 la factura, el saldo, el recálculo, el incremento de precios y los eventos de varios días.
+Actualizado al cierre del Sprint 5 (20/11/2026), con lo que está en `main` desde el 19/11/2026.
 Donde este archivo contradiga a un documento anterior, vale este archivo.
 
 **Decidido, todavía sin construir.** Las reglas de la reunión del 05/11/2026 que el código todavía
@@ -114,22 +115,27 @@ Definido en la entrevista del 24/09/2026. Es el recorrido completo que hace el c
    personal. No se pidió validación de correo; no se implementa salvo que se defina.
 3. **Vista con precios.** El cliente registrado ve salones y servicios **con precio** y un
    formulario para armar su evento.
-4. **Formulario con presupuesto dinámico.** Primero carga **sus datos y la fecha del evento**;
-   recién entonces se muestran los precios, **proyectados a esa fecha** con el incremento mensual
-   vigente (RN-10). Después elige salón, distribución, jornada, cantidad de personas, servicios
-   (con modalidad continuo o en mesa cuando aplique, RN-11) y audiovisual. El presupuesto
-   estimado se recalcula en pantalla con cada selección y muestra **subtotal sin IVA, IVA (21%) y
-   total** (RN-05).
+4. **Formulario con presupuesto dinámico.** El **paso 1, «Tu evento»**, junta las fechas (primero
+   «1 día» o «Más de 1 día»; ver «Evento de varios días») y el **tipo de evento**. Con «Seguir»
+   aparece el paso 2, que ya no se oculta aunque se cambien las fechas. Los precios se muestran
+   **proyectados a la fecha del evento** con el incremento mensual vigente (RN-10, RN-13).
 
-   **Social o corporativo (decisión del PO, 07/10/2026, ADR 0008).** El formulario pide primero el
-   evento: fecha, cantidad de personas, media o jornada completa y una hora de inicio estimada
-   (opcional). Después, el **tipo de evento**:
-   - **Corporativo**: sigue el recorrido de arriba (salón según la cantidad de invitados,
-     servicios y presupuesto estimado en vivo).
+   **Social o corporativo (decisión del PO, 07/10/2026, ADR 0008).**
+   - **Corporativo**: el **paso 2, «Armá cada día»**, muestra una tarjeta por día. En cada una el
+     cliente carga la cantidad de personas, el **horario** (desde y hasta), los salones (con foto) y
+     la gastronomía, con la modalidad continuo o en mesa cuando aplique (RN-11), y la hora esperada
+     de cada servicio. La **jornada sale del horario** del día y se muestra en un cartel: no hay
+     botones de media o jornada completa. Un día está **listo** con personas, al menos un salón, su
+     horario y cada servicio dentro de ese horario; la tarjeta lista se resume en chips con su
+     subtotal y «Editar». «Copiar día cargado» copia cualquier día ya completo. El botón de enviar
+     dice «Completá el día N para enviar» mientras falte alguno. El presupuesto estimado se recalcula
+     en pantalla con cada selección y muestra **subtotal sin IVA, IVA (21%) y total** (RN-05).
    - **Social**: el cliente elige qué celebra (cumpleaños, casamiento, fiesta de 15, bautismo,
-     fiesta empresarial u otro, contando cuál) y manda la consulta. **No ve salones, servicios ni
-     precios y no se genera presupuesto**: los eventos sociales son muy variables y el Responsable
-     de Eventos lo arma con el cliente.
+     fiesta empresarial u otro, contando cuál), carga la cantidad de personas, una hora estimada de
+     inicio y de fin (opcionales) y, si quiere, **comentarios** (hasta 1000 caracteres: pedidos,
+     ideas, dudas), y manda la consulta. **No ve salones, servicios ni precios y no se genera
+     presupuesto**: los eventos sociales son muy variables y el Responsable de Eventos lo arma con el
+     cliente. Los comentarios se ven en la consulta como «Comentarios del cliente».
 5. **Confirmación del cliente.** El cliente confirma el formulario: se crea la **Solicitud** con
    todo lo elegido y el sistema le **envía un correo** confirmando que la consulta fue recibida.
    Esto **no reserva nada**: es una consulta.
@@ -151,7 +157,8 @@ De ellos sale el nombre del producto. Tiene capacidad máxima, superficie y dos 
 completa y media jornada. Capacidades y precios reales en `../negocio/tarifario-2026.md`.
 
 **Jornada.** **Media jornada: hasta 4 horas inclusive** (un alquiler de exactamente 4 horas es
-media jornada). **Jornada completa: más de 4 horas.** Se deriva del horario del evento.
+media jornada). **Jornada completa: más de 4 horas.** Se deriva del horario **de cada día**, en el
+cotizador y en el panel: nadie la elige a mano, se muestra en un cartel (PR #150 y #151).
 
 **Distribución.** Forma de armado de un salón con su propia capacidad: conferencia, mesas de
 trabajo, banquete. Nombre único por salón. Su capacidad nunca supera la del salón. **Baja lógica**
@@ -194,7 +201,7 @@ misma exista o no una cuenta con ese correo, para no revelar qué correos están
 guardar la contraseña nueva queda la sesión iniciada.
 
 **Es usuario del sistema**: para ver precios y armar un presupuesto en el canal público debe
-registrarse e iniciar sesión (ver "Canal público"). Planificado para el Sprint 2.
+registrarse e iniciar sesión (ver "Canal público"). Construido en el Sprint 2.
 
 **El personal no crea clientes.** El cliente se da de alta solo, registrándose en la landing;
 ningún rol del personal carga clientes a mano. Decisión del equipo, 04/10/2026. Las fichas de
@@ -239,9 +246,13 @@ al reutilizar un evento. Mientras S-09 siga abierto, **una sola modalidad por se
 13:00. La carga el cliente en el cotizador, al elegir cada servicio, o el Responsable de Eventos al
 armar o modificar el presupuesto, y también la pueden llevar los adicionales escritos a mano. El
 salón no: su horario es el del evento. **Es una preferencia, no una obligación**: un servicio sin
-hora es válido y no cambia nada del cálculo. Mientras el evento está `EnConsulta` todavía no tiene
-horario cargado, así que se acepta cualquier hora; una vez **agendado** (con `inicio` y `fin`), una
-hora fuera de esa franja se rechaza. Decisión del equipo, 08/10/2026.
+hora es válido y no cambia nada del cálculo. **Tiene que caer dentro del horario de su día**
+(desde el 15/11/2026): en el cotizador el selector no deja elegir una hora afuera, y si después se
+achica el horario el servicio avisa y el día no cuenta como completo; en el panel una hora afuera se
+marca en rojo y no deja guardar. La API la controla contra el horario que llega en el pedido (o el
+guardado, si el pedido no trae uno) y, en un evento de varios días, día por día; el error dice de qué
+día es. Sin horario cargado en el día se acepta cualquier hora. Decisión del equipo, 08/10/2026;
+control por día, PR #150 a #153.
 
 **Eventos que terminan después de la medianoche** (PO, 07/11/2026). Un evento puede seguir pasada
 la medianoche: lo que cae después de las 00:00 se toma como del **día siguiente**, y el evento
@@ -286,8 +297,8 @@ factura. Desde HU-53, la de todo presupuesto nuevo es el total con IVA.
 
 **Varios salones.** Un evento puede realizarse en **más de un salón a la vez**, hasta los cinco:
 se reparte la gente entre varios espacios según cómo convenga armarlos. Todos comparten el horario
-del evento —la cantidad de salones no cambia cuándo empieza ni cuándo termina— y cada uno lleva su
-propia distribución. La **capacidad de un salón no limita la elección**: es un dato que se informa,
+del día —la cantidad de salones no cambia cuándo empieza ni cuándo termina— y cada uno lleva su
+propia distribución, que puede ser distinta en cada día de un evento de varios días. La **capacidad de un salón no limita la elección**: es un dato que se informa,
 no un tope, porque la misma cantidad de gente se reparte de maneras muy distintas. El no
 solapamiento de RN-12 se mide por cada salón que el evento ocupa. Decisión del equipo, 09/10/2026.
 
@@ -296,7 +307,10 @@ cantidad de personas, servicios, presupuesto y pagos. El salón es obligatorio p
 consulta social puede estar `EnConsulta` sin salón hasta que el Responsable de Eventos lo carga
 (ADR 0008). El personal puede modificarlo **aunque su fecha ya haya pasado** (por ejemplo, sumar un
 servicio de último momento): ningún control bloquea un evento por su fecha, y el evento se cierra
-por pago (`Cobrado`), nunca por fecha (reunión 05/11/2026).
+por pago (`Cobrado`), nunca por fecha (reunión 05/11/2026). Se edita **en su propio detalle**, con la
+misma pantalla que una consulta: un evento `Reservado` o `Cobrado` se abre con los datos fijos y
+«Editar» los desbloquea; «Descartar cambios» vuelve a lo guardado, y lo que no se guardó se descarta
+al cambiar de pestaña, con un aviso.
 
 **Evento de varios días** (reunión 05/11/2026; definido por el PO el 12/11/2026). Un evento se
 puede reservar por varios **días consecutivos**, sin días libres en el medio:
@@ -337,12 +351,22 @@ puede reservar por varios **días consecutivos**, sin días libres en el medio:
   de la franja, y lo aplica a todo el presupuesto.
 - Los eventos que ya existen son de un solo día y no cambian. Los **eventos nuevos** pueden durar
   varios días.
+- **Horario estimado de cada día** (S-16, resuelto el 15/11/2026): en el cotizador corporativo el
+  cliente carga el horario de cada día, que se guarda como referencia
+  (`EventoDia.horaInicioEstimada` y `horaFinEstimada`). El horario real lo fija el personal al
+  agendar, y cada día se precarga con el que pidió el cliente.
+- **En el panel**, la consulta y el evento muestran una **cinta de días** y, debajo, el día elegido
+  con su horario, personas, salones con su distribución y servicios. Al guardar con **todos los días
+  completos** el evento queda agendado (horario y distribución); si falta algo, el presupuesto se
+  guarda igual y un aviso dice qué falta en cada día. Un choque con otro evento reservado se marca en
+  rojo en el día y en la cinta (RN-12), comparando el horario y los salones que se están cargando.
 
-Cambia el modelo del evento. **Reunión 05/11/2026 → HU-50**: definida por el PO el 12/11/2026,
-falta estimarla y resolver las preguntas abiertas de `backlog.md`. Hasta que se construya, un evento
-ocupa un solo día.
+Construido con HU-50 en el Sprint 5 (ADR 0014): en `main` desde el 19/11/2026. La migración pasó cada
+evento existente a un evento de un día.
 
-**Pago.** Importe recibido con fecha y medio de pago. Monto libre, sin mínimo. Un pago que excede
+**Pago.** Importe recibido con fecha y medio de pago. Monto libre, sin mínimo. Se registra desde la
+pestaña **Pagos** de la consulta o del evento (monto, fecha, medio de pago y observación), junto a la
+cuenta y el seguimiento; el horario y la distribución ya no se cargan ahí, sino en el detalle. Un pago que excede
 el saldo se rechaza: un pago nunca genera saldo a favor.
 - **Tope por pago: $500.000.000** (PO, 08/11/2026; antes era de 100 millones y lo subió «por las
   dudas»). No es una regla del negocio sino una red de seguridad contra un cero de más al tipear.
@@ -389,6 +413,19 @@ de los campos que cambiaron. Nadie lo edita ni lo borra (la base lo rechaza). Se
 interno; lo que hace el cliente desde el canal público no (PO, 07/11/2026). Lo que hace el Sistema
 (tareas programadas, el recálculo por el incremento) queda con usuario vacío. Se escribe en la misma
 transacción que el cambio, con un helper común sobre `audit_log` (HU-25 del backlog, ADR 0013).
+- **Dónde se ve** (solo el GG y el ADM): la pestaña Auditoría de Configuración de negocio, con un
+  **Resumen** (indicadores de los últimos días y lo que queda «para revisar») y un **Registro**
+  filtrable por parte del sistema, usuario, fechas, campo, tipo (alta, baja o modificación) y
+  sensibles, con un panel de detalle y exportación a CSV; y la pestaña **Historial** de cada consulta
+  y evento, con los cambios de su presupuesto, sus pagos y su solicitud.
+- **Cambios sensibles** (15/11/2026): el incremento de precios, el precio de un servicio, los precios
+  de un salón, el total de un presupuesto, el rol, la baja o la contraseña de un usuario y la baja de
+  un medio de pago. La lista está en `packages/shared/src/dominio/auditoria-sensible.ts`.
+- **Revisión:** un cambio sensible que no hizo el GG espera que **el GG** lo marque como revisado; los
+  del propio GG y los del Sistema se muestran como sensibles pero no piden revisión. El ADM ve el
+  estado y no lo marca. La revisión se guarda aparte (`RevisionAuditoria`), porque el registro es
+  inmutable.
+- **No** guarda la IP ni el origen del cambio, y **no** restaura versiones anteriores.
 
 **Solapamiento.** Dos eventos **`Reservado` o `Cobrado`** en el mismo salón, fecha y horario.
 Prohibido. Se valida en la aplicación **y** con una restricción de exclusión de PostgreSQL
@@ -417,6 +454,11 @@ servicios propios del evento con su observación (HU-51), y un evento de varios 
 comanda por día** (HU-50).
 
 **Observaciones del evento.** Texto libre (`EventoDia.observaciones`, hasta 2000 caracteres) para dejar anotado lo que el personal quiere tener presente de un evento: pedidos del cliente, acuerdos, avisos al equipo. **Son de cada día:** un evento de varios días tiene las suyas en cada uno, porque cada día puede tener una observación distinta (decisión del PO, 13/11/2026); un evento de un solo día tiene un solo texto, como antes. Son **internas**: no salen en el presupuesto ni en la comanda y el cliente nunca las ve. No son las observaciones de la comanda (`observacionesComanda`), que son las notas operativas de cocina y salen solo en esa hoja. Las edita cualquier rol del personal, en cualquier estado salvo `Cancelado`, donde quedan de solo lectura. Decisión del PO, 12/11/2026.
+
+**Comentarios del cliente.** Texto libre y opcional (`Evento.comentariosCliente`, hasta 1000
+caracteres) que el cliente escribe al mandar la consulta de un evento social: pedidos, ideas, dudas.
+El personal lo ve en la consulta como «Comentarios del cliente» y no lo edita. No son las
+observaciones del evento, que escribe el personal en cada día (PR #150, 15/11/2026).
 
 **Comedor.** Servicio gastronómico del hotel, con sistema propio. Fuera de alcance (EXC-04).
 

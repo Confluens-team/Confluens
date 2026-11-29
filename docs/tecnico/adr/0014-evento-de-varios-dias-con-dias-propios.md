@@ -1,6 +1,6 @@
 # ADR 0014 — Evento de varios días: una tabla de días y el solapamiento por día en la base
 
-**Fecha:** 2026-11 · **Estado:** aceptada por el PO el 12/11/2026 (diseño y decisiones de detalle); se construye en partes
+**Fecha:** 2026-11 · **Estado:** aceptada por el PO el 12/11/2026 (diseño y decisiones de detalle); construida en el Sprint 5 y en producción desde el 19/11/2026
 
 ## Contexto
 
@@ -221,7 +221,8 @@ para completar una consulta social). El listado muestra hasta cuándo dura.
 
 ### Decisiones de esta parte que el PO tiene que mirar
 
-1. **Hora de inicio estimada: una para todo el evento.** `backlog.md` pide que el cliente elija el
+1. **Hora de inicio estimada: una para todo el evento.** *(Reemplazada el 15/11/2026: ver «Horario
+   estimado por día (S-16)» al final.)* `backlog.md` pide que el cliente elija el
    horario de cada día del cotizador corporativo, pero `EventoDia` no tiene dónde guardar una hora
    estimada por día (`inicio` y `fin` son el horario real, que se carga al agendar). Hasta decidir si se
    agrega esa columna, la hora estimada es una sola y vale para todos los días; el horario exacto de
@@ -331,7 +332,8 @@ pedirlo. Cambia:
 
 ## Lo que se construyó en la parte 4 (repetir evento y recálculo con el último día)
 
-Con esta parte HU-50 queda completa salvo `S-16` (la hora estimada por día).
+Con esta parte HU-50 quedó completa salvo `S-16` (la hora estimada por día), que se resolvió después
+(ver «Después de las cuatro partes»).
 
 **Repetir un evento de varios días** (`POST /eventos/:id/reutilizar`). La consulta nueva copia la **misma
 franja** (la misma cantidad de días seguidos) y lo de **cada día**: personas, jornada, salones con su
@@ -369,7 +371,51 @@ reservar un evento de tres días, extenderlo (el día nuevo hereda el horario y 
 sin recrear las filas, dejar de usar un salón, intentar extenderlo sobre un día ocupado (409 con el choque y
 sin tocar nada), achicarlo, un día sin salón (422) y repetirlo (con y sin salones en conflicto).
 
-## Cómo se entrega (propuesta)
+## Después de las cuatro partes (15 al 19/11/2026)
+
+### Horario estimado por día (S-16, PR #150)
+
+El PO decidió guardar el horario que pide el cliente **por día**. `EventoDia` suma `horaInicioEstimada` y
+`horaFinEstimada` (texto `HH:mm`, nullables; migración `20261115120000_evento_dia_horario_estimado`, solo
+agrega columnas). Son una referencia, como la hora estimada del evento: el horario real sigue en `inicio`
+y `fin`, que se cargan al agendar. `POST /presupuestos` acepta el horario dentro de cada elemento de
+`dias`, opcional. El evento guarda como horario estimado el del primer día, porque todavía hay lugares que
+lo leen del evento. La consulta detallada y la agenda devuelven el horario de cada día, el editor del panel
+lo muestra como «Horario que pidió el cliente», cada día se precarga con él al agendar y el PDF formal lo
+imprime en sus salones. En la consulta social la hora estimada sigue siendo una para todos los días.
+
+Con el horario por día, **la jornada sale del horario** y deja de elegirse: el cotizador perdió los botones
+de media o jornada completa y el panel la muestra en un cartel. La hora de cada servicio tiene que caer
+dentro del horario de su día.
+
+### Panel con cinta de días (PR #151 y #152)
+
+La consulta y el evento comparten la pantalla `EditarConsultaPorDias`: la cinta de días y el panel del día
+elegido con horario, personas, salones con su distribución y servicios. **Guardar agenda**: cuando todos
+los días están completos, después de guardar el presupuesto la web llama a `POST /eventos/:id/agendar`; si
+falta algo o el agendar choca, el presupuesto queda guardado y el aviso dice qué falta por día. Se borraron
+el editor de horario de la pestaña Pagos y el formulario viejo de un solo día. **No cambió la API.**
+
+### Horario del día en el pedido de modificación (PR #153)
+
+Al guardar, la web manda el horario de cada día y la API no lo tenía en cuenta: controlaba la hora de los
+servicios contra el horario **guardado**, así que ampliar el horario y sumar un servicio en la hora nueva
+daba un 422 citando el horario viejo, y en un evento de varios días la hora de los servicios no se
+controlaba nunca. Ahora:
+
+- `PATCH /presupuestos/:id` acepta `inicio` y `fin` en cada elemento de `dias` (`esquemaDiaModificado` en
+  `packages/shared`): opcionales, van juntos y el fin es posterior al inicio (400 si no).
+- La hora de los servicios se controla **contra el horario del pedido** (o el guardado, si el pedido no
+  trae) y **día por día**; el error nombra el día.
+- El horario del pedido se guarda en los días que ya tenían uno (una consulta agendada) y en un evento
+  reservado, donde los choques se controlan contra el horario nuevo. A un día que nunca tuvo horario se lo
+  sigue dando el agendar, junto con la distribución.
+
+**Queda abierto:** el aviso de choques que calcula la API (`GET /presupuestos/:id/choques`) mira los
+salones guardados, así que no cubre un salón agregado en pantalla y todavía no guardado.
+`Evento.observaciones` sigue en la base sin uso hasta una migración que la borre (expand / contract).
+
+## Cómo se entregó
 
 HU-50 se parte en cuatro partes que se entregan por separado. **Esta ADR cubre la primera**:
 
