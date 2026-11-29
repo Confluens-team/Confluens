@@ -1,4 +1,5 @@
 import {
+  esquemaCambiarEstadoMedioPago,
   esquemaCrearMedioPago,
   esquemaCrearPago,
   esquemaCuentaEvento,
@@ -19,6 +20,7 @@ import { autorizar, ROLES_PERSONAL } from '../../middlewares/autorizar.js';
 import { validar } from '../../middlewares/validar.js';
 import {
   anular,
+  cambiarEstadoMedio,
   crearMedio,
   listarCuenta,
   listarMedios,
@@ -226,4 +228,40 @@ rutasMediosPago.patch(
   autorizar(...ROLES_QUE_ADMINISTRAN_MEDIOS_DE_PAGO),
   validar({ params: esquemaIdParam, body: esquemaModificarMedioPago }),
   asincrono(modificarMedio),
+);
+
+registroOpenApi.registerPath({
+  method: 'patch',
+  path: '/medios-pago/{id}/estado',
+  tags: ['Pagos'],
+  summary:
+    'Da de baja (activo: false) o reactiva (activo: true) un medio de pago (HU-39 del backlog, RN-14). Dado de baja no se ofrece ni se acepta en un cobro nuevo; los pagos ya registrados lo siguen mostrando',
+  request: {
+    params: esquemaIdParam,
+    body: { content: { 'application/json': { schema: esquemaCambiarEstadoMedioPago } } },
+  },
+  responses: {
+    200: {
+      description:
+        'Medio de pago con su estado nuevo; la baja es un cambio sensible de la auditoría',
+      content: { 'application/json': { schema: z.object({ data: esquemaMedioPago }) } },
+    },
+    400: { description: 'Falta activo o no es booleano' },
+    401: { description: 'Sin sesión activa' },
+    403: {
+      description:
+        'Solo el Responsable de Finanzas, el Gerente General y el Administrador del Sistema',
+    },
+    404: { description: 'No existe el medio de pago indicado' },
+    422: { description: 'Es el único medio de pago activo' },
+  },
+});
+
+// HU-39 del backlog: mismo criterio de roles que el alta y la modificación (HU-19, HU-56).
+rutasMediosPago.patch(
+  '/:id/estado',
+  autenticar,
+  autorizar(...ROLES_QUE_ADMINISTRAN_MEDIOS_DE_PAGO),
+  validar({ params: esquemaIdParam, body: esquemaCambiarEstadoMedioPago }),
+  asincrono(cambiarEstadoMedio),
 );

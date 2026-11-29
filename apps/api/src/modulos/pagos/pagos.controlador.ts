@@ -1,4 +1,5 @@
 import type {
+  CambiarEstadoMedioPago,
   CrearMedioPago,
   CrearPago,
   CuentaEvento,
@@ -13,6 +14,7 @@ import type { Request, Response } from 'express';
 
 import {
   anularPago,
+  cambiarEstadoMedioPago,
   crearMedioPago,
   listarMediosPago,
   modificarMedioPago,
@@ -67,6 +69,14 @@ export async function crearMedio(req: Request, res: Response): Promise<void> {
 export async function modificarMedio(req: Request, res: Response): Promise<void> {
   const id = Number(req.params['id']);
   const medio = await modificarMedioPago(id, req.body as ModificarMedioPago);
+  const cuerpo: RespuestaExito<MedioPago> = { data: medio as unknown as MedioPago };
+  res.json(cuerpo);
+}
+
+// HU-39 del backlog. params y body ya validados por validar() en pagos.rutas.ts.
+export async function cambiarEstadoMedio(req: Request, res: Response): Promise<void> {
+  const id = Number(req.params['id']);
+  const medio = await cambiarEstadoMedioPago(id, (req.body as CambiarEstadoMedioPago).activo);
   const cuerpo: RespuestaExito<MedioPago> = { data: medio as unknown as MedioPago };
   res.json(cuerpo);
 }

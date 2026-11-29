@@ -140,3 +140,22 @@ export function useModificarMedioPago() {
     },
   });
 }
+
+// HU-39 del backlog: baja lógica (`activo: false`) o reactivación de un medio de pago. Invalida el
+// catálogo, para que deje de ofrecerse (o vuelva) en el formulario de cobro.
+export function useCambiarEstadoMedioPago() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, activo }: { id: number; activo: boolean }) => {
+      const respuesta = await apiFetch<RespuestaExito<MedioPago>>(`/medios-pago/${id}/estado`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ activo }),
+      });
+      return respuesta.data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['medios-pago'] });
+    },
+  });
+}
