@@ -1,10 +1,13 @@
 import type {
+  CambiarCelular,
   CambiarMiContrasena,
+  CodigoEnviado,
   Credenciales,
   PerfilCliente,
   RegistroCliente,
   RestablecerContrasena,
   Sesion,
+  VerificarCelular,
 } from '@confluens/shared';
 
 import { Prisma } from '../../generated/prisma/client.js';
@@ -19,9 +22,15 @@ import {
   verificarTokenRestablecimiento,
   versionDelToken,
 } from '../../lib/jwt.js';
+import { armarSesion } from '../../lib/sesion.js';
+import {
+  type ProveedorVerificacion,
+  proveedorVerificacion,
+} from '../../lib/verificacion-celular.js';
 import * as authRepositorioReal from './auth.repositorio.js';
 import type {
   AuthRepositorio,
+  CelularRepositorio,
   CierreSesionRepositorio,
   RegistroRepositorio,
   RestablecimientoRepositorio,
@@ -57,7 +66,7 @@ export async function iniciarSesion(
     throw ErrorApi.noAutenticado();
   }
 
-  const sesion: Sesion = { id: usuario.id, email: usuario.email, rol: usuario.rol };
+  const sesion = armarSesion(usuario);
   const token = firmarToken(sesion, usuario.versionSesion);
   return { sesion, token };
 }
@@ -111,7 +120,8 @@ export async function registrarCliente(
     throw error;
   }
 
-  const sesion: Sesion = { id: usuario.id, email: usuario.email, rol: usuario.rol };
+  // El celular recién cargado todavía no está verificado (ADR 0015).
+  const sesion = armarSesion({ ...usuario, cliente: null });
   return { sesion, token: firmarToken(sesion, usuario.versionSesion) };
 }
 
@@ -192,7 +202,7 @@ export async function restablecerContrasena(
     usuario.id,
     await hashearContrasena(contrasena),
   );
-  const sesion: Sesion = { id: usuario.id, email: usuario.email, rol: usuario.rol };
+  const sesion = armarSesion(usuario);
   return { sesion, token: firmarToken(sesion, version) };
 }
 
@@ -220,7 +230,7 @@ export async function cambiarMiContrasena(
     usuario.id,
     await hashearContrasena(nueva),
   );
-  const sesion: Sesion = { id: usuario.id, email: usuario.email, rol: usuario.rol };
+  const sesion = armarSesion(usuario);
   return { sesion, token: firmarToken(sesion, version) };
 }
 
@@ -241,4 +251,80 @@ export async function cerrarSesion(
   const sesion = token ? verificarToken(token) : null;
   const version = token ? versionDelToken(token) : null;
   if (sesion && version !== null) await repositorio.invalidarSesiones(sesion.id, version);
+}
+
+// Verificación del celular del cliente con Bird Verify (ADR 0015). -------------------------------
+
+const MENSAJE_YA_VERIFICADO = 'Tu celular ya está verificado';
+const MENSAJE_CODIGO_INCORRECTO = 'El código no es correcto. Revisalo y probá de nuevo.';
+const MENSAJE_CODIGO_VENCIDO = 'El código venció o ya no sirve. Pedí uno nuevo.';
+const MENSAJE_SIN_INTENTOS = 'Te equivocaste demasiadas veces con ese código. Pedí uno nuevo.';
+
+async function clienteDeLaSesion(usuarioId: number, repositorio: CelularRepositorio) {
+  const cliente = await repositorio.buscarClientePorUsuarioId(usuarioId);
+  if (!cliente) throw ErrorApi.noEncontrado('La sesión no corresponde a un cliente');
+  return cliente;
+}
+
+/**
+ * Manda el código al celular de la ficha del cliente: por WhatsApp y, si no se puede, por SMS (lo
+ * decide Bird). Un celular ya verificado responde 422: no hay nada que verificar y cada código cuesta.
+ */
+export async function enviarCodigoCelular(
+  usuarioId: number,
+  repositorio: CelularRepositorio = authRepositorioReal,
+  proveedor: ProveedorVerificacion = proveedorVerificacion(),
+): Promise<CodigoEnviado> {
+  const cliente = await clienteDeLaSesion(usuarioId, repositorio);
+  if (cliente.celularVerificadoEn) throw ErrorApi.reglaNegocio(MENSAJE_YA_VERIFICADO);
+  await proveedor.enviar(cliente.telefono);
+  return { celular: cliente.telefono };
+}
+
+/**
+ * Chequea el código. Si es correcto marca el celular como verificado y devuelve la sesión al día, con
+ * `celularVerificado: true`. Un código incorrecto, vencido o con los intentos agotados responde 422
+ * con el detalle en el campo `codigo`.
+ */
+export async function verificarCodigoCelular(
+  usuarioId: number,
+  { codigo }: VerificarCelular,
+  repositorio: CelularRepositorio & RestablecimientoRepositorio = authRepositorioReal,
+  proveedor: ProveedorVerificacion = proveedorVerificacion(),
+): Promise<Sesion> {
+  const cliente = await clienteDeLaSesion(usuarioId, repositorio);
+  if (!cliente.celularVerificadoEn) {
+    const resultado = await proveedor.chequear(cliente.telefono, codigo);
+    if (resultado.estado !== 'verificado') {
+      const mensaje =
+        resultado.estado === 'incorrecto'
+          ? MENSAJE_CODIGO_INCORRECTO
+          : resultado.estado === 'agotado'
+            ? MENSAJE_SIN_INTENTOS
+            : MENSAJE_CODIGO_VENCIDO;
+      throw ErrorApi.reglaNegocio(mensaje, [{ campo: 'codigo', mensaje }]);
+    }
+    await repositorio.marcarCelularVerificado(cliente.id);
+  }
+  const usuario = await repositorio.buscarUsuarioPorId(usuarioId);
+  if (!usuario) throw ErrorApi.noAutenticado();
+  return armarSesion(usuario);
+}
+
+/**
+ * El cliente corrige su celular antes de verificarlo (por ejemplo, se equivocó al registrarse). Las
+ * mismas reglas que el registro: celular válido (lo controla el schema) y sin otra cuenta con ese
+ * número (409). Uno ya verificado no se cambia por acá: ese número es de él y lo corrige el personal.
+ */
+export async function cambiarCelularSinVerificar(
+  usuarioId: number,
+  { telefono }: CambiarCelular,
+  repositorio: CelularRepositorio = authRepositorioReal,
+): Promise<void> {
+  const cliente = await clienteDeLaSesion(usuarioId, repositorio);
+  if (cliente.celularVerificadoEn) throw ErrorApi.reglaNegocio(MENSAJE_YA_VERIFICADO);
+  if (telefono === cliente.telefono) return;
+  const otro = await repositorio.buscarClientePorTelefono(telefono);
+  if (otro && otro.id !== cliente.id) throw ErrorApi.conflicto(MENSAJE_TELEFONO_REGISTRADO);
+  await repositorio.cambiarCelular(cliente.id, telefono);
 }

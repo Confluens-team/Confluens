@@ -7,8 +7,11 @@ import { prisma } from '../../lib/prisma.js';
 // (ver auth.servicio.test.ts) y para poder mockear el módulo entero
 // (`vi.mock('./auth.repositorio.js')`) en los tests de integración de las rutas,
 // que así no requieren una base de datos real corriendo en CI.
+// Con la ficha del cliente, para saber si verificó su celular (ADR 0015). El personal no tiene.
+const CON_CELULAR = { cliente: { select: { celularVerificadoEn: true } } } as const;
+
 export async function buscarUsuarioPorEmail(email: string) {
-  return prisma.usuario.findUnique({ where: { email } });
+  return prisma.usuario.findUnique({ where: { email }, include: CON_CELULAR });
 }
 
 // Alta de la cuenta del Cliente en el canal público. Usuario y Cliente se crean juntos. Si ya
@@ -35,7 +38,8 @@ export async function crearUsuarioCliente(datos: {
     if (clienteExistente) {
       await tx.cliente.update({
         where: { id: clienteExistente.id },
-        data: { usuarioId: usuario.id, telefono: datos.telefono },
+        // ADR 0015: el celular del registro todavía no está verificado.
+        data: { usuarioId: usuario.id, telefono: datos.telefono, celularVerificadoEn: null },
       });
     } else {
       await tx.cliente.create({
@@ -62,7 +66,7 @@ export async function buscarClientePorTelefono(telefono: string) {
 }
 
 export async function buscarUsuarioPorId(id: number) {
-  return prisma.usuario.findUnique({ where: { id } });
+  return prisma.usuario.findUnique({ where: { id }, include: CON_CELULAR });
 }
 
 // Cambia la contraseña y sube la versión de sesión (M2): devuelve la versión nueva, con la que se
@@ -107,6 +111,23 @@ export async function buscarClientePorUsuarioId(usuarioId: number) {
   return prisma.cliente.findUnique({ where: { usuarioId } });
 }
 
+// ADR 0015: el cliente verificó su celular con el código. No pasa por la auditoría: es del canal
+// público, como su contraseña.
+export async function marcarCelularVerificado(clienteId: number): Promise<void> {
+  await prisma.cliente.update({
+    where: { id: clienteId },
+    data: { celularVerificadoEn: new Date() },
+  });
+}
+
+// El cliente corrige su celular antes de verificarlo. Queda sin verificar hasta cargar el código.
+export async function cambiarCelular(clienteId: number, telefono: string): Promise<void> {
+  await prisma.cliente.update({
+    where: { id: clienteId },
+    data: { telefono, celularVerificadoEn: null },
+  });
+}
+
 export type AuthRepositorio = {
   buscarUsuarioPorEmail: typeof buscarUsuarioPorEmail;
 };
@@ -121,6 +142,13 @@ export type RestablecimientoRepositorio = AuthRepositorio & {
 export type RegistroRepositorio = AuthRepositorio & {
   buscarClientePorTelefono: typeof buscarClientePorTelefono;
   crearUsuarioCliente: typeof crearUsuarioCliente;
+};
+
+export type CelularRepositorio = {
+  buscarClientePorUsuarioId: typeof buscarClientePorUsuarioId;
+  buscarClientePorTelefono: typeof buscarClientePorTelefono;
+  marcarCelularVerificado: typeof marcarCelularVerificado;
+  cambiarCelular: typeof cambiarCelular;
 };
 
 export type CierreSesionRepositorio = {

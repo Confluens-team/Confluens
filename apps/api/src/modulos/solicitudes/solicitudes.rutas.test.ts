@@ -183,7 +183,11 @@ describe('POST /api/solicitudes — cliente de la sesión y topes (M1)', () => {
 
     expect(respuesta.status).toBe(201);
     expect(buscarClienteMock).toHaveBeenCalledWith(7);
-    expect(crearMock).toHaveBeenCalledWith(expect.objectContaining(cuerpoValido), 42);
+    // El celular llega normalizado a E.164 (Sprint 6, A2).
+    expect(crearMock).toHaveBeenCalledWith(
+      expect.objectContaining({ ...cuerpoValido, telefono: '+5493515551234' }),
+      42,
+    );
   });
 
   it('con sesión de Cliente sin ficha responde 404 y no crea nada', async () => {
@@ -204,7 +208,20 @@ describe('POST /api/solicitudes — cliente de la sesión y topes (M1)', () => {
     await request(app).post('/api/solicitudes').set('Cookie', [cookiePersonal]).send(cuerpoValido);
 
     expect(buscarClienteMock).not.toHaveBeenCalled();
-    expect(crearMock).toHaveBeenCalledWith(expect.objectContaining(cuerpoValido));
+    expect(crearMock).toHaveBeenCalledWith(
+      expect.objectContaining({ ...cuerpoValido, telefono: '+5493515551234' }),
+    );
+  });
+
+  it('un teléfono que no es un celular responde 400 sin crear nada (Sprint 6, A2)', async () => {
+    const respuesta = await request(app)
+      .post('/api/solicitudes')
+      .set('Cookie', [cookiePersonal])
+      .send({ ...cuerpoValido, telefono: '123' });
+
+    expect(respuesta.status).toBe(400);
+    expect(respuesta.body.error.details[0].campo).toBe('telefono');
+    expect(crearMock).not.toHaveBeenCalled();
   });
 
   it('un nombre de más de 100 caracteres responde 400 sin crear nada', async () => {

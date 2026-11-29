@@ -59,6 +59,7 @@ describe('POST /api/auth/login', () => {
       id: 1,
       email: 'ge@confluens.test',
       hashContrasena: hash,
+      cliente: null,
       versionSesion: 0,
       ultimaActividad: null,
 
@@ -88,6 +89,7 @@ describe('POST /api/auth/login', () => {
       id: 7,
       email: 'ana@empresa.com',
       hashContrasena: await hashearContrasena('secreta123'),
+      cliente: null,
       versionSesion: 0,
       ultimaActividad: null,
 
@@ -112,6 +114,7 @@ describe('POST /api/auth/login', () => {
       id: 1,
       email: 'ge@confluens.test',
       hashContrasena: hash,
+      cliente: null,
       versionSesion: 0,
       ultimaActividad: null,
 
@@ -239,6 +242,7 @@ describe('POST /api/auth/registro', () => {
     apellido: 'Gómez',
     telefono: '+5493515551234',
     correo: 'juan@empresa.com',
+    celularVerificadoEn: null,
     activo: true,
     usuarioId: 9,
     etiquetaId: null,
@@ -259,6 +263,7 @@ describe('POST /api/auth/registro', () => {
       id: 7,
       email: datos.email,
       hashContrasena: datos.hashContrasena,
+      cliente: null,
       versionSesion: 0,
       ultimaActividad: null,
 
@@ -271,7 +276,10 @@ describe('POST /api/auth/registro', () => {
     const respuesta = await request(app).post('/api/auth/registro').send(datosValidos);
 
     expect(respuesta.status).toBe(201);
-    expect(respuesta.body).toEqual({ data: { id: 7, email: 'ana@empresa.com', rol: 'CLIENTE' } });
+    // ADR 0015: la cuenta recién creada tiene el celular sin verificar.
+    expect(respuesta.body).toEqual({
+      data: { id: 7, email: 'ana@empresa.com', rol: 'CLIENTE', celularVerificado: false },
+    });
     const cookies = respuesta.headers['set-cookie'] as unknown as string[];
     expect(cookies.some((c) => c.startsWith(`${NOMBRE_COOKIE_SESION}=`))).toBe(true);
     // La contraseña nunca llega en texto plano al repositorio.
@@ -291,6 +299,7 @@ describe('POST /api/auth/registro', () => {
       id: 1,
       email: 'ana@empresa.com',
       hashContrasena: 'x',
+      cliente: null,
       versionSesion: 0,
       ultimaActividad: null,
 
@@ -331,6 +340,7 @@ describe('POST /api/auth/registro', () => {
       id: 7,
       email: datos.email,
       hashContrasena: datos.hashContrasena,
+      cliente: null,
       versionSesion: 0,
       ultimaActividad: null,
 
@@ -413,6 +423,7 @@ describe('POST /api/auth/registro', () => {
       id: 7,
       email: datos.email,
       hashContrasena: datos.hashContrasena,
+      cliente: null,
       versionSesion: 0,
       ultimaActividad: null,
 
@@ -455,6 +466,7 @@ describe('GET /api/auth/perfil', () => {
       apellido: 'Pérez',
       telefono: '351 555 1234',
       correo: 'ana@empresa.com',
+      celularVerificadoEn: null,
       activo: true,
       usuarioId: 7,
       etiquetaId: 4,
@@ -501,6 +513,7 @@ describe('POST /api/auth/contrasena/olvido', () => {
       id: 1,
       email: 're@confluens.test',
       hashContrasena: await hashearContrasena('x'),
+      cliente: null,
       versionSesion: 0,
       ultimaActividad: null,
 
@@ -555,6 +568,7 @@ describe('POST /api/auth/contrasena/restablecer', () => {
       id: 1,
       email: 're@confluens.test',
       hashContrasena: hashActual,
+      cliente: null,
       versionSesion: 0,
       ultimaActividad: null,
 
@@ -602,6 +616,7 @@ describe('POST /api/auth/contrasena/restablecer', () => {
       id: 1,
       email: 're@confluens.test',
       hashContrasena: hash,
+      cliente: null,
       versionSesion,
       ultimaActividad: null,
       activo: true,

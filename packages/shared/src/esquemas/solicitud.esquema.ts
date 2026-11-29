@@ -6,6 +6,7 @@ import {
   esquemaFechaHora,
   esquemaId,
 } from './comunes.esquema.js';
+import { esquemaCelular } from './telefono.esquema.js';
 
 // clienteId es null mientras el formulario no requiera autenticación (Sprint 1).
 // Mensajes en español en los campos de contacto: llegan directo al formulario público (HU-14,
@@ -49,11 +50,8 @@ export const esquemaCrearSolicitud = esquemaSolicitud
       .trim()
       .min(1, 'Ingresá tu nombre y apellido')
       .max(100, 'Usá hasta 100 caracteres'),
-    telefono: z
-      .string()
-      .trim()
-      .min(1, 'Ingresá un teléfono de contacto')
-      .max(30, 'Usá hasta 30 caracteres'),
+    // Sprint 6 (A2): el mismo celular que el registro, normalizado a E.164 (telefono.esquema.ts).
+    telefono: esquemaCelular,
     correo: z.email('Ingresá un correo válido').max(254, 'El correo es demasiado largo'),
     salonId: esquemaId.nullable().optional(),
   });

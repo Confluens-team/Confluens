@@ -132,6 +132,8 @@ export async function modificarDatos(clienteId: number, datos: ModificarCliente)
         apellido: datos.apellido ?? null,
         telefono: datos.telefono,
         correo: datos.correo,
+        // ADR 0015: un celular nuevo hay que volver a verificarlo. El mismo número no se toca.
+        ...(datos.telefono !== anterior.telefono && { celularVerificadoEn: null }),
       },
       include: CON_RESUMEN,
     });

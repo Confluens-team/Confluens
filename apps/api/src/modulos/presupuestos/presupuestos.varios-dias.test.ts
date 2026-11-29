@@ -79,7 +79,7 @@ const comoRepo = (repo: object) => repo as unknown as PresupuestosRepositorio;
 const crear = (datos: object) => esquemaCrearPresupuesto.parse(datos);
 const social = (datos: object) => esquemaCrearConsultaSocial.parse(datos);
 
-const contacto = { nombre: 'Ana', telefono: '351', correo: 'ana@example.com' };
+const contacto = { nombre: 'Ana', telefono: '+5493516123456', correo: 'ana@example.com' };
 
 beforeEach(() => {
   vi.useFakeTimers();

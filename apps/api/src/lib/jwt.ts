@@ -32,7 +32,10 @@ function obtenerSecreto(): string {
 // cerrar sesión o restablecer la contraseña incrementa la versión, y todos los tokens emitidos
 // antes —incluido uno robado— dejan de servir.
 export function firmarToken(sesion: Sesion, version?: number): string {
-  const payload = version === undefined ? sesion : { ...sesion, v: version };
+  // Solo los datos que identifican la sesión: `celularVerificado` (ADR 0015) se lee de la base en
+  // cada pedido y no viaja en el token.
+  const { id, email, rol } = sesion;
+  const payload = version === undefined ? { id, email, rol } : { id, email, rol, v: version };
   return jwt.sign(payload, obtenerSecreto(), { expiresIn: `${JWT_EXPIRA_MINUTOS}m` });
 }
 

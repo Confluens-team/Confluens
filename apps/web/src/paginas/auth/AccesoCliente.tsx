@@ -2,27 +2,27 @@ import {
   type CodigoPais,
   esquemaCredenciales,
   esquemaRegistroCliente,
-  normalizarCelular,
   PAIS_POR_DEFECTO,
   type Credenciales,
   type RegistroCliente,
   type Sesion,
 } from '@confluens/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ChevronDown, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
-import { forwardRef, useState } from 'react';
+import { useState } from 'react';
 import { type Resolver, useForm, useWatch } from 'react-hook-form';
 
 import { Logo } from '@/components/Logo';
 import { Button } from '@/components/ui/button';
 import { InputContrasena } from '@/components/InputContrasena';
+import { SelectorPais } from '@/components/SelectorPais';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useIniciarSesion, useRegistrarCliente } from '@/hooks/use-sesion';
 import { ErrorApiCliente } from '@/lib/api';
+import { telefonoInternacional } from '@/lib/paises';
 import { FOTOS } from '@/lib/fotos';
-import { OPCIONES_PAIS } from '@/lib/paises';
 import { ariaDeCampo, idDeError } from '@/lib/campo-accesible';
 import { cn } from '@/lib/utils';
 
@@ -63,13 +63,6 @@ function mensajeDeError(error: unknown, porDefecto: string) {
 // el mismo contrato de siempre (esquemaRegistroCliente lo vuelve a validar y normalizar).
 type CamposRegistro = RegistroCliente & { pais: CodigoPais };
 
-function telefonoInternacional(numero: string, pais: CodigoPais): string {
-  const prefijo = OPCIONES_PAIS.find((opcion) => opcion.pais === pais)?.prefijo ?? '';
-  // Si no es un celular válido en ese país, se valida igual con el código adelante: así el error
-  // es el del país elegido y no se acepta por casualidad como número argentino.
-  return normalizarCelular(numero, pais) ?? (numero.trim() && `+${prefijo} ${numero.trim()}`);
-}
-
 const resolverRegistro: Resolver<CamposRegistro, unknown, RegistroCliente> = (
   { pais, ...valores },
   contexto,
@@ -81,42 +74,6 @@ const resolverRegistro: Resolver<CamposRegistro, unknown, RegistroCliente> = (
     // pais no es un campo del schema: se saca de la lista de campos a validar.
     { ...opciones, names: opciones.names?.filter((campo) => campo !== 'pais') },
   );
-
-// forwardRef: react-hook-form necesita el ref del <select> para fijar el país por defecto en el DOM
-// (en React 18 el ref no llega como prop; mismo motivo que en components/ui/input.tsx).
-const SelectorPais = forwardRef<
-  HTMLSelectElement,
-  React.ComponentProps<'select'> & { valor: CodigoPais }
->(({ valor, ...props }, ref) => {
-  const elegido = OPCIONES_PAIS.find((opcion) => opcion.pais === valor);
-  // El <select> nativo queda invisible encima de la caja: se ve compacto (bandera y código) y
-  // conserva el teclado, el lector de pantalla y el selector del celular.
-  return (
-    <div className="relative flex h-10 shrink-0 items-center gap-1 rounded-lg border border-input px-2.5 text-sm focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
-      <span aria-hidden>{elegido?.bandera}</span>
-      <span aria-hidden>+{elegido?.prefijo}</span>
-      <ChevronDown aria-hidden className="size-3.5 text-muted-foreground" />
-      {/* AC5 de la auditoría de accesibilidad (WCAG 2.5.5): la caja visible mide 40 px de alto y
-          el objetivo táctil tiene que llegar a 44. El select es invisible y está encima, así que
-          se estira 4 px para arriba y 4 para abajo: el dedo tiene 46 px y nada se mueve de lugar
-          (los campos del formulario están separados por 16 px). Los 4 px se cuentan desde el
-          padding box, que mide 38 por los bordes de 1 px, no desde los 40 de la caja. */}
-      <select
-        ref={ref}
-        aria-label="País del celular"
-        className="absolute inset-x-0 -inset-y-1 cursor-pointer opacity-0"
-        {...props}
-      >
-        {OPCIONES_PAIS.map((opcion) => (
-          <option key={opcion.pais} value={opcion.pais}>
-            {opcion.bandera} {opcion.nombre} (+{opcion.prefijo})
-          </option>
-        ))}
-      </select>
-    </div>
-  );
-});
-SelectorPais.displayName = 'SelectorPais';
 
 function FormularioRegistro({
   onListo,

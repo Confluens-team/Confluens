@@ -1,13 +1,25 @@
 import type { Sesion } from '@confluens/shared';
 
 import { prisma } from './prisma.js';
+import { armarSesion } from './sesion.js';
 
-type UsuarioDeSesion = Sesion & { versionSesion: number; activo: boolean };
+type UsuarioDeSesion = Sesion & {
+  versionSesion: number;
+  activo: boolean;
+  cliente?: { celularVerificadoEn: Date | null } | null;
+};
 
 async function buscarUsuario(id: number): Promise<UsuarioDeSesion | null> {
   return prisma.usuario.findUnique({
     where: { id },
-    select: { id: true, email: true, rol: true, versionSesion: true, activo: true },
+    select: {
+      id: true,
+      email: true,
+      rol: true,
+      versionSesion: true,
+      activo: true,
+      cliente: { select: { celularVerificadoEn: true } },
+    },
   });
 }
 
@@ -22,6 +34,8 @@ async function buscarUsuario(id: number): Promise<UsuarioDeSesion | null> {
  * el token (cerró sesión o restableció la contraseña). Un token sin versión, firmado antes de este
  * control, también es null. Un usuario dado de baja (HU-31 del backlog) también: la baja ya sube la
  * versión, y esto lo sostiene aunque no lo hiciera.
+ *
+ * La sesión de un cliente lleva `celularVerificado` tal como está hoy en la base (ADR 0015).
  */
 export async function sesionVigente(
   sesion: Sesion,
@@ -31,5 +45,5 @@ export async function sesionVigente(
   if (version === null) return null;
   const usuario = await buscar(sesion.id);
   if (!usuario || !usuario.activo || usuario.versionSesion !== version) return null;
-  return { id: usuario.id, email: usuario.email, rol: usuario.rol };
+  return armarSesion(usuario);
 }

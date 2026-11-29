@@ -107,6 +107,7 @@ const clienteFixture = {
   apellido: null,
   telefono: '+54 9 351 555-1234',
   correo: 'marina@example.com',
+  celularVerificadoEn: null,
   activo: true,
   usuarioId: null,
   etiquetaId: null,
@@ -299,10 +300,21 @@ describe('POST /api/presupuestos', () => {
     expect(respuesta.status).toBe(201);
     expect(respuesta.body.data.estado).toBe('Estimado');
     expect(respuesta.body.data.lineas).toHaveLength(2); // salón + 1 servicio
+    // El celular del cliente nuevo se guarda en E.164 (Sprint 6, A2).
     expect(crearClienteMock).toHaveBeenCalledWith(
-      { nombre: bodyBase.nombre, telefono: bodyBase.telefono, correo: bodyBase.correo },
+      { nombre: bodyBase.nombre, telefono: '+5493515551234', correo: bodyBase.correo },
       undefined,
     );
+  });
+
+  it('con un teléfono que no es un celular responde 400 y no crea nada (Sprint 6, A2)', async () => {
+    const respuesta = await request(app)
+      .post('/api/presupuestos')
+      .set('Cookie', [cookieDe('RESPONSABLE_EVENTOS')])
+      .send({ ...bodyBase, telefono: '4567-8901' });
+
+    expect(respuesta.status).toBe(400);
+    expect(crearClienteMock).not.toHaveBeenCalled();
   });
 
   it('emite el presupuesto con vencimiento a los 10 días (HU-10, RN-08)', async () => {

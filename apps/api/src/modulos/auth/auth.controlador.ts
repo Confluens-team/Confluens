@@ -1,4 +1,4 @@
-import type { PerfilCliente, RespuestaExito, Sesion } from '@confluens/shared';
+import type { CodigoEnviado, PerfilCliente, RespuestaExito, Sesion } from '@confluens/shared';
 import type { Request, Response } from 'express';
 
 import {
@@ -7,13 +7,16 @@ import {
   opcionesLimpiarCookieSesion,
 } from '../../lib/jwt.js';
 import {
+  cambiarCelularSinVerificar,
   cambiarMiContrasena,
   cerrarSesion,
+  enviarCodigoCelular,
   iniciarSesion,
   obtenerPerfilCliente,
   registrarCliente,
   restablecerContrasena,
   solicitarRestablecimiento,
+  verificarCodigoCelular,
 } from './auth.servicio.js';
 
 // El controlador arma la respuesta HTTP; la lógica de negocio vive en el servicio
@@ -81,4 +84,25 @@ export async function restablecer(req: Request, res: Response): Promise<void> {
   res.cookie(NOMBRE_COOKIE_SESION, token, opcionesCookieSesion());
   const cuerpo: RespuestaExito<Sesion> = { data: sesion };
   res.json(cuerpo);
+}
+
+// Verificación del celular del cliente (ADR 0015). Las tres rutas usan autenticarSinCelular.
+export async function pedirCodigoCelular(req: Request, res: Response): Promise<void> {
+  const cuerpo: RespuestaExito<CodigoEnviado> = {
+    data: await enviarCodigoCelular(req.usuario!.id),
+  };
+  res.json(cuerpo);
+}
+
+// Devuelve la sesión al día: con `celularVerificado: true`, la web deja pasar al cliente.
+export async function verificarCelular(req: Request, res: Response): Promise<void> {
+  const cuerpo: RespuestaExito<Sesion> = {
+    data: await verificarCodigoCelular(req.usuario!.id, req.body),
+  };
+  res.json(cuerpo);
+}
+
+export async function cambiarCelular(req: Request, res: Response): Promise<void> {
+  await cambiarCelularSinVerificar(req.usuario!.id, req.body);
+  res.status(204).send();
 }
