@@ -11,7 +11,8 @@ Del 20/11/2026 al 04/12/2026 · Scrum Master: a definir · Último sprint del pr
 > **Avance al 29/11/2026 (tarde), revisado contra `develop` con el PR #163:** construidas HU-35
 > (PR #160), HU-39 (PR #161) y HU-21 (PR #162), y la verificación del celular (A3, PR #163), que
 > además valida el celular en la solicitud y en la cotización del personal (parte de A2). HU-18 y
-> HU-43 se revisaron contra el código: ver la sección C.
+> HU-43 se revisaron contra el código: ver la sección C. A HU-43 le faltaba el encabezado del PDF de
+> un presupuesto confirmado, que se corrige en el PR #165.
 >
 > Este archivo usa los **códigos de `backlog.md`** («HU-35 del backlog» es la baja de un servicio,
 > no la HU-35 del Sprint 4). Los criterios marcados **(propuesta)** no salen de `dominio.md` ni de la
@@ -66,7 +67,7 @@ contra el título, el RD y las reglas de `dominio.md`:
 | Backlog | Título | SP | Situación hoy |
 |---|---|---|---|
 | HU-18 | Reasignar un evento a otro salón | 8 | **Cubierta.** Un evento confirmado (`Reservado` o `Cobrado`) cambia de salón desde su detalle, en un día o en cada día de una franja (HU-12, PR #132; HU-50). La API rechaza con `409` si el salón nuevo choca con otro evento reservado (RN-12), conserva el armado del mismo nombre en el salón nuevo, toma el precio vigente del salón y no deja un evento confirmado sin salón (`422`). La prioridad entre clientes (RN-02) la decide el Responsable de Eventos, sin regla en el sistema. Lo único que no hay es **arrastrar el evento a otro salón en la agenda**: si el PO lo quiere, es una historia nueva |
-| HU-43 | Emitir el presupuesto confirmado | 3 | **Cubierta casi entera.** Desde el detalle de un evento confirmado se abre el presupuesto formal (`PresupuestoFormal`) y se guarda como PDF, con los precios congelados por la seña y el estado «Confirmado». **Falta un detalle:** el encabezado del documento dice «Presupuesto estimado» y «Válido hasta…» también con el presupuesto `Confirmado`; tendría que decir «Presupuesto confirmado» y no mostrar la vigencia, que no aplica después de la seña (RN-06, RN-08) |
+| HU-43 | Emitir el presupuesto confirmado | 3 | **Cubierta con el PR #165.** Desde el detalle de un evento confirmado se abre el presupuesto formal (`PresupuestoFormal`) y se guarda como PDF, con los precios congelados por la seña y el estado «Confirmado». Faltaba que el encabezado lo dijera: hasta el PR #165 decía «Presupuesto estimado» y «Válido hasta…» también con el presupuesto `Confirmado`. Ahora dice «Presupuesto confirmado», no muestra la vigencia, que no aplica después de la seña (RN-06, RN-08), y aclara que la seña congeló los precios. La cláusula «o) La validez del presupuesto es de 10 días» de las condiciones de contratación sigue igual: es el texto legal fijo |
 | HU-48 | Registrarse como cliente en el canal público | a estimar | **Construida** (registro con celular y selector de país), y desde el PR #163 con la verificación del celular (A3). Falta estimarla y cerrarla |
 | HU-49 | Armar un presupuesto y confirmar la consulta en el canal público | a estimar | **Construida** (cotizador). El correo de «consulta recibida» depende de A4 |
 | HU-22 | Generar el reporte de servicios contratados | 5 | Sin empezar. Se puede sumar al módulo `reportes` de HU-21 (API) y a su sección de Configuración |
