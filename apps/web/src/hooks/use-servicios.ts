@@ -10,12 +10,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api';
 
 // Catálogo de servicios: mismo criterio que useSalones (HU-01), sin refetch agresivo porque el
-// catálogo cambia por alta manual, no en tiempo real.
-export function useServicios() {
+// catálogo cambia por alta manual, no en tiempo real. Sin parámetro trae solo los activos, que es lo
+// que se ofrece al presupuestar; Servicios y precios pide también los dados de baja (HU-35 del
+// backlog). La clave cuelga de ['servicios'] para que las mutaciones invaliden las dos.
+export function useServicios(incluirInactivos = false) {
   return useQuery({
-    queryKey: ['servicios'],
+    queryKey: incluirInactivos ? ['servicios', 'con-inactivos'] : ['servicios'],
     queryFn: async () => {
-      const respuesta = await apiFetch<RespuestaExito<Servicio[]>>('/servicios');
+      const respuesta = await apiFetch<RespuestaExito<Servicio[]>>(
+        incluirInactivos ? '/servicios?incluirInactivos=true' : '/servicios',
+      );
       return respuesta.data;
     },
   });
@@ -84,6 +88,26 @@ export function useActualizarLandingServicio() {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ fotoUrl }),
+      });
+      return respuesta.data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['servicios'] });
+    },
+  });
+}
+
+// HU-35 del backlog: baja lógica (`activo: false`) o reactivación de un servicio. Invalida
+// ['servicios'] para que deje de ofrecerse (o vuelva) en el cotizador, el panel y la landing.
+export function useCambiarEstadoServicio() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ id, activo }: { id: number; activo: boolean }) => {
+      const respuesta = await apiFetch<RespuestaExito<Servicio>>(`/servicios/${id}/estado`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ activo }),
       });
       return respuesta.data;
     },

@@ -16,6 +16,12 @@ export async function listarActivos() {
   });
 }
 
+// HU-35 del backlog: Servicios y precios muestra también los dados de baja, para reactivarlos. Mismo
+// orden que el de los activos.
+export async function listarTodos() {
+  return prisma.servicio.findMany({ orderBy: { nombre: 'asc' } });
+}
+
 // Catálogo del canal público (HU-07). Solo los activos, igual que el listado interno, y con un
 // select explícito que deja afuera precio, unidadMedida, porPersona y tercerizado: son datos de
 // presupuestación, no información de referencia. La landing no muestra precios — la vista con
@@ -100,12 +106,31 @@ export async function modificar(id: number, datos: ModificarServicio) {
   });
 }
 
+// HU-35 del backlog: baja lógica o reactivación. Se audita en la misma transacción; la auditoría la
+// clasifica como baja cuando `activo` pasa a false (tipoDeAccion en shared). Las líneas de los
+// presupuestos no se tocan: guardan su propio precio (RN-03).
+export async function cambiarEstado(id: number, activo: boolean) {
+  return prisma.$transaction(async (tx) => {
+    const anterior = await tx.servicio.findUniqueOrThrow({ where: { id } });
+    const servicio = await tx.servicio.update({ where: { id }, data: { activo } });
+    await registrarAuditoria(tx, {
+      entidad: 'Servicio',
+      entidadId: id,
+      anterior,
+      nuevo: servicio,
+    });
+    return servicio;
+  });
+}
+
 export type ServiciosRepositorio = {
   listarActivos: typeof listarActivos;
+  listarTodos: typeof listarTodos;
   listarPublicos: typeof listarPublicos;
   buscarPorNombre: typeof buscarPorNombre;
   buscarPorId: typeof buscarPorId;
   crear: typeof crear;
   actualizarLanding: typeof actualizarLanding;
   modificar: typeof modificar;
+  cambiarEstado: typeof cambiarEstado;
 };

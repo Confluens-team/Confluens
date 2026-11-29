@@ -1,6 +1,8 @@
 import type {
   ActualizarLandingServicio,
+  CambiarEstadoServicio,
   CrearServicio,
+  FiltrosServicios,
   ModificarServicio,
   RespuestaExito,
   Servicio,
@@ -10,14 +12,16 @@ import type { Request, Response } from 'express';
 
 import {
   actualizarLandingServicio,
+  cambiarEstadoServicio,
   crearServicio,
   listarServicios,
   listarServiciosPublicos,
   modificarServicio,
 } from './servicios.servicio.js';
 
-export async function listar(_req: Request, res: Response): Promise<void> {
-  const servicios = await listarServicios();
+// req.query ya validado por validar({ query: esquemaFiltrosServicios }) en servicios.rutas.ts.
+export async function listar(req: Request, res: Response): Promise<void> {
+  const servicios = await listarServicios(req.query as FiltrosServicios, req.usuario?.rol);
   const cuerpo: RespuestaExito<Servicio[]> = {
     // Prisma serializa Decimal con su propio toJSON(); el shape resultante ya matchea el schema de
     // shared (Decimal -> string), igual que en los demás módulos (ver salones.controlador.ts).
@@ -53,6 +57,14 @@ export async function actualizarLanding(req: Request, res: Response): Promise<vo
 export async function modificar(req: Request, res: Response): Promise<void> {
   const id = Number(req.params['id']);
   const servicio = await modificarServicio(id, req.body as ModificarServicio);
+  const cuerpo: RespuestaExito<Servicio> = { data: servicio as unknown as Servicio };
+  res.json(cuerpo);
+}
+
+// HU-35 del backlog. params y body ya validados por validar() en servicios.rutas.ts.
+export async function cambiarEstado(req: Request, res: Response): Promise<void> {
+  const id = Number(req.params['id']);
+  const servicio = await cambiarEstadoServicio(id, (req.body as CambiarEstadoServicio).activo);
   const cuerpo: RespuestaExito<Servicio> = { data: servicio as unknown as Servicio };
   res.json(cuerpo);
 }
