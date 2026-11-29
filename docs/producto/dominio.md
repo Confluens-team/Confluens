@@ -231,6 +231,12 @@ puede descartarse sin convertirse en nada.
 
 **Servicio.** Ítem del catálogo: nombre, descripción, unidad de medida y precio sin IVA. Puede
 cobrarse por persona y contratarse para una cantidad menor a la de asistentes (RN-04).
+**Baja lógica** (HU-35 del backlog, Sprint 6): dado de baja, deja de ofrecerse en el cotizador, en el
+panel y en la landing; los presupuestos y eventos que ya lo tienen lo conservan con su precio
+(RN-03) y lo siguen mostrando. Se da de baja (con confirmación) y se reactiva desde Servicios y
+precios, que muestra también los dados de baja; lo hace cualquier rol del personal. El cliente nunca
+ve un servicio dado de baja. En la auditoría queda como baja, pero no es un cambio sensible (solo lo
+es el precio).
 
 **Servicio tercerizado.** Lo provee un tercero (hoy: el audiovisual de Mediterráneo Eventos y las
 pantallas LED del Auditorio). **Se muestra con precio, el cliente lo puede seleccionar y entra en
@@ -412,7 +418,21 @@ habitación. El Responsable de Finanzas puede dar de alta otros. Baja lógica: u
 se sigue viendo en los pagos ya registrados. **Todos los medios activos se pueden usar en todos los
 cobros** (RN-14, reunión 05/11/2026): deja de elegirse si un medio va con factura, sin factura o en
 los dos casos. Construido con HU-53: las marcas de habilitación de cada medio siguen en la base,
-sin uso.
+sin uso. **Baja y reactivación** (HU-39 del backlog, Sprint 6): desde Medios de pago, con
+confirmación, las hacen el RF, el GG y el ADM. Un medio dado de baja no se ofrece ni se acepta en un
+cobro nuevo. **No se puede dar de baja el único medio activo**, porque sin medios no hay cobros
+(`422`). La baja es un cambio sensible de la auditoría.
+
+**Reporte de ingresos** (HU-21 del backlog, Sprint 6; decisiones del 29/11/2026, a confirmar con el
+PO). Lo cobrado en un período, por tipo de evento y por salón, con el detalle de los pagos y
+exportación a CSV. Lo ven solo el GG y el ADM, en Configuración de negocio.
+- Cuenta los **pagos por su fecha** (`Pago.fecha`), con el «desde» y el «hasta» incluidos. Los
+  anulados no suman; los de un evento cancelado sí, porque no se reintegran (RN-06).
+- Un pago es del evento, no de un salón: **suma entero en cada salón** que ocupa el evento, en
+  cualquiera de sus días, así que la suma por salón puede superar el total. Un evento sin salón va a
+  «Sin salón».
+- Los montos son lo que entregó el cliente: **incluyen el IVA** si el presupuesto lleva factura
+  (RN-01).
 
 **Auditoría.** Registro inmutable de usuario, fecha, entidad, valor anterior y valor nuevo, solo
 de los campos que cambiaron. Nadie lo edita ni lo borra (la base lo rechaza). Se audita todo el panel
@@ -494,9 +514,12 @@ sistema está pensado para una estructura jerárquica (reunión 05/11/2026).
 | Medios de pago | ✅ | ✅ | — | ✅ |
 | Landing y fotos | Solo fotos | ✅ | — | — |
 | Personal | ✅ | ✅ | — | — |
+| Reporte de ingresos (HU-21 del backlog) | ✅ | ✅ | — | — |
 
 Fuera de Configuración de negocio, los cuatro ven todo el panel. **La auditoría la ven solo el GG y
-el ADM**, como hasta ahora: la reunión no la mencionó.
+el ADM**, como hasta ahora: la reunión no la mencionó. El reporte de ingresos también es solo de
+ellos: el GG «ve y hace todo, incluidos los reportes», y un RE no ve reportes de ingresos (criterio 3
+de HU-27).
 
 **Personal.** Sección nueva de Configuración de negocio. La usan solo el GG y el ADM, que son los que
 acceden a todo el sistema.

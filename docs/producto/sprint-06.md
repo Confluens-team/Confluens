@@ -8,6 +8,11 @@ Del 20/11/2026 al 04/12/2026 · Scrum Master: a definir · Último sprint del pr
 > validación del celular y el correo de confirmación de la consulta. Cada punto se revisó contra el
 > código de `develop` (`cfd0cfb`, con el PR #157) y contra las ramas locales.
 >
+> **Avance al 29/11/2026 (tarde), revisado contra `develop` con el PR #163:** construidas HU-35
+> (PR #160), HU-39 (PR #161) y HU-21 (PR #162), y la verificación del celular (A3, PR #163), que
+> además valida el celular en la solicitud y en la cotización del personal (parte de A2). HU-18 y
+> HU-43 se revisaron contra el código: ver la sección C.
+>
 > Este archivo usa los **códigos de `backlog.md`** («HU-35 del backlog» es la baja de un servicio,
 > no la HU-35 del Sprint 4). Los criterios marcados **(propuesta)** no salen de `dominio.md` ni de la
 > Definición del Producto: los confirma el PO en la Planning antes de construirlos.
@@ -31,8 +36,8 @@ migraciones nuevas se prueban antes en una rama de Neon creada desde producción
 | # | Qué | Origen | Situación hoy (29/11/2026) |
 |---|---|---|---|
 | A1 | **Consulta manual del personal** («Nueva consulta», con alta de cliente) | Pedido del PO, 09/11/2026 | **No está en `develop`.** Son 4 commits en la rama local `chore/consulta-manual`, sin push ni PR. La rama salió de `develop` antes de HU-50, que avanzó 197 commits. Al integrarla chocan `presupuestos.servicio.ts`, `CotizarEvento.tsx`, `EditarConsulta.tsx` y `ListadoConsultas.tsx`: hay que rehacerla sobre el cotizador con tarjetas por día |
-| A2 | **Validar el celular en todos los formularios** | `dominio.md`, «Celular del cliente»; HU-48 | Solo lo validan el registro (con selector de país, HU-48) y la ficha del cliente (sin selector: asume Argentina si no se escribe `+`). **Aceptan cualquier texto** el formulario de solicitud (`esquemaCrearSolicitud`, hasta 30 caracteres) y `POST /presupuestos` cuando el personal cotiza para un cliente nuevo (`esquemaCrearPresupuesto`). La consulta manual (A1) ya trae el selector |
-| A3 | **Verificar que el celular exista** (código por SMS o WhatsApp) | `S-13` | Sin empezar. Antes de construir hay que elegir proveedor y canal, definir qué pasa con la cuenta mientras el número no está verificado y escribir una ADR. **Decisión del PO: si entra en este sprint o queda fuera de la tesis** |
+| A2 | **Validar el celular en todos los formularios** | `dominio.md`, «Celular del cliente»; HU-48 | **En la API, hecho** (PR #163): `esquemaCelular` valida el registro, la ficha del cliente, el formulario de solicitud (`esquemaCrearSolicitud`) y `POST /presupuestos` cuando el personal cotiza para un cliente nuevo (`esquemaCrearPresupuesto`). **En la web falta el selector de país** en la solicitud, la cotización del personal y la ficha del cliente: hoy lo tienen el registro y la pantalla de verificación (`components/SelectorPais.tsx`). Queda la consulta manual (A1) |
+| A3 | **Verificar que el celular exista** (código por SMS o WhatsApp) | `S-13` | **Construida** (PR #163, ADR 0015): Bird Verify, código por WhatsApp con SMS de respaldo, una vez por número; sin verificar, el cliente no puede hacer nada en la web. `Cliente.celularVerificadoEn` (migración `20261129120000_cliente_celular_verificado`). Reglas en `dominio.md`, «Verificación del celular» |
 | A4 | **Correo de confirmación de la consulta** que llegue a cualquier cliente | `S-11`; HU-49; Sprint 5 | El envío está construido (PR #121 y #124) y cubierto con tests, pero sale desde `onboarding@resend.dev`: **sin dominio verificado, Resend solo le entrega al dueño de la cuenta**. El restablecimiento de contraseña tiene el mismo problema. Falta un dominio propio verificado en Resend (registros DNS) y cargar `CORREO_REMITENTE` en Render. Hay que definir también si la consulta manual (A1) le manda el correo al cliente |
 | A5 | Aviso de choques con un salón agregado y no guardado | Revisión del PR #152 | La API calcula los choques con los salones guardados, así que un salón recién agregado en pantalla no avisa hasta guardar |
 | A6 | Revisar en la app el restablecimiento de contraseña por correo | Pedido del PO, 06/11/2026 | Pendiente. Depende de A4 para probarlo con un correo que no sea el del dueño de la cuenta |
@@ -41,9 +46,9 @@ migraciones nuevas se prueban antes en una rama de Neon creada desde producción
 
 | Backlog | Título | Actor | SP | Situación hoy |
 |---|---|---|---|---|
-| HU-35 | Dar de baja un servicio | RE | 2 | `Servicio.activo` ya existe y los listados y el canal público muestran solo los activos. Falta la acción de baja (y la reactivación) en la API y en Servicios y precios |
-| HU-39 | Dar de baja un medio de pago | RF | 2 | `MedioPago.activo` ya existe, el cobro solo acepta activos y el listado de HU-20 muestra los dados de baja. Falta la acción. La baja ya cuenta como cambio sensible en la auditoría (C7 de HU-25) |
-| HU-21 | Generar el reporte de ingresos | GG | 8 | Sin empezar. No hay ningún reporte en la API ni en la web |
+| HU-35 | Dar de baja un servicio | RE | 2 | **Construida** (PR #160): `PATCH /servicios/:id/estado` y `GET /servicios?incluirInactivos=true` (solo el personal); en Servicios y precios, baja con confirmación y reactivación. Ver los criterios abajo |
+| HU-39 | Dar de baja un medio de pago | RF | 2 | **Construida** (PR #161): `PATCH /medios-pago/:id/estado` (RF, GG y ADM); en Medios de pago, baja con confirmación y reactivación. No deja dar de baja el único medio activo (`422`) |
+| HU-21 | Generar el reporte de ingresos | GG | 8 | **Construida** (PR #162): `GET /reportes/ingresos` y `/exportar` (CSV), solo el GG y el ADM; sección «Reporte de ingresos» de Configuración, grupo Gerencia. Ver las decisiones abajo |
 | HU-34 | Configurar el incremento de precios (tramos y porcentaje por servicio) | RE | 13 | Hoy hay un solo porcentaje mensual (`ConfiguracionPrecios`). Faltan los tramos, el porcentaje propio por servicio, la proyección de RN-13 por tramo y el aviso al cambiar el general. Cambia el modelo |
 | HU-23 | Notificar el próximo vencimiento de un pago | RF | 8 | **Bloqueada por `S-05`**: no está definido cuándo vence el saldo de un evento |
 | | **Total** | | **33** | |
@@ -51,15 +56,20 @@ migraciones nuevas se prueban antes en una rama de Neon creada desde producción
 ### C. Sin lugar en ningún sprint
 
 El proyecto termina el 04/12, así que el PO decide cuáles entran en lugar de otras y cuáles quedan
-fuera de la tesis. Antes de estimarlas conviene revisar tres que podrían estar cubiertas:
+fuera de la tesis.
+
+**HU-18 y HU-43 no tienen criterios escritos en ningún lado.** Ni este repo, ni la Definición del
+Producto v0.7, ni el `Seguimiento del Proyecto` los tienen: aparecen solo como títulos del Story Map
+(y HU-18, en el objetivo del Release 2 como «agenda con reasignación»). Se revisaron el 29/11/2026
+contra el título, el RD y las reglas de `dominio.md`:
 
 | Backlog | Título | SP | Situación hoy |
 |---|---|---|---|
-| HU-18 | Reasignar un evento a otro salón | 8 | **Posiblemente cubierta** por el cambio de salón y de fecha de un evento confirmado (HU-12, PR #132). Revisar contra los criterios |
-| HU-43 | Emitir el presupuesto confirmado | 3 | **Posiblemente cubierta** por `PresupuestoFormal` y su PDF. Revisar contra los criterios |
-| HU-48 | Registrarse como cliente en el canal público | a estimar | **Construida** (registro con celular y selector de país). Falta estimarla y cerrarla |
+| HU-18 | Reasignar un evento a otro salón | 8 | **Cubierta.** Un evento confirmado (`Reservado` o `Cobrado`) cambia de salón desde su detalle, en un día o en cada día de una franja (HU-12, PR #132; HU-50). La API rechaza con `409` si el salón nuevo choca con otro evento reservado (RN-12), conserva el armado del mismo nombre en el salón nuevo, toma el precio vigente del salón y no deja un evento confirmado sin salón (`422`). La prioridad entre clientes (RN-02) la decide el Responsable de Eventos, sin regla en el sistema. Lo único que no hay es **arrastrar el evento a otro salón en la agenda**: si el PO lo quiere, es una historia nueva |
+| HU-43 | Emitir el presupuesto confirmado | 3 | **Cubierta casi entera.** Desde el detalle de un evento confirmado se abre el presupuesto formal (`PresupuestoFormal`) y se guarda como PDF, con los precios congelados por la seña y el estado «Confirmado». **Falta un detalle:** el encabezado del documento dice «Presupuesto estimado» y «Válido hasta…» también con el presupuesto `Confirmado`; tendría que decir «Presupuesto confirmado» y no mostrar la vigencia, que no aplica después de la seña (RN-06, RN-08) |
+| HU-48 | Registrarse como cliente en el canal público | a estimar | **Construida** (registro con celular y selector de país), y desde el PR #163 con la verificación del celular (A3). Falta estimarla y cerrarla |
 | HU-49 | Armar un presupuesto y confirmar la consulta en el canal público | a estimar | **Construida** (cotizador). El correo de «consulta recibida» depende de A4 |
-| HU-22 | Generar el reporte de servicios contratados | 5 | Sin empezar. Comparte base con HU-21 |
+| HU-22 | Generar el reporte de servicios contratados | 5 | Sin empezar. Se puede sumar al módulo `reportes` de HU-21 (API) y a su sección de Configuración |
 | HU-51 | Agregar servicios propios a un evento | a estimar | Sin empezar. Reemplaza la caja de texto del evento social (`S-14`) |
 | HU-52 | Registrar lo pagado de más como no reintegrable | a estimar | Sin empezar. Cambia el modelo |
 
@@ -84,22 +94,24 @@ Velocidad de los sprints anteriores: 31, 32, 36 y 34. Quedan **cinco días hábi
 04/12), así que no entra todo: el PO elige. Orden sugerido, de lo que más le importa al cliente a lo
 que más riesgo tiene:
 
-1. **A1 + A2**, juntas: la consulta manual trae el selector de país, y con él se cierran los dos
-   formularios que aceptan cualquier texto.
+1. **A1 + A2**, juntas: la consulta manual trae el selector de país, y con él se cierra lo que le
+   falta a A2 en la web (la API ya valida todos los formularios desde el PR #163).
 2. **A4**: depende sobre todo de conseguir el dominio y cargar el DNS. Conviene arrancar el trámite
    el primer día, porque la verificación de Resend puede tardar.
-3. **HU-35 y HU-39**: chicas y parecidas, salen en el mismo día.
-4. **HU-21** (y HU-22, si sobra lugar, porque comparten la consulta de datos).
+3. ~~**HU-35 y HU-39**~~: construidas (PR #160 y #161).
+4. ~~**HU-21**~~: construida (PR #162). HU-22, si sobra lugar, porque se suma al mismo módulo.
 5. **HU-34**: la más grande y la única que cambia el modelo. Si no entra completa, queda fuera de la
    tesis antes que a medias.
-6. **A3 y HU-23**, solo si el PO resuelve `S-13` y `S-05`.
+6. ~~**A3**~~: construida (PR #163). **HU-23**, solo si el PO resuelve `S-05`.
 
 ## Decisiones del PO que hacen falta
 
 | Tema | Pregunta | Bloquea |
 |---|---|---|
 | `S-05` | ¿Cuándo vence el saldo de un evento (por ejemplo, X días antes de la fecha)? | HU-23 |
-| `S-13` | ¿Se verifica el celular con código en este sprint? Si es así: proveedor, canal y qué pasa con la cuenta sin verificar | A3 |
+| ~~`S-13`~~ | Resuelta (PO, 29/11/2026): Bird Verify, ver ADR 0015 | ~~A3~~ |
+| HU-35, HU-39, HU-21 | ¿Confirma lo que se construyó como «(propuesta)» y las decisiones del reporte de ingresos? (ver los criterios de cada una) | El cierre de esas historias |
+| HU-18 | ¿Hace falta reasignar arrastrando en la agenda, o alcanza con el cambio de salón desde el detalle? | Cerrar HU-18 |
 | `S-11` | ¿Qué dominio se usa para el correo (el de Los Abuelos o uno comprado) y quién carga el DNS? | A4, A6, HU-49 |
 | Consulta manual | ¿Le manda al cliente el correo de confirmación, como la consulta que carga él? | A1, A4 |
 | Alcance | ¿Cuáles de C entran y cuáles quedan fuera de la tesis? | C |
@@ -121,7 +133,7 @@ consultas y no solo las que el cliente carga en la web.
 
 **Implementación.** Rehacer sobre `develop` lo de `chore/consulta-manual`: `POST /presupuestos/manual`,
 `consulta-manual.esquema.ts` en shared, `ElegirCliente.tsx` y el `SelectorPais` como componente
-compartido (hoy está dentro de `AccesoCliente.tsx`). Sin migraciones. Lo que cambió en el medio es
+compartido (ya está en `components/SelectorPais.tsx` desde el PR #163). Sin migraciones. Lo que cambió en el medio es
 que el cotizador ahora trabaja por días (`dias` en `esquemaCrearPresupuesto`).
 
 ## A2 — Validar el celular en todos los formularios
@@ -151,6 +163,14 @@ aparecer al presupuestar sin perder los presupuestos que ya lo tienen.
 - Un servicio dado de baja se puede reactivar.
 - **(propuesta)** La baja pide confirmación y queda en la auditoría.
 
+**Construida (PR #160)**, con la propuesta incluida, a confirmar con el PO. La baja la pueden hacer
+los cuatro roles del personal, los mismos que modifican un servicio. Servicios y precios muestra los
+dados de baja en gris («Dado de baja») para reactivarlos; el cliente nunca los ve, aunque pida
+`incluirInactivos`. En la auditoría queda como «baja», pero **no** es un cambio sensible: para
+`Servicio` solo lo es el `precio` (`REGLAS_SENSIBLES`). Desde esta historia se ven en el panel los
+servicios que ya estaban inactivos, como las variantes «continuo en salón» y «en mesas con mozo» del
+Sprint 1 (ADR 0012).
+
 ## HU-39 del backlog — Dar de baja un medio de pago
 
 Como Responsable de Finanzas, quiero dar de baja un medio de pago que ya no se acepta, para que no se
@@ -160,6 +180,12 @@ ofrezca en los cobros nuevos sin perder los pagos que ya lo usaron.
   ya registrados lo siguen mostrando en el historial del evento.
 - Se puede reactivar. La baja pide confirmación y es un cambio sensible de la auditoría (C7 de HU-25).
 - **(propuesta)** No se puede dar de baja el último medio activo: sin medios no hay cobros.
+
+**Construida (PR #161)**, con la propuesta incluida, a confirmar con el PO. La hacen el RF, el GG y el
+ADM, como el alta (HU-56); el RE recibe `403`. Dar de baja el único medio activo responde `422`. Ese
+control no corre dentro de una transacción: dos bajas simultáneas de los dos últimos medios podrían
+pasar las dos; se dejó así por lo improbable. La reactivación queda en la auditoría como
+«modificación», como en usuarios y distribuciones.
 
 ## HU-21 del backlog — Generar el reporte de ingresos
 
@@ -172,8 +198,17 @@ factura el negocio y de dónde viene.
   anulado no suma.
 - **(propuesta)** Lo ven el GG y el ADM (HU-56). Se puede exportar a CSV, como la auditoría.
 
-**A definir con el PO:** si un evento de varios salones reparte el ingreso entre ellos o se cuenta en
-cada uno.
+**Construida (PR #162).** Decisiones del 29/11/2026, a confirmar con el PO (reglas en `dominio.md`,
+«Reporte de ingresos»):
+
+- **Período por la fecha del pago** (`Pago.fecha`), con las dos fechas incluidas. Los anulados no
+  suman; los de un evento cancelado sí, porque no se reintegran (RN-06).
+- **Evento de varios salones: el pago suma entero en cada salón** que ocupa el evento, en cualquiera
+  de sus días. No se inventa un reparto, así que la suma por salón puede superar el total; la pantalla
+  lo aclara cuando pasa. Un evento sin salón va a «Sin salón».
+- Lo ven el GG y el ADM, en la sección «Reporte de ingresos» de Configuración de negocio (grupo
+  Gerencia), con exportación a CSV, un renglón por pago.
+- Los montos son lo que entregó el cliente: incluyen el IVA si el presupuesto lleva factura.
 
 ## HU-34 del backlog — Configurar el incremento de precios
 
