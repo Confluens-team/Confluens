@@ -175,8 +175,14 @@ historial.
 registro tiene que ser un **celular válido** y se guarda en formato internacional E.164
 (`+5493516123456`). El cliente elige el país en un selector (Argentina por defecto) y escribe solo
 el número nacional (`3516167991`): el código del país y el 9 de los celulares argentinos los
-agrega el sistema. También se aceptan el 0 y el 15 si el cliente los escribe. Verificar que el número exista con un proveedor (código por SMS o WhatsApp)
-queda para una iteración futura. Decisión del equipo, 04/10/2026.
+agrega el sistema. También se aceptan el 0 y el 15 si el cliente los escribe. Decisión del equipo, 04/10/2026.
+
+**Verificación del celular** (PO, 29/11/2026; ADR 0015). Al iniciar sesión o registrarse, si el
+celular del cliente no está verificado, se le manda un código de 6 dígitos con Bird Verify: por
+WhatsApp y, si no se puede, por SMS. Hasta que lo carga no puede hacer nada en la web; solo pedir
+otro código, corregir el número o salir. Se pide **una sola vez por número**: vuelve a pedirse si el
+celular cambia, lo cambie él o el personal. Los clientes que ya existían lo verifican en su próximo
+ingreso. El personal no verifica su celular.
 
 **Correo de la cuenta.** Se guarda en minúsculas y sin espacios: `Juan@Mail.com` y
 `juan@mail.com` son la misma cuenta.
