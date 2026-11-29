@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Confluens · Panel: evento de varios días (mockup)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&amp;family=Cinzel:wght@500;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#5e1f1a}a:hover{color:#3b1411}
+.nav{background:#fffdf9;border-right:1px solid #e2d6c6;padding:20px 14px;display:flex;flex-direction:column;gap:4px}
+.nav a{display:block;padding:9px 12px;border-radius:8px;font-size:13px;font-weight:500;color:#4a2a22;text-decoration:none}
+.nav a.on{background:#efe4d3;color:#5e1f1a;font-weight:600}
+.card{background:#fffdf9;border:1px solid #e2d6c6;border-radius:12px}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px}
+.btn{font:inherit;font-size:13px;font-weight:600;border-radius:8px;padding:0 12px;height:36px;cursor:pointer;background:#fffdf9;border:1px solid #d6c7b3;color:#4a2a22;display:inline-flex;align-items:center;gap:6px}
+.prim{background:#5e1f1a;border-color:#5e1f1a;color:#fbf6ef}
+.mut{font-size:12px;color:#74655d}
+.h3{margin:0;font-size:14px;font-weight:600;color:#2b1d19}
+.d{font:inherit;text-align:left;cursor:pointer;width:150px;flex:none;border:1px solid #e2d6c6;border-radius:12px;background:#fffdf9;padding:12px;display:flex;flex-direction:column;gap:6px}
+.d.on{border:2px solid #5e1f1a;background:#fbf6ef}
+.d b{font-family:Cinzel,serif;font-size:20px;color:#5e1f1a}
+.dot{width:8px;height:8px;border-radius:999px;display:inline-block}
+.row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #efe7dc;font-size:13px}
+</style>
+</head>
+<body>
+<div style="width: 1280px; height: 900px; box-sizing: border-box; background: #f6f1ea; font-family: Montserrat, sans-serif; color: #2b1d19; display: grid; grid-template-columns: 200px 1fr">
+
+<nav class="nav" aria-label="Panel">
+<span style="font-family: Cinzel, serif; font-size: 18px; font-weight: 600; color: #5e1f1a; padding: 4px 12px 16px">Confluens</span>
+<a href="#">Agenda</a><a href="#">Consultas</a><a href="#" class="on">Eventos</a><a href="#">Clientes</a><a href="#">Cobros</a><a href="#">Catálogo</a><a href="#">Salones</a>
+</nav>
+
+<div style="padding: 24px 28px; display: flex; flex-direction: column; gap: 16px; min-width: 0">
+
+<div style="display: flex; align-items: flex-end; justify-content: space-between; padding-bottom: 14px; border-bottom: 1px solid rgba(176,141,87,.25)">
+<div>
+<h1 style="margin: 0; font-size: 20px; font-weight: 600; color: #5e1f1a">Evento #128 · Congreso</h1>
+<div style="display: flex; gap: 8px; margin-top: 8px; align-items: center">
+<span class="badge" style="background: #e3efe6; color: #24543a">Reservado</span>
+<span class="badge" style="border: 1px solid #5e4b8b; color: #5e4b8b">Corporativo</span>
+<span class="mut">5 días · lun 7 al vie 11 de diciembre</span>
+</div>
+</div>
+<div style="display: flex; gap: 8px"><button class="btn">Cambiar fechas</button><button class="btn">Comandas (5)</button><button class="btn">Repetir evento</button></div>
+</div>
+
+<div style="display: flex; gap: 10px; overflow: hidden">
+<button class="d"><span class="mut" style="font-weight: 600; text-transform: uppercase; letter-spacing: .08em">Lun</span><b>7</b><span style="font-size: 12px">Auditorio · 280</span><span style="font-size: 12px; color: #24543a"><span class="dot" style="background: #3f7d58"></span> Completo</span></button>
+<button class="d on" aria-pressed="true"><span class="mut" style="font-weight: 600; text-transform: uppercase; letter-spacing: .08em">Mar</span><b>8</b><span style="font-size: 12px">Auditorio + Pucará · 300</span><span style="font-size: 12px; color: #24543a"><span class="dot" style="background: #3f7d58"></span> Completo</span></button>
+<button class="d"><span class="mut" style="font-weight: 600; text-transform: uppercase; letter-spacing: .08em">Mié</span><b>9</b><span style="font-size: 12px">Auditorio · 280</span><span style="font-size: 12px; color: #24543a"><span class="dot" style="background: #3f7d58"></span> Completo</span></button>
+<button class="d" style="border-color: #b5562c"><span class="mut" style="font-weight: 600; text-transform: uppercase; letter-spacing: .08em">Jue</span><b>10</b><span style="font-size: 12px">Auditorio · 280</span><span style="font-size: 12px; color: #8a3a17"><span class="dot" style="background: #b5562c"></span> En conflicto</span></button>
+<button class="d" style="border-style: dashed"><span class="mut" style="font-weight: 600; text-transform: uppercase; letter-spacing: .08em">Vie</span><b>11</b><span style="font-size: 12px; color: #74655d">Sin salón</span><span style="font-size: 12px; color: #7e5f26"><span class="dot" style="background: #b08d57"></span> Sin cargar</span></button>
+</div>
+
+<div style="display: grid; grid-template-columns: 1fr 320px; gap: 16px; flex: 1; min-height: 0">
+
+<div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; justify-content: space-between">
+<h2 style="margin: 0; font-size: 17px; font-weight: 600; color: #5e1f1a">Martes 8 de diciembre · Día 2 de 5</h2>
+<div style="display: flex; gap: 8px"><button class="btn">Copiar el día anterior</button><button class="btn">Comanda del día</button></div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px">
+<div class="card" style="padding: 12px; background: #f6f1ea"><span class="mut">Horario</span><strong style="display: block; margin-top: 4px">09:00 – 18:00</strong><span class="mut">Jornada completa</span></div>
+<div class="card" style="padding: 12px; background: #f6f1ea"><span class="mut">Personas</span><strong style="display: block; margin-top: 4px">300</strong></div>
+<div class="card" style="padding: 12px; background: #f6f1ea; grid-column: span 2"><span class="mut">Salones</span><strong style="display: block; margin-top: 4px">Auditorio (conferencia) + Pucará (escuela)</strong></div>
+</div>
+<div>
+<div style="display: flex; justify-content: space-between; align-items: center"><h3 class="h3">Servicios y adicionales del día</h3><button class="btn">+ Agregar</button></div>
+<div class="row"><span>Coffee Express · 10:30 · continuo</span><span>300 × $ 14.232</span></div>
+<div class="row"><span>Almuerzo opción 2 · 13:00</span><span>300 × $ 38.900</span></div>
+<div class="row"><span>Coffee Refresh · 16:30</span><span>300 × $ 8.730</span></div>
+<div class="row"><span>TV LED + sonido (Pucará) · tercerizado</span><span>$ 200.000</span></div>
+<div class="row" style="border: none"><span style="font-style: italic">Adicional a mano: cartelería</span><span>$ 45.000</span></div>
+</div>
+<div>
+<h3 class="h3">Observaciones del día</h3>
+<p style="margin: 6px 0 0; padding: 10px 12px; border-radius: 8px; background: #f6f1ea; font-size: 13px; color: #4a2a22">Acreditación en el hall desde las 08:15.</p>
+</div>
+</div>
+
+<aside class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 13px">
+<h3 class="h3">Cuenta del evento</h3>
+<div style="display: flex; justify-content: space-between"><span>Total (5 días)</span><strong>[TOTAL]</strong></div>
+<div style="display: flex; justify-content: space-between"><span>Seña 20%</span><span style="color: #24543a">Pagada</span></div>
+<div style="display: flex; justify-content: space-between"><span>Saldo</span><strong>[SALDO]</strong></div>
+<button class="btn prim" style="justify-content: center; margin-top: 4px">Registrar pago</button>
+<div style="margin-top: 10px; padding: 12px; border-radius: 8px; background: #f6e3d8; color: #8a3a17">
+<strong style="display: block">Jueves 10 en conflicto</strong>
+<span>El Auditorio lo tiene reservado el evento #131 de 14 a 18 h.</span>
+<a href="#" style="display: block; margin-top: 6px; color: #8a3a17; font-weight: 600">Ver el día</a>
+</div>
+<div style="padding: 12px; border-radius: 8px; background: #f3ead9; color: #7e5f26"><strong style="display: block">Viernes 11 sin cargar</strong><span>Entró vacío al extender la franja.</span></div>
+</aside>
+
+</div>
+</div>
+</div>
+</body>
+</html>

@@ -4,7 +4,13 @@ Las 53 historias del Product Backlog, alineadas con el Seguimiento del Proyecto.
 Una línea por historia: para los criterios de aceptación completos ver el archivo del sprint
 en curso. **Jira es la fuente de verdad del estado**; este archivo solo dice qué existe y dónde cae.
 
-Total: 53 historias · 226 + 6 story points\* · 9 historias sin estimar (HU-48 a HU-56) · 12 Epics
+Total: 53 historias · 244 + 6 story points\* · 6 historias sin estimar (HU-48 a HU-53) · 12 Epics
+
+> **Al cierre del Sprint 5 (20/11/2026):** el PO estimó HU-54 y HU-55 en 5 puntos cada una y HU-56 en
+> 8 (14/11/2026). Entraron al Sprint 5 HU-50, HU-54, HU-55 y HU-56; HU-34 pasó al Sprint 6; HU-18 y
+> HU-22 salieron del Sprint 4 y HU-43 no entró en el 5, y las tres siguen sin sprint. HU-50 está
+> construida y se estima en la Planning. Detalle en `sprint-05.md`; la propuesta del Sprint 6, con lo que
+> quedó de los anteriores, en `sprint-06.md`.
 
 > **Cambios por la reunión con el cliente del 05/11/2026** (validados por el PO el 06/11/2026; las
 > reglas están en `dominio.md`, con la marca «Reunión 05/11/2026 → HU-xx»):
@@ -64,7 +70,7 @@ RG-02. Gestionar los clientes de la organización.  ·  4 historias  ·  13 pts 
 
 ## EPIC-03 — Gestión de Presupuestos de Eventos
 
-RG-03. Gestionar los presupuestos.  ·  13 historias  ·  37 pts + HU-49 y HU-51 a HU-55 sin estimar  ·  Alta
+RG-03. Gestionar los presupuestos.  ·  13 historias  ·  47 pts + HU-49 y HU-51 a HU-53 sin estimar  ·  Alta
 
 | HU | Título | RD | Pts | Sprint | Actor |
 |---|---|---|---|---|---|
@@ -74,13 +80,13 @@ RG-03. Gestionar los presupuestos.  ·  13 historias  ·  37 pts + HU-49 y HU-51
 | HU-12 | Modificar un presupuesto | RD-03.3 | 8 | 2 | Responsable de Eventos |
 | HU-13 | Registrar un presupuesto confirmado | RD-03.5 | 5 | 2 | Responsable de Eventos |
 | HU-45 | Registrar un presupuesto cancelado | RD-03.6 | 2 | 3 | Responsable de Eventos |
-| HU-43 | Emitir el presupuesto confirmado | RD-05.3 | 3 | 5 | Responsable de Eventos |
+| HU-43 | Emitir el presupuesto confirmado | RD-05.3 | 3 | a definir | Responsable de Eventos |
 | HU-49 | Armar un presupuesto estimado y confirmar la consulta en el canal público | — | a estimar | a definir | Cliente |
 | HU-51 | Agregar servicios propios a un evento | — | a estimar | a definir | Responsable de Eventos |
 | HU-52 | Registrar lo pagado de más como no reintegrable | — | a estimar | a definir | Responsable de Eventos |
 | HU-53 | Calcular todo presupuesto nuevo con IVA | — | a estimar | 4 | Sistema |
-| HU-54 | Recalcular el presupuesto automáticamente | — | a estimar | a definir | Sistema |
-| HU-55 | Cobrar la seña de un presupuesto vencido | — | a estimar | 5 | Responsable de Finanzas |
+| HU-54 | Recalcular el presupuesto automáticamente | — | 5 | 5 | Sistema |
+| HU-55 | Cobrar la seña de un presupuesto vencido | — | 5 | 5 | Responsable de Finanzas |
 
 **HU-51.** Desde el detalle del presupuesto, el personal agrega servicios que no están en el
 catálogo, propios de ese evento: cada uno es una línea con precio, cantidad y su propia
@@ -103,9 +109,8 @@ crean con `true`.
 de la fecha nueva, en cualquier estado, y se reinicia la vigencia; al cambiar el porcentaje (o un
 tramo, HU-34) se recalculan solo los presupuestos `Estimado` de eventos `EnConsulta`, sin
 reiniciar la vigencia. Un `Expirado` se recalcula solo si cambia su fecha. Corrige HU-27 del
-Sprint 4, que deja recalcular un presupuesto confirmado. **El recálculo por cambio de fecha ya está
-construido** (09/11/2026, ver «Recálculo automático» en `dominio.md`); faltan el del porcentaje y
-sacar el botón Recalcular.
+Sprint 4, que deja recalcular un presupuesto confirmado. **Construida en el Sprint 5** (PR #113, más
+el cambio de fecha de `develop` del 09/11/2026; ver «Recálculo automático» en `dominio.md`).
 
 **HU-55.** La seña se registra aunque el presupuesto esté `Expirado`, sin recalcular: la vigencia
 de 10 días es una leyenda para el cliente (RN-06, RN-08). Agrega `Expirado → Confirmado` a la
@@ -121,7 +126,7 @@ RG-09. Gestionar servicios.  ·  4 historias  ·  23 pts  ·  Media
 |---|---|---|---|---|---|
 | HU-32 | Registrar un servicio | RD-09.1 | 5 | 1 | Responsable de Eventos |
 | HU-33 | Modificar un servicio | RD-09.2 | 3 | 4 | Responsable de Eventos |
-| HU-34 | Configurar el incremento de precios (mensual automático, global o por servicio) | RD-09.3 | 13 | 5 | Responsable de Eventos |
+| HU-34 | Configurar el incremento de precios (mensual automático, global o por servicio) | RD-09.3 | 13 | 6 | Responsable de Eventos |
 | HU-35 | Dar de baja un servicio | RD-09.4 | 2 | 6 | Responsable de Eventos |
 
 **HU-34** (alcance ampliado el 05/11/2026). El porcentaje general se carga en tramos con fecha de
@@ -142,16 +147,18 @@ RG-04. Gestionar eventos.  ·  9 historias  ·  62 pts + HU-50 sin estimar  ·  
 | HU-15 | Registrar la reserva de un evento | RD-04.1 | 13 | 1 | Responsable de Eventos |
 | HU-16 | Modificar los datos de un evento | RD-04.3 | 5 | 4 | Responsable de Eventos |
 | HU-17 | Consultar el calendario de eventos | RD-04.5 | 13 | 2 | Responsable de Eventos |
-| HU-18 | Reasignar un evento a otro salón | RD-04.3 / RD-04.5 | 8 | 4 | Responsable de Eventos |
+| HU-18 | Reasignar un evento a otro salón | RD-04.3 / RD-04.5 | 8 | a definir | Responsable de Eventos |
 | HU-19 | Reutilizar la configuración de un evento anterior | RD-04.4 | 8 | 3 | Responsable de Eventos |
 | HU-20 | Registrar un evento como pagado | RD-04.6 | 5 | 4 | Responsable de Finanzas |
 | HU-44 | Registrar un evento cancelado | RD-04.7 | 5 | 3 | Responsable de Eventos |
-| HU-50 | Reservar un evento de varios días | — | a estimar | a definir | Responsable de Eventos |
+| HU-50 | Reservar un evento de varios días | — | a estimar | 5 | Responsable de Eventos |
 
 **HU-50.** Un evento abarca varios días consecutivos, cada uno con su horario, jornada, salones,
 servicios y cantidad de personas; el salón se cobra según la jornada de cada día. El solapamiento
 (RN-12) se controla por día y por salón, sale una comanda por día, y todo va en un solo presupuesto
 con una sola seña. Cambia el modelo del evento. Es grande: hay que estimarla en la Planning.
+**Construida en el Sprint 5** (PR #141 a #144 y #150 a #153, ADR 0014), con el horario estimado de
+cada día (S-16) y la jornada que sale de ese horario, en lugar de elegirla.
 
 **Definición del PO (12/11/2026).** Reglas en `dominio.md`, «Evento de varios días».
 
@@ -406,11 +413,11 @@ RG-05. Gestionar reportes e indicadores del negocio.  ·  2 historias  ·  13 pt
 | HU | Título | RD | Pts | Sprint | Actor |
 |---|---|---|---|---|---|
 | HU-21 | Generar el reporte de ingresos | RD-05.1 | 8 | 6 | Gerente General |
-| HU-22 | Generar el reporte de servicios contratados | RD-05.2 | 5 | 4 | Gerente General |
+| HU-22 | Generar el reporte de servicios contratados | RD-05.2 | 5 | a definir | Gerente General |
 
 ## EPIC-12 — Administración de Accesos al Sistema
 
-RG-08. Administrar los accesos al sistema.  ·  7 historias  ·  18 pts + HU-48 y HU-56 sin estimar  ·  Media
+RG-08. Administrar los accesos al sistema.  ·  7 historias  ·  26 pts + HU-48 sin estimar  ·  Media
 
 | HU | Título | RD | Pts | Sprint | Actor |
 |---|---|---|---|---|---|
@@ -420,7 +427,7 @@ RG-08. Administrar los accesos al sistema.  ·  7 historias  ·  18 pts + HU-48 
 | HU-30 | Modificar un usuario | RD-08.5 | 3 | 5 | Gerente General |
 | HU-31 | Dar de baja un usuario | RD-08.4 | 2 | 5 | Gerente General |
 | HU-48 | Registrarse como cliente en el canal público | — | a estimar | a definir | Cliente |
-| HU-56 | Restringir el panel interno según el rol | — | a estimar | a definir | Gerente General |
+| HU-56 | Restringir el panel interno según el rol | — | 8 | 5 | Gerente General |
 
 **HU-28 a HU-31** (alcance actualizado el 05/11/2026). Se gestionan desde la sección **Personal**
 de Configuración de negocio, que usan solo el GG y el ADM. Listan solo al personal; registrar
@@ -446,10 +453,10 @@ provisoria del PO del 06/10/2026.
 | 1 | HU-01 · HU-09 · HU-14 · HU-15 · HU-27 · HU-32 · HU-46\* · HU-47\* | 53\* |
 | 2 | HU-04 · HU-10 · HU-11 · HU-12 · HU-13 · HU-17 · HU-40 | 48 |
 | 3 | HU-05 · HU-06 · HU-07 · HU-45 · HU-19 · HU-44 · HU-36 · HU-37 · HU-41 | 36 |
-| 4 | HU-02 · HU-03 · HU-16 · HU-18 · HU-20 · HU-22 · HU-28 · HU-29 · HU-33 · HU-38 · HU-53 | 41 + HU-53 |
-| 5 | HU-43 · HU-24 · HU-25 · HU-30 · HU-31 · HU-34 · HU-55 | 34 + HU-55 |
-| 6 | HU-21 · HU-23 · HU-35 · HU-39 | 20 |
-| a definir | HU-48 · HU-49 · HU-50 · HU-51 · HU-52 · HU-54 · HU-56 | sin estimar |
+| 4 | HU-02 · HU-03 · HU-16 · HU-20 · HU-28 · HU-29 · HU-33 · HU-38 · HU-53 | 28 + HU-53 |
+| 5 | HU-24 · HU-25 · HU-30 · HU-31 · HU-54 · HU-55 · HU-56 · HU-50 | 36 + HU-50 |
+| 6 | HU-21 · HU-23 · HU-34 · HU-35 · HU-39 | 33 |
+| a definir | HU-18 · HU-22 · HU-43 · HU-48 · HU-49 · HU-51 · HU-52 | 16 + HU-48, HU-49, HU-51 y HU-52 |
 
 Los puntos son los del backlog general (con HU-46 y HU-47 marcadas \*, ver nota de EPIC-10). Cada Sprint Planning re-estima según el alcance real: el Sprint 1 se cerró en 8 historias y 31 puntos tras re-estimar HU-27, HU-32, HU-01 y HU-09 a la baja (ver el documento de Sprint 1, que usa numeración local HU-01 a HU-08 para este subconjunto).
 
