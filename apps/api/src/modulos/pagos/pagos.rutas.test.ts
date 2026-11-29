@@ -19,6 +19,7 @@ vi.mock('./pagos.repositorio.js', () => ({
   crearMedioPago: vi.fn(),
   buscarMedioPagoPorId: vi.fn(),
   modificarMedioPago: vi.fn(),
+  cambiarEstadoMedioPago: vi.fn(),
   crear: vi.fn(),
   confirmarPresupuestoYReservar: vi.fn(),
   marcarCobrado: vi.fn(),
@@ -43,6 +44,7 @@ const {
   crearMedioPago,
   buscarMedioPagoPorId,
   modificarMedioPago,
+  cambiarEstadoMedioPago,
   crear,
   confirmarPresupuestoYReservar,
   marcarCobrado,
@@ -61,6 +63,7 @@ const buscarMedioPagoPorNombreMock = vi.mocked(buscarMedioPagoPorNombre);
 const crearMedioPagoMock = vi.mocked(crearMedioPago);
 const buscarMedioPagoPorIdMock = vi.mocked(buscarMedioPagoPorId);
 const modificarMedioPagoMock = vi.mocked(modificarMedioPago);
+const cambiarEstadoMedioPagoMock = vi.mocked(cambiarEstadoMedioPago);
 const crearMock = vi.mocked(crear);
 const confirmarPresupuestoYReservarMock = vi.mocked(confirmarPresupuestoYReservar);
 const marcarCobradoMock = vi.mocked(marcarCobrado);
@@ -1726,5 +1729,100 @@ describe('GET /api/eventos/:id/pagos con pagos anulados (HU-35)', () => {
     const marcas = respuesta.body.data.pagos.map((p: { completaPago: boolean }) => p.completaPago);
     expect(marcas).toEqual([false, true, false]);
     expect(respuesta.body.data.saldo.saldo).toBe('0.00');
+  });
+});
+
+describe('PATCH /api/medios-pago/:id/estado (HU-39 del backlog)', () => {
+  const transferencia = { ...medioPagoFixture, id: 2, nombre: 'Transferencia' };
+
+  const cambiar = (cuerpo: object, cookie = cookieAdministraMedios, id: number | string = 1) =>
+    request(app).patch(`/api/medios-pago/${id}/estado`).set('Cookie', [cookie]).send(cuerpo);
+
+  beforeEach(() => {
+    buscarMedioPagoPorIdMock.mockReset();
+    listarMediosPagoActivosMock.mockReset();
+    cambiarEstadoMedioPagoMock.mockReset();
+    buscarMedioPagoPorIdMock.mockResolvedValue(medioPagoFixture);
+    listarMediosPagoActivosMock.mockResolvedValue([medioPagoFixture, transferencia]);
+    cambiarEstadoMedioPagoMock.mockImplementation(async (id, activo) => ({
+      ...medioPagoFixture,
+      id,
+      activo,
+    }));
+  });
+
+  it('da de baja un medio activo y responde 200 con su estado nuevo', async () => {
+    const respuesta = await cambiar({ activo: false });
+
+    expect(respuesta.status).toBe(200);
+    expect(respuesta.body.data).toMatchObject({ id: 1, activo: false });
+    expect(cambiarEstadoMedioPagoMock).toHaveBeenCalledWith(1, false);
+  });
+
+  it('reactiva un medio dado de baja sin mirar cuántos activos hay', async () => {
+    buscarMedioPagoPorIdMock.mockResolvedValue({ ...medioPagoFixture, activo: false });
+
+    const respuesta = await cambiar({ activo: true });
+
+    expect(respuesta.status).toBe(200);
+    expect(respuesta.body.data.activo).toBe(true);
+    expect(listarMediosPagoActivosMock).not.toHaveBeenCalled();
+  });
+
+  it('no deja dar de baja el único medio activo: responde 422 sin escribir', async () => {
+    listarMediosPagoActivosMock.mockResolvedValue([medioPagoFixture]);
+
+    const respuesta = await cambiar({ activo: false });
+
+    expect(respuesta.status).toBe(422);
+    expect(respuesta.body.error.code).toBe('BUSINESS_RULE_VIOLATION');
+    expect(respuesta.body.error.message).toContain('Efectivo');
+    expect(cambiarEstadoMedioPagoMock).not.toHaveBeenCalled();
+  });
+
+  it('repetir el estado que ya tiene responde 200 sin escribir en la auditoría', async () => {
+    const respuesta = await cambiar({ activo: true });
+
+    expect(respuesta.status).toBe(200);
+    expect(respuesta.body.data.activo).toBe(true);
+    expect(cambiarEstadoMedioPagoMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['RESPONSABLE_FINANZAS', 200],
+    ['GERENTE_GENERAL', 200],
+    ['ADMINISTRADOR_SISTEMA', 200],
+    ['RESPONSABLE_EVENTOS', 403],
+    ['CLIENTE', 403],
+  ] as const)('HU-56: con el rol %s responde %i', async (rol, status) => {
+    const respuesta = await cambiar({ activo: false }, cookieDe(rol, 'persona@confluens.test'));
+
+    expect(respuesta.status).toBe(status);
+  });
+
+  it('sin sesión responde 401', async () => {
+    const respuesta = await request(app).patch('/api/medios-pago/1/estado').send({ activo: false });
+
+    expect(respuesta.status).toBe(401);
+    expect(cambiarEstadoMedioPagoMock).not.toHaveBeenCalled();
+  });
+
+  it('sin activo o con un activo que no es booleano responde 400 sin escribir', async () => {
+    const sinActivo = await cambiar({});
+    const comoTexto = await cambiar({ activo: 'no' });
+
+    expect(sinActivo.status).toBe(400);
+    expect(comoTexto.status).toBe(400);
+    expect(cambiarEstadoMedioPagoMock).not.toHaveBeenCalled();
+  });
+
+  it('con un medio inexistente responde 404 NOT_FOUND', async () => {
+    buscarMedioPagoPorIdMock.mockResolvedValue(null);
+
+    const respuesta = await cambiar({ activo: false }, cookieAdministraMedios, 99);
+
+    expect(respuesta.status).toBe(404);
+    expect(respuesta.body.error.code).toBe('NOT_FOUND');
+    expect(cambiarEstadoMedioPagoMock).not.toHaveBeenCalled();
   });
 });

@@ -31,6 +31,14 @@ export type CrearMedioPago = z.infer<typeof esquemaCrearMedioPago>;
 export const esquemaModificarMedioPago = esquemaCrearMedioPago;
 export type ModificarMedioPago = z.infer<typeof esquemaModificarMedioPago>;
 
+// Body de PATCH /medios-pago/:id/estado (HU-39 del backlog): baja lógica (activo: false) o
+// reactivación (activo: true), igual que los servicios y el personal. Dado de baja no se ofrece ni
+// se acepta en un cobro nuevo; los pagos ya registrados lo siguen mostrando.
+export const esquemaCambiarEstadoMedioPago = z.object({
+  activo: z.boolean('Indicá si el medio de pago queda activo o dado de baja'),
+});
+export type CambiarEstadoMedioPago = z.infer<typeof esquemaCambiarEstadoMedioPago>;
+
 // Filtro de GET /medios-pago. Sin parámetros devuelve solo los activos, que es lo que usa el
 // formulario de cobro; el listado de HU-20 pide también los dados de baja.
 export const esquemaFiltrosMediosPago = z.object({
