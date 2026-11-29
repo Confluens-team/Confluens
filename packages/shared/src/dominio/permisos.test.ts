@@ -22,6 +22,8 @@ const SECCIONES_POR_ROL: Record<SeccionConfiguracion, Rol[]> = {
   landing: [GG, ADM],
   personal: [GG, ADM],
   auditoria: [GG, ADM],
+  // HU-21 del backlog: el reporte de ingresos.
+  reportes: [GG, ADM],
 };
 
 describe('secciones de Configuración de negocio por rol (HU-56)', () => {

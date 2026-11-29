@@ -14,6 +14,7 @@ export * from './linea-presupuesto.esquema.js';
 export * from './modificar-presupuesto.esquema.js';
 export * from './pago.esquema.js';
 export * from './presupuesto.esquema.js';
+export * from './reporte-ingresos.esquema.js';
 export * from './reutilizar-evento.esquema.js';
 export * from './salon.esquema.js';
 export * from './servicio.esquema.js';

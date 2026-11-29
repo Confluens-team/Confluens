@@ -6,7 +6,7 @@ import type { Rol } from '../esquemas/usuario.esquema.js';
 import { administraPersonal, veAuditoria } from './personal.js';
 
 export type SeccionConfiguracion =
-  'salones' | 'servicios' | 'medios' | 'landing' | 'personal' | 'auditoria';
+  'salones' | 'servicios' | 'medios' | 'landing' | 'personal' | 'auditoria' | 'reportes';
 
 const ROLES_DEL_PERSONAL = [
   'RESPONSABLE_EVENTOS',
@@ -33,6 +33,15 @@ export const ROLES_QUE_PUBLICAN_EN_LANDING = [
   'ADMINISTRADOR_SISTEMA',
 ] as const satisfies readonly Rol[];
 
+/**
+ * HU-21 del backlog: los reportes de ingresos los ven el GG y el ADM (dominio.md, «Roles»: el GG
+ * «ve y hace todo, incluidos los reportes»; criterio 3 de HU-27: un RE no ve reportes de ingresos).
+ */
+export const ROLES_QUE_VEN_REPORTES = [
+  'GERENTE_GENERAL',
+  'ADMINISTRADOR_SISTEMA',
+] as const satisfies readonly Rol[];
+
 const incluye = (roles: readonly Rol[], rol: Rol) => roles.includes(rol);
 
 /** Si el rol ve la sección de Configuración de negocio. El Cliente no ve ninguna. */
@@ -49,6 +58,8 @@ export function veSeccion(rol: Rol, seccion: SeccionConfiguracion): boolean {
       return administraPersonal(rol);
     case 'auditoria':
       return veAuditoria(rol);
+    case 'reportes':
+      return incluye(ROLES_QUE_VEN_REPORTES, rol);
   }
 }
 
