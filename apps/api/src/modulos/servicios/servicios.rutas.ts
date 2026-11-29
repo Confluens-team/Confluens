@@ -1,6 +1,8 @@
 import {
   esquemaActualizarLandingServicio,
+  esquemaCambiarEstadoServicio,
   esquemaCrearServicio,
+  esquemaFiltrosServicios,
   esquemaModificarServicio,
   esquemaServicio,
   esquemaServicioPublico,
@@ -16,6 +18,7 @@ import { autorizar, ROLES_PERSONAL } from '../../middlewares/autorizar.js';
 import { validar } from '../../middlewares/validar.js';
 import {
   actualizarLanding,
+  cambiarEstado,
   crear,
   listar,
   listarPublicos,
@@ -26,10 +29,12 @@ registroOpenApi.registerPath({
   method: 'get',
   path: '/servicios',
   tags: ['Servicios'],
-  summary: 'Lista los servicios activos del catálogo (HU-32)',
+  summary:
+    'Lista los servicios del catálogo (HU-32). Sin parámetros, solo los activos; con incluirInactivos=true, también los dados de baja, solo para el personal (HU-35 del backlog)',
+  request: { query: esquemaFiltrosServicios },
   responses: {
     200: {
-      description: 'Catálogo de servicios activos, ordenado por nombre',
+      description: 'Catálogo de servicios, ordenado por nombre',
       content: { 'application/json': { schema: z.object({ data: z.array(esquemaServicio) }) } },
     },
     401: { description: 'Sin sesión activa' },
@@ -115,6 +120,28 @@ registroOpenApi.registerPath({
   },
 });
 
+registroOpenApi.registerPath({
+  method: 'patch',
+  path: '/servicios/{id}/estado',
+  tags: ['Servicios'],
+  summary:
+    'Da de baja (activo: false) o reactiva (activo: true) un servicio (HU-35 del backlog). Dado de baja no se ofrece en el cotizador, el panel ni la landing; los presupuestos que ya lo tienen lo conservan con su precio',
+  request: {
+    params: esquemaParamsId,
+    body: { content: { 'application/json': { schema: esquemaCambiarEstadoServicio } } },
+  },
+  responses: {
+    200: {
+      description: 'Servicio con su estado nuevo; el cambio queda en la auditoría',
+      content: { 'application/json': { schema: z.object({ data: esquemaServicio }) } },
+    },
+    400: { description: 'Falta activo o no es booleano' },
+    401: { description: 'Sin sesión activa' },
+    403: { description: 'La sesión no es del personal' },
+    404: { description: 'No existe el servicio indicado' },
+  },
+});
+
 export const rutasServicios = Router();
 
 // /publicos va antes de cualquier ruta con parámetro (ver salones.rutas.ts).
@@ -122,7 +149,7 @@ rutasServicios.get('/publicos', asincrono(listarPublicos));
 // H6 de la auditoría de seguridad: revisado y confirmado como intencional. Este listado con
 // precios lo necesita el cotizador del cliente (C5 de HU-48), así que exige sesión pero no rol;
 // el canal sin sesión tiene /publicos, que no expone precios ni el flag activo.
-rutasServicios.get('/', autenticar, asincrono(listar));
+rutasServicios.get('/', autenticar, validar({ query: esquemaFiltrosServicios }), asincrono(listar));
 rutasServicios.post(
   '/',
   autenticar,
@@ -138,6 +165,15 @@ rutasServicios.patch(
   autorizar(...ROLES_QUE_CAMBIAN_FOTOS),
   validar({ params: esquemaParamsId, body: esquemaActualizarLandingServicio }),
   asincrono(actualizarLanding),
+);
+
+// HU-35 del backlog: la baja y la reactivación las hacen los mismos roles que modifican el servicio.
+rutasServicios.patch(
+  '/:id/estado',
+  autenticar,
+  autorizar(...ROLES_PERSONAL),
+  validar({ params: esquemaParamsId, body: esquemaCambiarEstadoServicio }),
+  asincrono(cambiarEstado),
 );
 
 // HU-32 (Sprint 4). Mismo orden de middlewares que el de la landing.

@@ -17,6 +17,8 @@ vi.mock('./servicios.repositorio.js', () => ({
   actualizarLanding: vi.fn(),
   crear: vi.fn(),
   modificar: vi.fn(),
+  listarTodos: vi.fn(),
+  cambiarEstado: vi.fn(),
 }));
 
 const {
@@ -27,7 +29,11 @@ const {
   actualizarLanding,
   crear,
   modificar,
+  listarTodos,
+  cambiarEstado,
 } = await import('./servicios.repositorio.js');
+const listarTodosMock = vi.mocked(listarTodos);
+const cambiarEstadoMock = vi.mocked(cambiarEstado);
 const listarActivosMock = vi.mocked(listarActivos);
 const listarPublicosMock = vi.mocked(listarPublicos);
 const buscarPorNombreMock = vi.mocked(buscarPorNombre);
@@ -77,6 +83,131 @@ describe('GET /api/servicios', () => {
       nombre: 'Coffee break estándar',
       precio: '4500',
     });
+  });
+
+  // HU-35 del backlog.
+  it('con incluirInactivos=true el personal recibe también los dados de baja', async () => {
+    listarTodosMock.mockResolvedValue([servicioDb, { ...servicioDb, id: 2, activo: false }]);
+
+    const respuesta = await request(app)
+      .get('/api/servicios?incluirInactivos=true')
+      .set('Cookie', [cookiePersonal]);
+
+    expect(respuesta.status).toBe(200);
+    expect(respuesta.body.data.map((s: { activo: boolean }) => s.activo)).toEqual([true, false]);
+    expect(listarActivosMock).not.toHaveBeenCalled();
+  });
+
+  it('con incluirInactivos=true el cliente recibe solo los activos', async () => {
+    listarTodosMock.mockReset();
+    listarActivosMock.mockResolvedValue([servicioDb]);
+    const cookieCliente = `${NOMBRE_COOKIE_SESION}=${firmarToken({
+      id: 7,
+      email: 'ana@empresa.com',
+      rol: 'CLIENTE',
+    })}`;
+
+    const respuesta = await request(app)
+      .get('/api/servicios?incluirInactivos=true')
+      .set('Cookie', [cookieCliente]);
+
+    expect(respuesta.status).toBe(200);
+    expect(respuesta.body.data).toHaveLength(1);
+    expect(listarTodosMock).not.toHaveBeenCalled();
+  });
+
+  it('un incluirInactivos que no es booleano responde 400', async () => {
+    const respuesta = await request(app)
+      .get('/api/servicios?incluirInactivos=quizas')
+      .set('Cookie', [cookiePersonal]);
+
+    expect(respuesta.status).toBe(400);
+    expect(respuesta.body.error.code).toBe('VALIDATION_ERROR');
+  });
+});
+
+describe('PATCH /api/servicios/:id/estado (HU-35 del backlog)', () => {
+  beforeEach(() => {
+    buscarPorIdMock.mockReset();
+    cambiarEstadoMock.mockReset();
+  });
+
+  const cambiar = (cuerpo: unknown, cookie = cookiePersonal, id: number | string = 1) =>
+    request(app)
+      .patch(`/api/servicios/${id}/estado`)
+      .set('Cookie', [cookie])
+      .send(cuerpo as object);
+
+  it('da de baja el servicio y responde 200 con su estado nuevo', async () => {
+    buscarPorIdMock.mockResolvedValue(servicioDb);
+    cambiarEstadoMock.mockResolvedValue({ ...servicioDb, activo: false });
+
+    const respuesta = await cambiar({ activo: false });
+
+    expect(respuesta.status).toBe(200);
+    expect(respuesta.body.data.activo).toBe(false);
+    expect(cambiarEstadoMock).toHaveBeenCalledWith(1, false);
+  });
+
+  it('reactiva un servicio dado de baja', async () => {
+    buscarPorIdMock.mockResolvedValue({ ...servicioDb, activo: false });
+    cambiarEstadoMock.mockResolvedValue(servicioDb);
+
+    const respuesta = await cambiar({ activo: true });
+
+    expect(respuesta.status).toBe(200);
+    expect(respuesta.body.data.activo).toBe(true);
+    expect(cambiarEstadoMock).toHaveBeenCalledWith(1, true);
+  });
+
+  it('los cuatro roles del personal pueden darlo de baja', async () => {
+    buscarPorIdMock.mockResolvedValue(servicioDb);
+    cambiarEstadoMock.mockResolvedValue({ ...servicioDb, activo: false });
+
+    for (const rol of [
+      'RESPONSABLE_EVENTOS',
+      'RESPONSABLE_FINANZAS',
+      'GERENTE_GENERAL',
+      'ADMINISTRADOR_SISTEMA',
+    ] as const) {
+      const cookie = `${NOMBRE_COOKIE_SESION}=${firmarToken({ id: 1, email: 'p@confluens.test', rol })}`;
+      const respuesta = await cambiar({ activo: false }, cookie);
+      expect(respuesta.status, rol).toBe(200);
+    }
+  });
+
+  it('sin activo o con un activo que no es booleano responde 400 sin escribir', async () => {
+    const sinActivo = await cambiar({});
+    const comoTexto = await cambiar({ activo: 'false' });
+
+    expect(sinActivo.status).toBe(400);
+    expect(comoTexto.status).toBe(400);
+    expect(cambiarEstadoMock).not.toHaveBeenCalled();
+  });
+
+  it('con un servicio inexistente responde 404 NOT_FOUND', async () => {
+    buscarPorIdMock.mockResolvedValue(null);
+
+    const respuesta = await cambiar({ activo: false }, cookiePersonal, 99);
+
+    expect(respuesta.status).toBe(404);
+    expect(respuesta.body.error.code).toBe('NOT_FOUND');
+    expect(cambiarEstadoMock).not.toHaveBeenCalled();
+  });
+
+  it('sin sesión responde 401 y con sesión de Cliente 403', async () => {
+    const cookieCliente = `${NOMBRE_COOKIE_SESION}=${firmarToken({
+      id: 7,
+      email: 'ana@empresa.com',
+      rol: 'CLIENTE',
+    })}`;
+
+    const sinSesion = await request(app).patch('/api/servicios/1/estado').send({ activo: false });
+    const comoCliente = await cambiar({ activo: false }, cookieCliente);
+
+    expect(sinSesion.status).toBe(401);
+    expect(comoCliente.status).toBe(403);
+    expect(cambiarEstadoMock).not.toHaveBeenCalled();
   });
 });
 

@@ -126,3 +126,20 @@ export const esquemaActualizarLandingServicio = z.object({
   fotoUrl: z.url('Ingresá una URL válida').nullable(),
 });
 export type ActualizarLandingServicio = z.infer<typeof esquemaActualizarLandingServicio>;
+
+// Body de PATCH /servicios/:id/estado (HU-35 del backlog): baja lógica (activo: false) o
+// reactivación (activo: true), igual que las distribuciones y el personal. Dado de baja, el servicio
+// deja de ofrecerse en el cotizador, el panel y la landing; los presupuestos que ya lo tienen lo
+// conservan con su precio congelado (RN-03).
+export const esquemaCambiarEstadoServicio = z.object({
+  activo: z.boolean('Indicá si el servicio queda activo o dado de baja'),
+});
+export type CambiarEstadoServicio = z.infer<typeof esquemaCambiarEstadoServicio>;
+
+// Filtro de GET /servicios. Sin parámetros devuelve solo los activos, que es lo que usan el
+// cotizador y el panel al presupuestar; Servicios y precios pide también los dados de baja para
+// poder reactivarlos (HU-35 del backlog). Al cliente se le ignora: nunca ve los dados de baja.
+export const esquemaFiltrosServicios = z.object({
+  incluirInactivos: z.stringbool().optional(),
+});
+export type FiltrosServicios = z.infer<typeof esquemaFiltrosServicios>;
