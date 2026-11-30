@@ -12,6 +12,13 @@ Total: 53 historias · 244 + 6 story points\* · 6 historias sin estimar (HU-48 
 > construida y se estima en la Planning. Detalle en `sprint-05.md`; la propuesta del Sprint 6, con lo que
 > quedó de los anteriores, en `sprint-06.md`.
 
+> **Avance del Sprint 6 (29/11/2026):** construidas HU-35 (PR #160), HU-39 (PR #161) y HU-21
+> (PR #162), y la verificación del celular de HU-48 (PR #163, ADR 0015). HU-18 y HU-43 no tienen
+> criterios escritos; revisadas contra el código, HU-18 está cubierta por el cambio de salón de un
+> evento confirmado, y HU-43 queda cubierta con el PR #165, que corrige el encabezado del PDF de un
+> presupuesto confirmado.
+> Detalle en `sprint-06.md`, sección C.
+
 > **Cambios por la reunión con el cliente del 05/11/2026** (validados por el PO el 06/11/2026; las
 > reglas están en `dominio.md`, con la marca «Reunión 05/11/2026 → HU-xx»):
 > - Se **agregan siete historias**, HU-50 a HU-56, sin puntos: se estiman en el Sprint Planning.
