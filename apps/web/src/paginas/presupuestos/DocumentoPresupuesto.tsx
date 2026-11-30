@@ -2,6 +2,7 @@ import {
   DIAS_VIGENCIA_PRESUPUESTO,
   desglosarIva,
   PORCENTAJE_SENA,
+  type EstadoPresupuesto,
   type LineaPresupuesto,
   type TipoJornada,
 } from '@confluens/shared';
@@ -51,7 +52,7 @@ export function DocumentoPresupuesto({
   sinCondiciones = false,
 }: {
   id: number;
-  estado: string;
+  estado: EstadoPresupuesto;
   emision: Date;
   vence: Date;
   cliente: { nombre: string; correo: string; telefono: string };
@@ -75,6 +76,9 @@ export function DocumentoPresupuesto({
 }) {
   const { subtotal, iva, total } = desglosarIva(totalSinIva);
   const numero = String(id).padStart(6, '0');
+  // HU-43: con la seña registrada el presupuesto ya no es estimado y la vigencia de 10 días deja de
+  // aplicar, porque la seña congela los precios (RN-06, RN-08).
+  const confirmado = estado === 'Confirmado';
   const variosDias = dias !== undefined && dias.length > 1;
   const jornadas = resumenDeJornada(dias?.map((dia) => dia.tipoJornada) ?? []);
   const salonesDelEvento = variosDias
@@ -136,11 +140,13 @@ export function DocumentoPresupuesto({
         </div>
         <div className="sm:text-right">
           <p className="text-xs font-semibold tracking-[0.25em] text-dorado-texto uppercase">
-            Presupuesto estimado
+            {confirmado ? 'Presupuesto confirmado' : 'Presupuesto estimado'}
           </p>
           <p className="mt-1 font-serif text-2xl font-semibold text-bordo">N° {numero}</p>
           <p className="mt-2 text-xs text-muted-foreground">Emitido el {formatearFecha(emision)}</p>
-          <p className="text-xs text-muted-foreground">Válido hasta el {formatearFecha(vence)}</p>
+          {!confirmado && (
+            <p className="text-xs text-muted-foreground">Válido hasta el {formatearFecha(vence)}</p>
+          )}
           <span className="mt-3 inline-block rounded-full bg-dorado/20 px-3 py-0.5 text-xs font-semibold text-bordo">
             {estado}
           </span>
@@ -248,7 +254,9 @@ export function DocumentoPresupuesto({
         </div>
       </dl>
       <p className="relative mt-4 text-right text-sm font-medium text-bordo">
-        Este presupuesto tiene una validez de {DIAS_VIGENCIA_PRESUPUESTO} días.
+        {confirmado
+          ? 'Los precios de este presupuesto quedaron congelados con la seña.'
+          : `Este presupuesto tiene una validez de ${DIAS_VIGENCIA_PRESUPUESTO} días.`}
       </p>
 
       {!sinCondiciones && (
