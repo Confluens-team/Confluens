@@ -413,6 +413,14 @@ model TramoIncremento {
   creadoEn   DateTime  @default(now())
 }
 
+// RN-10 (S-10): los meses cuyo incremento ya se aplicó al tarifario, uno por fila (el día 1 del
+// mes). El trabajo del día 1 sube los precios de lista y anota el mes en la misma transacción: la
+// clave primaria impide aplicarlo dos veces aunque la API se reinicie o corra dos veces.
+model IncrementoAplicado {
+  mes        DateTime @id @db.Date
+  aplicadoEn DateTime @default(now())
+}
+
 // Desde HU-34 no se usa: el porcentaje general está en TramoIncremento (la migración copió el
 // valor de acá al primer tramo). Se conserva para no borrar datos en la misma migración.
 // RN-10 / RN-13: fila única (id 1, CHECK en la migración) con el porcentaje de incremento mensual
