@@ -71,7 +71,7 @@ contra el título, el RD y las reglas de `dominio.md`:
 | HU-48 | Registrarse como cliente en el canal público | a estimar | **Construida** (registro con celular y selector de país), y desde el PR #163 con la verificación del celular (A3). Falta estimarla y cerrarla |
 | HU-49 | Armar un presupuesto y confirmar la consulta en el canal público | a estimar | **Construida** (cotizador). El correo de «consulta recibida» depende de A4 |
 | HU-22 | Generar el reporte de servicios contratados | 5 | Sin empezar. Se puede sumar al módulo `reportes` de HU-21 (API) y a su sección de Configuración |
-| HU-51 | Agregar servicios propios a un evento | a estimar | Sin empezar. Reemplaza la caja de texto del evento social (`S-14`) |
+| HU-51 | Agregar servicios propios a un evento | a estimar | **Construida** (rama `feat/HU-51-servicios-propios`): cada servicio propio lleva su observación (`LineaPresupuesto.observacion`, migración `20261130200955_linea_observacion`, pendiente en Neon), sale en el PDF y en la comanda y puede valer $0 («Sin cargo») |
 | HU-52 | Registrar lo pagado de más como no reintegrable | a estimar | Sin empezar. Cambia el modelo |
 
 ### D. Pendientes que no son código
