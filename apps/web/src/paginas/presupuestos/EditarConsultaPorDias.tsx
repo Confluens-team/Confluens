@@ -290,9 +290,6 @@ export function EditarConsultaPorDias({
   const agendar = useAgendarEvento(consulta.evento.id);
   // El evento, para las observaciones de cada día (son del evento, no del presupuesto).
   const evento = useEvento(consulta.evento.id);
-  const choques = useChoquesDeConsulta(
-    consulta.estado === 'Estimado' || consulta.estado === 'Expirado' ? consulta.id : undefined,
-  );
 
   const [guardada, setGuardada] = useState<ConsultaDetallada | null>(null);
   const refAviso = useRef<HTMLDivElement>(null);
@@ -307,6 +304,15 @@ export function EditarConsultaPorDias({
   const fechas = fechasDeLaFranja(inicio, fin);
   const [dias, setDias] = useState<DiaEditable[]>(() =>
     fechasDeLaFranja(inicio, fin).map((fecha) => diaEditableDe(consulta, fecha)),
+  );
+  // El aviso de choques se pide con los salones que están en pantalla, guardados o no (A5 del
+  // Sprint 6): un salón recién agregado avisa sin esperar a guardar.
+  const choques = useChoquesDeConsulta(
+    consulta.estado === 'Estimado' || consulta.estado === 'Expirado' ? consulta.id : undefined,
+    fechas.map((fecha, i) => ({
+      fecha,
+      salonIds: (dias[i]?.salonesSel ?? []).map((s) => s.salonId),
+    })),
   );
   const [activo, setActivo] = useState(0);
   const [tipo, setTipo] = useState<TipoEvento>(consulta.evento.tipo);

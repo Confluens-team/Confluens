@@ -4,11 +4,13 @@ import {
   esquemaCrearConsultaManual,
   esquemaCrearConsultaSocial,
   esquemaCrearPresupuesto,
+  esquemaFecha,
   esquemaFiltrosPresupuestos,
   esquemaModificarPresupuesto,
   esquemaPresupuestoDetallado,
   esquemaPresupuestoListado,
   esquemaSeguimientoConsulta,
+  MAXIMO_DE_DIAS_DE_UN_EVENTO,
 } from '@confluens/shared';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -35,6 +37,37 @@ import {
 
 const esquemaIdParam = z.object({ id: z.coerce.number().int().positive() });
 const esquemaEventoIdParam = z.object({ eventoId: z.coerce.number().int().positive() });
+
+// A5 del Sprint 6: los salones que el personal tiene en pantalla, todavía sin guardar, para que el
+// aviso de choques los tenga en cuenta. Un `dia` por día del evento, «AAAA-MM-DD:5,6» (un día sin
+// salones va como «AAAA-MM-DD:»). Sin `dia`, el aviso usa los salones guardados, como siempre.
+// Solo lo usa esta ruta y lo arma a mano el editor de la consulta, por eso vive acá y no en shared.
+const FORMATO_DIA_EN_PANTALLA = /^(\d{4}-\d{2}-\d{2}):((?:\d+)(?:,\d+)*)?$/;
+const esquemaChoquesEnPantalla = z.object({
+  dia: z
+    .preprocess(
+      (valor) => (valor === undefined || Array.isArray(valor) ? valor : [valor]),
+      z
+        .array(
+          z
+            .string()
+            .regex(FORMATO_DIA_EN_PANTALLA, 'Cada día va como AAAA-MM-DD:id,id')
+            .transform((texto) => {
+              const [, fecha, ids] = FORMATO_DIA_EN_PANTALLA.exec(texto)!;
+              return { fecha: fecha!, salonIds: ids ? ids.split(',').map(Number) : [] };
+            })
+            .pipe(
+              z.object({
+                fecha: esquemaFecha,
+                salonIds: z.array(z.number().int().positive()).max(5),
+              }),
+            ),
+        )
+        .min(1)
+        .max(MAXIMO_DE_DIAS_DE_UN_EVENTO),
+    )
+    .optional(),
+});
 const respuestaConsulta = {
   'application/json': { schema: z.object({ data: esquemaConsultaDetallada }) },
 };
@@ -165,11 +198,11 @@ registroOpenApi.registerPath({
   tags: ['Presupuestos'],
   summary:
     'Aviso preventivo: los salones que otros eventos ya ocupan en los días de la consulta (HU-50)',
-  request: { params: esquemaIdParam },
+  request: { params: esquemaIdParam, query: esquemaChoquesEnPantalla },
   responses: {
     200: {
       description:
-        'Cada día y salón con el evento reservado que lo ocupa y su horario; lista vacía si no hay',
+        'Cada día y salón con el evento reservado que lo ocupa y su horario; lista vacía si no hay. Con `dia`, se calcula con los salones de pantalla en vez de los guardados',
       content: { 'application/json': { schema: z.object({ data: esquemaChoquesDeConsulta }) } },
     },
     404: { description: 'No existe el presupuesto' },
@@ -311,7 +344,7 @@ rutasPresupuestos.get(
 rutasPresupuestos.get(
   '/:id/choques',
   ...personalDeConsultas,
-  validar({ params: esquemaIdParam }),
+  validar({ params: esquemaIdParam, query: esquemaChoquesEnPantalla }),
   asincrono(obtenerChoques),
 );
 rutasPresupuestos.patch(
