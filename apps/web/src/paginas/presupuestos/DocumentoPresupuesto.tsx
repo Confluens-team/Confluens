@@ -100,6 +100,10 @@ export function DocumentoPresupuesto({
               {textoModalidad(linea.modalidad)}
             </span>
           )}
+          {/* HU-51: la observación del servicio propio del evento. */}
+          {linea.observacion && (
+            <span className="block text-xs text-muted-foreground italic">{linea.observacion}</span>
+          )}
           {/* La hora a la que se espera el servicio, si se pidió una. */}
           {linea.horaEstimada && (
             <span className="ml-2 text-xs whitespace-nowrap text-muted-foreground">
@@ -118,8 +122,13 @@ export function DocumentoPresupuesto({
           {linea.aCotizar ? '—' : formatearPesos(linea.precioUnitario)}
         </td>
         <td className="py-3 text-right font-medium tabular-nums">
-          {/* HU-11: un tercerizado sin precio fijo va sin importe y no suma. */}
-          {linea.aCotizar ? 'A cotizar' : formatearPesos(linea.subtotal)}
+          {/* HU-11: un tercerizado sin precio fijo va sin importe y no suma. HU-51: un servicio
+              propio en $0 es una cortesía de la casa. */}
+          {linea.aCotizar
+            ? 'A cotizar'
+            : linea.servicioId === null && linea.salonId === null && Number(linea.subtotal) === 0
+              ? 'Sin cargo'
+              : formatearPesos(linea.subtotal)}
         </td>
       </tr>
     ));

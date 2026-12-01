@@ -15,8 +15,10 @@ import {
   proyectarPrecioPorMeses,
   type TramoDeIncremento,
   type ChoquesDeConsulta,
+  type ClienteDeConsulta,
   type ConsultaDetallada,
   type LineaCambiada,
+  type CrearConsultaManual,
   type CrearConsultaSocial,
   type CrearPresupuesto,
   type DiaCotizado,
@@ -283,9 +285,10 @@ function horarioEstimadoDe(dia: DiaCotizado) {
  * `usuarioCliente` es el id de usuario de la sesión cuando quien cotiza es un CLIENTE (A1 de la
  * auditoría de seguridad): el cliente es el de su sesión y los datos de contacto del body se
  * ignoran. Sin eso, un cliente podía cargar eventos en la ficha de cualquier otro con solo saber
- * su correo, y crear fichas nuevas, que solo nacen por autorregistro (dominio.md). Además solo
- * puede vincular sus propias solicitudes (A2). Para el personal, sin `usuarioCliente`, se busca o
- * crea el Cliente por correo como siempre.
+ * su correo, y crear fichas nuevas, que nacen por autorregistro o las da de alta el personal
+ * (dominio.md). Además solo puede vincular sus propias solicitudes (A2). Para el personal, sin
+ * `usuarioCliente`, se busca o crea el Cliente por correo como siempre; el panel usa
+ * registrarConsultaManual, que elige el cliente de forma explícita.
  */
 export async function generarPresupuesto(
   datos: CrearPresupuesto,
@@ -296,9 +299,69 @@ export async function generarPresupuesto(
   const clienteDeSesion =
     usuarioCliente === undefined ? null : await clienteDeLaSesion(usuarioCliente, repo);
 
+  const presupuesto = await armarConsultaCorporativa(
+    {
+      // HU-50: un pedido de un solo día (los campos sueltos de siempre) es la franja de un día.
+      dias: diasDeCotizacion(datos),
+      horaInicioEstimada: datos.horaInicioEstimada,
+      solicitudId: datos.solicitudId,
+    },
+    repo,
+    clienteDeSesion?.id ?? null,
+    async (tx) => {
+      if (clienteDeSesion) return clienteDeSesion;
+      const existente = await repo.buscarClientePorCorreo(datos.correo, tx);
+      return (
+        existente ??
+        repo.crearCliente(
+          { nombre: datos.nombre, telefono: datos.telefono, correo: datos.correo },
+          tx,
+        )
+      );
+    },
+  );
+
+  // Solo cuando el cliente confirma en el cotizador: si cotiza el personal, no sale correo. Sin
+  // await: no frena la respuesta, y un fallo del envío no deshace la consulta ya guardada.
+  if (clienteDeSesion) {
+    void avisarConsultaRecibida(
+      {
+        nombre: clienteDeSesion.nombre,
+        correo: clienteDeSesion.correo,
+        telefono: clienteDeSesion.telefono,
+        consultaId: presupuesto.id,
+        tipo: 'Corporativo',
+      },
+      enviar,
+    );
+  }
+  return presupuesto;
+}
+
+// Busca o crea, dentro de la transacción que crea la consulta, el cliente al que va.
+type ResolverCliente = (tx: Prisma.TransactionClient) => Promise<{ id: number }>;
+
+// Lo que define una consulta corporativa, venga del cotizador del cliente o del personal.
+interface PedidoCorporativo {
+  dias: DiaCotizado[];
+  horaInicioEstimada?: string;
+  solicitudId?: number;
+}
+
+/**
+ * El cuerpo común de la consulta corporativa: la del cotizador (generarPresupuesto) y la que carga
+ * el personal a mano (registrarConsultaManual). `clienteDeLaSolicitud` es el dueño que tiene que
+ * tener la solicitud a vincular (null: cualquiera, cuando la vincula el personal).
+ */
+async function armarConsultaCorporativa(
+  pedido: PedidoCorporativo,
+  repo: PresupuestosRepositorio,
+  clienteDeLaSolicitud: number | null,
+  resolverCliente: ResolverCliente,
+) {
   // HU-50: el evento tiene de 1 a 32 días y cada uno lleva sus salones, personas, jornada y
-  // servicios. Un pedido de un solo día (los campos sueltos de siempre) es la franja de un día.
-  const dias = diasDeCotizacion(datos);
+  // servicios.
+  const { dias } = pedido;
   const ultimoDia = dias[dias.length - 1]!;
 
   // Validaciones de catálogo primero, sin escribir nada: si el pedido es inválido, no se crea un
@@ -316,8 +379,8 @@ export async function generarPresupuesto(
   // Se resuelven todos acá para que un salón inexistente falle antes de escribir nada.
   const salonesPorDia = dias.map(salonesDelDia);
 
-  if (datos.solicitudId !== undefined) {
-    await exigirSolicitudDisponible(datos.solicitudId, clienteDeSesion?.id ?? null, repo);
+  if (pedido.solicitudId !== undefined) {
+    await exigirSolicitudDisponible(pedido.solicitudId, clienteDeLaSolicitud, repo);
   }
 
   const idsServicios = [...new Set(dias.flatMap((dia) => dia.servicios.map((s) => s.servicioId)))];
@@ -369,14 +432,8 @@ export async function generarPresupuesto(
 
   const fechaEmision = new Date();
 
-  const presupuesto = await repo.crearEnTransaccion(async (tx) => {
-    let cliente = clienteDeSesion ?? (await repo.buscarClientePorCorreo(datos.correo, tx));
-    if (!cliente) {
-      cliente = await repo.crearCliente(
-        { nombre: datos.nombre, telefono: datos.telefono, correo: datos.correo },
-        tx,
-      );
-    }
+  return repo.crearEnTransaccion(async (tx) => {
+    const cliente = await resolverCliente(tx);
 
     const [primerDia] = dias;
     const evento = await repo.crearEvento(
@@ -388,7 +445,7 @@ export async function generarPresupuesto(
         tipoJornada: primerDia!.tipoJornada,
         // S-16: el horario de cada día va en su día. El del evento queda como el del primero, para
         // lo que todavía lee la hora del evento (la agenda, el PDF de un solo día, el agendar).
-        horaInicioEstimada: datos.horaInicioEstimada ?? primerDia!.horaInicioEstimada ?? null,
+        horaInicioEstimada: pedido.horaInicioEstimada ?? primerDia!.horaInicioEstimada ?? null,
         horaFinEstimada: primerDia!.horaFinEstimada ?? null,
         horarioDelDia: horarioEstimadoDe(primerDia!),
       },
@@ -425,8 +482,8 @@ export async function generarPresupuesto(
       await repo.crearSalonesDeLosDias(evento.id, salonesDeLosDias, tx);
     }
 
-    if (datos.solicitudId !== undefined) {
-      await vincularSolicitud(datos.solicitudId, evento.id, repo, tx);
+    if (pedido.solicitudId !== undefined) {
+      await vincularSolicitud(pedido.solicitudId, evento.id, repo, tx);
     }
 
     return repo.crearPresupuestoConLineas(
@@ -440,22 +497,6 @@ export async function generarPresupuesto(
       tx,
     );
   });
-
-  // Solo cuando el cliente confirma en el cotizador: si cotiza el personal, no sale correo. Sin
-  // await: no frena la respuesta, y un fallo del envío no deshace la consulta ya guardada.
-  if (clienteDeSesion) {
-    void avisarConsultaRecibida(
-      {
-        nombre: clienteDeSesion.nombre,
-        correo: clienteDeSesion.correo,
-        telefono: clienteDeSesion.telefono,
-        consultaId: presupuesto.id,
-        tipo: 'Corporativo',
-      },
-      enviar,
-    );
-  }
-  return presupuesto;
 }
 
 /**
@@ -463,7 +504,7 @@ export async function generarPresupuesto(
  * no pasan por el cotizador: el cliente cuenta fecha, personas, jornada, hora estimada y qué evento
  * es, y el Responsable de Eventos arma el presupuesto después.
  *
- * - El cliente es el de la sesión; nunca se crea una ficha (dominio.md: solo por autorregistro).
+ * - El cliente es el de la sesión; nunca se crea una ficha (la crea el registro o el personal).
  * - Crea el evento EnConsulta, tipo Social y sin salón, y su único presupuesto (decisión del PO,
  *   06/10/2026) en Estimado, sin líneas, en 0 y sin vencimiento: la vigencia de 10 días arranca
  *   cuando el personal lo arma (decisión del PO, 07/10/2026).
@@ -481,7 +522,31 @@ export async function registrarConsultaSocial(
     await exigirSolicitudDisponible(datos.solicitudId, cliente.id, repo);
   }
 
-  const presupuesto = await repo.crearEnTransaccion(async (tx) => {
+  const presupuesto = await armarConsultaSocial(datos, repo, async () => cliente);
+
+  // Igual que en el cotizador: sin await y sin que un fallo del envío deshaga la consulta.
+  void avisarConsultaRecibida(
+    {
+      nombre: cliente.nombre,
+      correo: cliente.correo,
+      telefono: cliente.telefono,
+      consultaId: presupuesto.id,
+      tipo: 'Social',
+    },
+    enviar,
+  );
+  return presupuesto;
+}
+
+// El cuerpo común de la consulta social: la que manda el cliente y la que carga el personal. La
+// solicitud, si viene, ya se validó antes.
+async function armarConsultaSocial(
+  datos: CrearConsultaSocial,
+  repo: PresupuestosRepositorio,
+  resolverCliente: ResolverCliente,
+) {
+  return repo.crearEnTransaccion(async (tx) => {
+    const cliente = await resolverCliente(tx);
     const evento = await repo.crearEvento(
       {
         clienteId: cliente.id,
@@ -524,19 +589,62 @@ export async function registrarConsultaSocial(
       tx,
     );
   });
+}
 
-  // Igual que en el cotizador: sin await y sin que un fallo del envío deshaga la consulta.
-  void avisarConsultaRecibida(
-    {
-      nombre: cliente.nombre,
-      correo: cliente.correo,
-      telefono: cliente.telefono,
-      consultaId: presupuesto.id,
-      tipo: 'Social',
-    },
-    enviar,
-  );
-  return presupuesto;
+/**
+ * El personal carga a mano una consulta que le llegó por teléfono, WhatsApp o en persona
+ * (dominio.md, «Alta de clientes por el personal»). Es la misma consulta que arma el cliente desde
+ * el cotizador, corporativa o social, con el cliente elegido en el buscador o dado de alta en el
+ * mismo formulario. Todo va en una transacción: si la consulta no se puede crear, tampoco queda el
+ * cliente nuevo.
+ *
+ * - Cliente existente: tiene que existir (404).
+ * - Cliente nuevo: nace sin cuenta. Si ya hay uno con ese correo, sin distinguir mayúsculas, se
+ *   rechaza (409) para no duplicar la ficha: hay que buscarlo y elegirlo.
+ * - No toma una Solicitud ni le manda el correo de «consulta recibida» al cliente: la cargó el
+ *   personal, que ya habló con él (decisión de Franco, 30/11/2026).
+ */
+export async function registrarConsultaManual(
+  datos: CrearConsultaManual,
+  repo: PresupuestosRepositorio = presupuestosRepositorioReal,
+) {
+  const resolverCliente = await resolverClienteDeConsulta(datos.cliente, repo);
+  if (datos.tipo === 'Corporativo') {
+    return armarConsultaCorporativa(datos.consulta, repo, null, resolverCliente);
+  }
+  return armarConsultaSocial(datos.consulta, repo, resolverCliente);
+}
+
+// El cliente de la consulta manual. Lo que se puede controlar sin escribir se controla antes de la
+// transacción, así un cliente inexistente o un correo repetido no llegan a validar el catálogo.
+async function resolverClienteDeConsulta(
+  cliente: ClienteDeConsulta,
+  repo: PresupuestosRepositorio,
+): Promise<ResolverCliente> {
+  if ('clienteId' in cliente) {
+    const existente = await repo.buscarClientePorId(cliente.clienteId);
+    if (!existente) throw ErrorApi.noEncontrado(`No existe el cliente ${cliente.clienteId}`);
+    return async () => existente;
+  }
+  const { nuevo } = cliente;
+  const correoRepetido = () =>
+    ErrorApi.conflicto(
+      `Ya hay un cliente con el correo ${nuevo.correo}: buscalo y elegilo en vez de cargarlo de nuevo`,
+    );
+  if (await repo.buscarClientePorCorreoSinMayusculas(nuevo.correo)) throw correoRepetido();
+  return async (tx) => {
+    // Otra vez dentro de la transacción, por si alguien lo cargó entre medio.
+    if (await repo.buscarClientePorCorreoSinMayusculas(nuevo.correo, tx)) throw correoRepetido();
+    return repo.crearCliente(
+      {
+        nombre: nuevo.nombre,
+        apellido: nuevo.apellido ?? null,
+        telefono: nuevo.telefono,
+        correo: nuevo.correo,
+      },
+      tx,
+    );
+  };
 }
 
 async function clienteDeLaSesion(usuarioId: number, repo: PresupuestosRepositorio) {
@@ -765,6 +873,7 @@ function mapearConsulta(
       precioBase: linea.precioBase?.toFixed(2) ?? null,
       aCotizar: linea.aCotizar,
       horaEstimada: linea.horaEstimada,
+      observacion: linea.observacion,
       salonId: linea.salonId,
       tipo: linea.salonId !== null ? 'salon' : linea.servicioId === null ? 'adicional' : 'servicio',
       tercerizado: servicio?.tercerizado ?? false,
@@ -850,15 +959,29 @@ async function armadosHeredados(
  * salón: es para que el Responsable de Eventos lo vea y hable con el cliente antes de reservar. Solo
  * tiene sentido mientras el evento está en consulta; uno ya reservado ya pasó el control.
  */
+// Un día del evento con los salones que el personal tiene en pantalla, guardados o no (A5).
+export interface DiaEnPantalla {
+  fecha: string;
+  salonIds: number[];
+}
+
+/**
+ * El aviso preventivo de choques de una consulta (HU-50): los salones que otros eventos reservados
+ * ya ocupan en sus días. Con `enPantalla` se calcula con lo que el personal está editando —un
+ * salón recién agregado avisa antes de guardar (A5 del Sprint 6)—; sin él, con lo guardado.
+ */
 export async function obtenerChoquesDeConsulta(
   id: number,
+  enPantalla?: DiaEnPantalla[],
   repo: PresupuestosRepositorio = presupuestosRepositorioReal,
 ): Promise<ChoquesDeConsulta> {
   const presupuesto = await buscarOFallar(id, repo);
-  const dias = presupuesto.evento.dias.map((dia) => ({
-    fecha: dia.fecha.toISOString().slice(0, 10),
-    salonIds: dia.salones.map(({ salon }) => salon.id),
-  }));
+  const dias =
+    enPantalla ??
+    presupuesto.evento.dias.map((dia) => ({
+      fecha: dia.fecha.toISOString().slice(0, 10),
+      salonIds: dia.salones.map(({ salon }) => salon.id),
+    }));
   const choques =
     presupuesto.evento.estado === 'EnConsulta'
       ? await repo.buscarSalonesOcupadosPorDia({ eventoId: presupuesto.eventoId, dias })
@@ -1000,15 +1123,17 @@ function lineasDeModificacion(
     );
   });
 
-  const adicionales = dia.adicionales.map((adicional) =>
-    calcularLinea(
+  // HU-51: los servicios propios del evento, cada uno con su observación.
+  const adicionales = dia.adicionales.map((adicional) => ({
+    ...calcularLinea(
       null,
       adicional.descripcion,
       adicional.cantidad,
       adicional.precioUnitario,
       adicional.horaEstimada ?? null,
     ),
-  );
+    observacion: adicional.observacion ?? null,
+  }));
 
   return [...lineasSalones, ...lineasServicios, ...adicionales];
 }
@@ -1639,7 +1764,11 @@ export async function reutilizarConfiguracion(
   for (const linea of lineasOriginales) {
     if (linea.salonId !== null) continue;
     if (linea.servicio === null) {
-      adicionales.push(calcularLinea(null, linea.descripcion, 1, linea.precioUnitario));
+      // HU-51: el servicio propio se copia con su observación.
+      adicionales.push({
+        ...calcularLinea(null, linea.descripcion, 1, linea.precioUnitario),
+        observacion: linea.observacion,
+      });
       continue;
     }
     const { servicio } = linea;
@@ -1751,7 +1880,10 @@ async function reutilizarVariosDias(
     for (const linea of lineasOriginales.filter((l) => l.diaId === dia.id)) {
       if (linea.salonId !== null) continue;
       if (linea.servicio === null) {
-        lineas.push(calcularLinea(null, linea.descripcion, 1, linea.precioUnitario));
+        lineas.push({
+          ...calcularLinea(null, linea.descripcion, 1, linea.precioUnitario),
+          observacion: linea.observacion,
+        });
         continue;
       }
       const { servicio } = linea;
@@ -1870,6 +2002,8 @@ type LineaParaRecalcular = {
   subtotal: Prisma.Decimal;
   aCotizar: boolean;
   horaEstimada: string | null;
+  // HU-51: la observación de un servicio propio, que el recálculo conserva.
+  observacion?: string | null;
   // HU-50: el día al que pertenece la línea; el recálculo no la cambia de día.
   diaId?: number;
   servicio: {
@@ -1936,6 +2070,7 @@ export function recalcularLineas(
       subtotal: linea.subtotal.toFixed(2),
       aCotizar: linea.aCotizar,
       horaEstimada: linea.horaEstimada,
+      observacion: linea.observacion ?? null,
     };
   });
   // Cada línea sigue en su día.

@@ -31,8 +31,21 @@ export async function buscarClientePorCorreo(
   return tx.cliente.findFirst({ where: { correo } });
 }
 
+// El correo no tiene índice único (hay fichas viejas cargadas a mano), así que antes de dar de alta
+// un cliente desde la consulta manual se busca sin distinguir mayúsculas, como en HU-17.
+export async function buscarClientePorCorreoSinMayusculas(
+  correo: string,
+  tx: Prisma.TransactionClient = prisma,
+) {
+  return tx.cliente.findFirst({ where: { correo: { equals: correo, mode: 'insensitive' } } });
+}
+
+export async function buscarClientePorId(id: number, tx: Prisma.TransactionClient = prisma) {
+  return tx.cliente.findUnique({ where: { id } });
+}
+
 export async function crearCliente(
-  datos: { nombre: string; telefono: string; correo: string },
+  datos: { nombre: string; apellido?: string | null; telefono: string; correo: string },
   tx: Prisma.TransactionClient = prisma,
 ) {
   return enTransaccion(tx, async (t) => {
@@ -47,8 +60,7 @@ export async function crearCliente(
   });
 }
 
-// ADR 0008: la consulta social toma el cliente de la sesión. Nunca crea una ficha: los clientes
-// solo se dan de alta registrándose (dominio.md).
+// ADR 0008: la consulta social del cliente toma el cliente de la sesión y nunca crea una ficha.
 export async function buscarClientePorUsuarioId(
   usuarioId: number,
   tx: Prisma.TransactionClient = prisma,
@@ -338,6 +350,8 @@ export interface LineaNueva {
   subtotal: string;
   aCotizar: boolean;
   horaEstimada: string | null;
+  // HU-51: la observación de un servicio propio del evento. Las demás líneas no la llevan.
+  observacion?: string | null;
   // HU-50: el día del evento al que pertenece la línea. Si no viene, el repositorio usa el único día
   // del evento (hoy todos los eventos tienen uno; las partes siguientes lo mandan).
   diaId?: number;
@@ -1066,6 +1080,8 @@ export async function presupuestoAlEnviarElPdf(
 export type PresupuestosRepositorio = {
   buscarClientePorCorreo: typeof buscarClientePorCorreo;
   buscarClientePorUsuarioId: typeof buscarClientePorUsuarioId;
+  buscarClientePorCorreoSinMayusculas: typeof buscarClientePorCorreoSinMayusculas;
+  buscarClientePorId: typeof buscarClientePorId;
   crearCliente: typeof crearCliente;
   buscarSalon: typeof buscarSalon;
   buscarSalonesPorIds: typeof buscarSalonesPorIds;

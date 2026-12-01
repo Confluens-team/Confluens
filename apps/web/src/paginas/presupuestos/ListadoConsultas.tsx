@@ -1,10 +1,12 @@
 import { desglosarIva, type EstadoConsulta, type FiltrosPresupuestos } from '@confluens/shared';
 import {
   AlertTriangle,
+  ArrowLeft,
   CheckCircle2,
   FileCheck,
   FileText,
   MessageCircle,
+  Plus,
   RefreshCw,
   Search,
   Trash2,
@@ -27,6 +29,7 @@ import { textoDeDias } from '@/lib/rango-de-fechas';
 import { COLORES_TIPO_EVENTO } from '@/lib/tipo-evento';
 import { cn } from '@/lib/utils';
 
+import { CotizarEvento } from './CotizarEvento';
 import { EditarConsulta } from './EditarConsulta';
 
 // Los Confirmado no aparecen: pasan a la agenda de eventos.
@@ -81,6 +84,8 @@ export function ListadoConsultas({ reinicio }: { reinicio?: string }) {
   const [abierta, setAbierta] = useState<number | null>(null);
   // Lo que pasó con la última consulta que se cerró (guardada o dada de baja).
   const [aviso, setAviso] = useState<string | null>(null);
+  // Cargando a mano una consulta que llegó por teléfono, WhatsApp o en persona (A1 del Sprint 6).
+  const [creando, setCreando] = useState(false);
 
   // Tocar la pestaña activa (o el logo) estando adentro de un detalle vuelve al listado: el panel manda
   // una señal nueva en cada navegación y acá se cierra lo que estaba abierto. Se compara en el render
@@ -89,6 +94,7 @@ export function ListadoConsultas({ reinicio }: { reinicio?: string }) {
   if (reinicioVisto !== reinicio) {
     setReinicioVisto(reinicio);
     setAbierta(null);
+    setCreando(false);
   }
 
   // La búsqueda por cliente espera a que se deje de escribir para no pedir una vez por tecla.
@@ -135,6 +141,28 @@ export function ListadoConsultas({ reinicio }: { reinicio?: string }) {
     window.scrollTo({ top: 0 });
   }
 
+  // Al crearla se abre la consulta nueva, para seguir con el seguimiento o, si es social, armar el
+  // presupuesto. Al volver de ahí se llega al listado.
+  if (creando) {
+    return (
+      <div className="space-y-4">
+        <Button variant="ghost" size="sm" onClick={() => setCreando(false)}>
+          <ArrowLeft /> Volver a las consultas
+        </Button>
+        <CotizarEvento
+          personal={{
+            onCreada: (id) => {
+              setCreando(false);
+              setAviso(`Consulta ${id} creada.`);
+              setAbierta(id);
+              window.scrollTo({ top: 0 });
+            },
+          }}
+        />
+      </div>
+    );
+  }
+
   if (abierta !== null) {
     return (
       <EditarConsulta
@@ -175,7 +203,7 @@ export function ListadoConsultas({ reinicio }: { reinicio?: string }) {
         </p>
       )}
       <div className="space-y-4">
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {[
             { valor: undefined, texto: 'Todos' },
             ...ESTADOS.map((e) => ({ valor: e.valor, texto: e.valor })),
@@ -193,6 +221,16 @@ export function ListadoConsultas({ reinicio }: { reinicio?: string }) {
               {texto}
             </button>
           ))}
+          <Button
+            className="ml-auto"
+            onClick={() => {
+              setAviso(null);
+              setCreando(true);
+              window.scrollTo({ top: 0 });
+            }}
+          >
+            <Plus /> Nueva consulta
+          </Button>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">

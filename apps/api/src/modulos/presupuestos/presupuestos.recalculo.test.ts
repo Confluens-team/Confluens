@@ -80,6 +80,7 @@ const lineasGuardadas = [
     cantidad: 2,
     precioUnitario: D('300'),
     subtotal: D('600'),
+    observacion: 'Para la mesa principal',
   }),
 ] as LineaParaRecalcular[];
 
@@ -115,6 +116,8 @@ describe('recalcularLineas (HU-54)', () => {
       salonId: null,
       precioUnitario: '300.00',
       subtotal: '600.00',
+      // HU-51: el servicio propio conserva su observación.
+      observacion: 'Para la mesa principal',
     });
   });
 

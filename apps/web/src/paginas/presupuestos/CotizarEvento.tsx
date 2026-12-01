@@ -1,4 +1,5 @@
 import type {
+  ClienteDeConsulta,
   ModalidadServicio,
   PresupuestoDetallado,
   SalonConDistribuciones,
@@ -11,6 +12,7 @@ import {
   aplicarModalidad,
   DIAS_VIGENCIA_PRESUPUESTO,
   desglosarIva,
+  esquemaAltaClientePorPersonal,
   ETIQUETAS_TIPO_EVENTO_SOCIAL,
   etiquetaTipoEvento,
   fechasDeLaFranja,
@@ -39,7 +41,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useConfiguracionPrecios } from '@/hooks/use-configuracion-precios';
-import { useEnviarConsultaSocial, useSolicitarPresupuesto } from '@/hooks/use-presupuestos';
+import {
+  useCrearConsultaManual,
+  useEnviarConsultaSocial,
+  useSolicitarPresupuesto,
+} from '@/hooks/use-presupuestos';
 import { useSalones } from '@/hooks/use-salones';
 import { useServicios } from '@/hooks/use-servicios';
 import { usePerfilCliente } from '@/hooks/use-sesion';
@@ -50,10 +56,12 @@ import { formatearPesos, hoyISO, nombreCompleto, textoModalidad } from '@/lib/fo
 import { FOTOS, fotoDeSalon, fotoOptimizada } from '@/lib/fotos';
 import { proyectorDePrecios, textoDelIncremento } from '@/lib/incremento';
 import { horaDentroDelHorario, jornadaDeHoras, textoHorarioEstimado } from '@/lib/jornada';
+import { telefonoInternacional } from '@/lib/paises';
 import { textoDeDias } from '@/lib/rango-de-fechas';
 import { cn } from '@/lib/utils';
 import { CopiarDiaCargado, type OpcionDeCopia } from './cotizador/CopiarDiaCargado';
 import { TarjetaDia } from './cotizador/TarjetaDia';
+import { type ClienteElegido, ElegirCliente } from './ElegirCliente';
 
 interface ContactoCliente {
   nombre: string;
@@ -105,6 +113,8 @@ const OPCIONES_TIPO: {
   valor: TipoEvento;
   titulo: string;
   detalle: string;
+  // Lo mismo, dicho para el personal que carga la consulta a mano.
+  detallePersonal: string;
   foto: string;
   Icono: typeof Briefcase;
 }[] = [
@@ -112,6 +122,8 @@ const OPCIONES_TIPO: {
     valor: 'Corporativo',
     titulo: 'Evento corporativo',
     detalle: 'Capacitaciones, reuniones, congresos. Armá tu presupuesto al instante.',
+    detallePersonal:
+      'Capacitaciones, reuniones, congresos. Se arma día por día con su presupuesto.',
     foto: FOTOS.auditorio,
     Icono: Briefcase,
   },
@@ -119,6 +131,8 @@ const OPCIONES_TIPO: {
     valor: 'Social',
     titulo: 'Evento social',
     detalle: 'Cumpleaños, casamientos, fiestas de 15 y más. Lo armamos con vos.',
+    detallePersonal:
+      'Cumpleaños, casamientos, fiestas de 15 y más. El presupuesto se arma después.',
     foto: FOTOS.evento,
     Icono: PartyPopper,
   },
@@ -337,6 +351,34 @@ function CartelJornada({ dia }: { dia: EstadoDeDia }) {
   );
 }
 
+// Lo que cambia cuando el cotizador lo usa el personal para cargar una consulta a mano.
+export interface CotizadorDelPersonal {
+  onCreada: (presupuestoId: number) => void;
+}
+
+// A quién va la consulta manual, ya validado, o null con los errores cargados.
+function clienteDeLaConsulta(
+  elegido: ClienteElegido | null,
+  errores: Record<string, string>,
+): ClienteDeConsulta | null {
+  if (!elegido) {
+    errores['cliente'] = 'Elegí un cliente o cargá uno nuevo';
+    return null;
+  }
+  if (elegido.tipo === 'existente') return { clienteId: elegido.cliente.id };
+  // Igual que en el registro: el número nacional más el país del selector, en formato internacional.
+  const { pais, ...datos } = elegido.datos;
+  const resultado = esquemaAltaClientePorPersonal.safeParse({
+    ...datos,
+    telefono: telefonoInternacional(datos.telefono, pais),
+  });
+  if (resultado.success) return { nuevo: resultado.data };
+  for (const problema of resultado.error.issues) {
+    errores[`cliente.${String(problema.path[0])}`] ??= problema.message;
+  }
+  return null;
+}
+
 // Cotizador del cliente registrado: la vista con precios de la landing. Primero el evento (las
 // fechas y el tipo) y después, si es corporativo, cada día (ADR 0008, HU-50):
 // - Corporativo: cada día es una tarjeta con sus personas, su horario, sus salones y su
@@ -344,19 +386,30 @@ function CartelJornada({ dia }: { dia: EstadoDeDia }) {
 //   POST /presupuestos (HU-09), que es donde viven las reglas de cálculo.
 // - Social: elige qué evento es y manda la consulta, sin salón, servicios ni precios. El
 //   presupuesto lo arma el Responsable de Eventos.
+//
+// Con `personal`, es el formulario del panel para cargar a mano una consulta que llegó por teléfono,
+// WhatsApp o en persona (A1 del Sprint 6): suma un primer paso para elegir al cliente o darlo de
+// alta, muestra todos los salones (también los que no están publicados en la landing) y crea la
+// consulta con POST /presupuestos/manual, sin Solicitud y sin correo al cliente.
 export function CotizarEvento({
   salonInicialId,
   onGenerado,
+  personal,
 }: {
   salonInicialId?: number;
-  onGenerado: (resultado: ResultadoCotizacion) => void;
+  onGenerado?: (resultado: ResultadoCotizacion) => void;
+  personal?: CotizadorDelPersonal;
 }) {
-  const perfil = usePerfilCliente(true);
+  const perfil = usePerfilCliente(!personal);
   const salones = useSalones();
   const servicios = useServicios();
   const configuracion = useConfiguracionPrecios();
   const solicitar = useSolicitarPresupuesto();
   const enviarSocial = useEnviarConsultaSocial();
+  const crearManual = useCrearConsultaManual();
+  const [clienteElegido, setClienteElegido] = useState<ClienteElegido | null>(null);
+  // Los pasos del evento corren uno cuando arriba va el del cliente.
+  const desfase = personal ? 1 : 0;
 
   // HU-50: la franja del evento. Con un solo día, `fechaFin` es igual a `fecha`.
   const [fecha, setFecha] = useState('');
@@ -460,8 +513,8 @@ export function CotizarEvento({
   }
 
   const cantidadPersonas = Number(personas) || 0;
-  // El cliente solo ve los salones publicados (HU-08), igual que en la landing.
-  const salonesVisibles = (salones.data ?? []).filter((s) => s.visibleEnLanding);
+  // El cliente solo ve los salones publicados (HU-08), igual que en la landing; el personal, todos.
+  const salonesVisibles = (salones.data ?? []).filter((s) => personal || s.visibleEnLanding);
   const salonesDe = (dia: EstadoDeDia) =>
     dia.salonIds
       .map((id) => salonesVisibles.find((s) => s.id === id))
@@ -782,9 +835,10 @@ export function CotizarEvento({
     // Una consulta social tiene un solo grupo de datos para todos los días: se valida el primero.
     const personasSocial = Number(dias[0]?.personas) || 0;
     if (personasSocial < 1) nuevosErrores['personas'] = 'Ingresá la cantidad de personas';
-    if (mostrarErrores(nuevosErrores) || !tipoSocial || !perfil.data) return;
+    const clienteManual = personal ? clienteDeLaConsulta(clienteElegido, nuevosErrores) : null;
+    if (mostrarErrores(nuevosErrores) || !tipoSocial) return;
+    if (!personal && !perfil.data) return;
 
-    const cliente = { ...perfil.data, nombre: nombreCompleto(perfil.data) };
     const consulta = {
       fecha,
       // HU-50: con más de un día, el evento dura hasta el último.
@@ -798,12 +852,21 @@ export function CotizarEvento({
       tipoSocialDetalle: tipoSocial === 'Otro' ? detalleOtro.trim() : undefined,
       comentarios: comentarios.trim() || undefined,
     };
+    if (personal) {
+      if (!clienteManual) return;
+      crearManual.mutate(
+        { tipo: 'Social', cliente: clienteManual, consulta },
+        { onSuccess: (presupuesto) => personal.onCreada(presupuesto.id) },
+      );
+      return;
+    }
+    const cliente = { ...perfil.data!, nombre: nombreCompleto(perfil.data!) };
     enviarSocial.mutate(
       {
         contacto: { nombre: cliente.nombre, telefono: cliente.telefono, correo: cliente.correo },
         consulta,
       },
-      { onSuccess: () => onGenerado({ tipo: 'Social', consulta, cliente }) },
+      { onSuccess: () => onGenerado?.({ tipo: 'Social', consulta, cliente }) },
     );
   }
 
@@ -811,7 +874,9 @@ export function CotizarEvento({
     const nuevosErrores: Record<string, string> = {};
     validarEvento(nuevosErrores);
     const erroresPorDia = validarDias();
-    if (mostrarErrores(nuevosErrores, erroresPorDia) || !perfil.data) return;
+    const clienteManual = personal ? clienteDeLaConsulta(clienteElegido, nuevosErrores) : null;
+    if (mostrarErrores(nuevosErrores, erroresPorDia)) return;
+    if (!personal && !perfil.data) return;
 
     // Lo que se manda de cada día, con sus salones (solo los publicados), personas, jornada,
     // horario (S-16) y servicios. Con un solo día es la misma franja de un día de siempre.
@@ -835,28 +900,39 @@ export function CotizarEvento({
       };
     });
 
+    const diasDeLaApi = diasDelPedido.map((dia) => ({
+      fecha: dia.fecha,
+      cantidadPersonas: dia.cantidadPersonas,
+      tipoJornada: dia.tipoJornada,
+      horaInicioEstimada: dia.horaInicioEstimada,
+      horaFinEstimada: dia.horaFinEstimada,
+      salonIds: dia.salones.map((s) => s.id),
+      servicios: dia.servicios,
+    }));
+
+    if (personal) {
+      if (!clienteManual) return;
+      crearManual.mutate(
+        { tipo: 'Corporativo', cliente: clienteManual, consulta: { dias: diasDeLaApi } },
+        { onSuccess: (presupuesto) => personal.onCreada(presupuesto.id) },
+      );
+      return;
+    }
+
     // La solicitud y el presupuesto guardan el nombre completo, como lo cargaba el formulario.
-    const cliente = { ...perfil.data, nombre: nombreCompleto(perfil.data) };
+    const cliente = { ...perfil.data!, nombre: nombreCompleto(perfil.data!) };
     solicitar.mutate(
       {
         nombre: cliente.nombre,
         telefono: cliente.telefono,
         correo: cliente.correo,
-        dias: diasDelPedido.map((dia) => ({
-          fecha: dia.fecha,
-          cantidadPersonas: dia.cantidadPersonas,
-          tipoJornada: dia.tipoJornada,
-          horaInicioEstimada: dia.horaInicioEstimada,
-          horaFinEstimada: dia.horaFinEstimada,
-          salonIds: dia.salones.map((s) => s.id),
-          servicios: dia.servicios,
-        })),
+        dias: diasDeLaApi,
         // Los servicios de cada día van dentro del día, y el horario también (S-16).
         servicios: [],
       },
       {
         onSuccess: (presupuesto) =>
-          onGenerado({
+          onGenerado?.({
             tipo: 'Corporativo',
             presupuesto,
             salones: diasDelPedido[0]!.salones,
@@ -883,6 +959,27 @@ export function CotizarEvento({
       : fechaLarga(fecha)
     : '';
   const pasoUnoResumido = corporativo && !!fecha && !pasoUnoAbierto;
+
+  // La consulta manual muestra sus propios errores del servidor (un cliente con el correo repetido,
+  // por ejemplo); el cotizador del cliente, los de sus dos endpoints.
+  const errorDelServidor = (
+    mutacion: { isError: boolean; error: unknown },
+    porDefecto: string,
+  ): string | undefined =>
+    mutacion.isError
+      ? mutacion.error instanceof ErrorApiCliente
+        ? mutacion.error.message
+        : porDefecto
+      : undefined;
+  const errorSocial = personal
+    ? errorDelServidor(crearManual, 'No se pudo crear la consulta.')
+    : errorDelServidor(enviarSocial, 'No se pudo enviar la consulta.');
+  const errorCorporativo = personal
+    ? errorDelServidor(crearManual, 'No se pudo crear la consulta.')
+    : errorDelServidor(solicitar, 'No se pudo generar el presupuesto.');
+  const enviando = personal ? crearManual.isPending : solicitar.isPending || enviarSocial.isPending;
+  const sinPerfil = !personal && !perfil.data;
+  const tituloDelEvento = personal ? 'El evento' : 'Tu evento';
 
   // El editor del día que está abierto: personas, horario, salones y gastronomía. Con un solo día
   // va suelto en el paso 2; con varios, dentro de la tarjeta del día.
@@ -1211,8 +1308,8 @@ export function CotizarEvento({
   );
 
   return (
-    <main className="fondo-papel min-h-screen pb-24">
-      <section className="relative isolate overflow-hidden">
+    <main className={personal ? undefined : 'fondo-papel min-h-screen pb-24'}>
+      <section className={cn('relative isolate overflow-hidden', personal && 'hidden')}>
         <img src={FOTOS.evento} alt="" className="absolute inset-0 -z-10 size-full object-cover" />
         <div className="absolute inset-0 -z-10 bg-gradient-to-r from-bordo-oscuro via-bordo-oscuro/85 to-bordo-oscuro/50" />
         <div className="mx-auto max-w-6xl px-4 py-14 text-crema sm:px-6">
@@ -1229,7 +1326,7 @@ export function CotizarEvento({
         </div>
       </section>
 
-      {perfil.isError && (
+      {!personal && perfil.isError && (
         <div className="mx-auto mt-8 max-w-6xl px-4 sm:px-6">
           <p className="rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive">
             Esta cuenta no es de un cliente. Cerrá sesión y creá una cuenta de cliente para cotizar.
@@ -1237,15 +1334,36 @@ export function CotizarEvento({
         </div>
       )}
 
-      <div className="mx-auto mt-10 grid max-w-6xl gap-8 px-4 sm:px-6 lg:grid-cols-[1fr_380px]">
+      <div
+        className={cn(
+          'grid gap-8 lg:grid-cols-[1fr_380px]',
+          !personal && 'mx-auto mt-10 max-w-6xl px-4 sm:px-6',
+        )}
+      >
         <div className="flex min-w-0 flex-col gap-6">
+          {personal && (
+            <Paso
+              numero={1}
+              titulo="Cliente"
+              bajada="Buscalo por nombre, correo, teléfono o etiqueta. Si no está, cargalo."
+            >
+              <ElegirCliente
+                valor={clienteElegido}
+                onCambiar={(valor) => {
+                  setClienteElegido(valor);
+                  crearManual.reset();
+                }}
+                errores={errores}
+              />
+            </Paso>
+          )}
           {pasoUnoResumido ? (
             <section className="flex flex-wrap items-center gap-4 rounded-2xl bg-card p-6 shadow-sm ring-1 ring-border sm:px-8">
               <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-bordo font-serif text-sm text-crema">
-                1
+                {1 + desfase}
               </span>
               <div className="min-w-0 flex-1">
-                <h2 className="text-xl font-semibold text-bordo">Tu evento</h2>
+                <h2 className="text-xl font-semibold text-bordo">{tituloDelEvento}</h2>
                 <p className="text-sm text-muted-foreground first-letter:uppercase">
                   Corporativo · {fechasDelEvento}
                 </p>
@@ -1260,7 +1378,11 @@ export function CotizarEvento({
               </Button>
             </section>
           ) : (
-            <Paso numero={1} titulo="Tu evento" bajada="Las fechas y qué tipo de evento es.">
+            <Paso
+              numero={1 + desfase}
+              titulo={tituloDelEvento}
+              bajada="Las fechas y qué tipo de evento es."
+            >
               <div className="grid gap-5 sm:grid-cols-2">
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor="fecha" className="inline-flex items-center gap-1.5">
@@ -1290,7 +1412,7 @@ export function CotizarEvento({
                   <p className="mb-3 text-sm text-destructive">{errores['tipo']}</p>
                 )}
                 <div className="grid gap-4 sm:grid-cols-2">
-                  {OPCIONES_TIPO.map(({ valor, titulo, detalle, foto, Icono }) => {
+                  {OPCIONES_TIPO.map(({ valor, titulo, detalle, detallePersonal, foto, Icono }) => {
                     const elegido = tipo === valor;
                     return (
                       <button
@@ -1323,7 +1445,9 @@ export function CotizarEvento({
                             </span>
                           )}
                         </div>
-                        <p className="px-4 py-3 text-xs text-muted-foreground">{detalle}</p>
+                        <p className="px-4 py-3 text-xs text-muted-foreground">
+                          {personal ? detallePersonal : detalle}
+                        </p>
                       </button>
                     );
                   })}
@@ -1332,7 +1456,9 @@ export function CotizarEvento({
 
               {tipo === 'Social' && (
                 <div className="mt-6 border-t border-dashed border-border pt-5">
-                  <p className="text-sm font-medium">¿Qué celebrás?</p>
+                  <p className="text-sm font-medium">
+                    {personal ? '¿Qué celebra?' : '¿Qué celebrás?'}
+                  </p>
                   {errores['tipoSocial'] && (
                     <p className="mt-1 text-xs text-destructive">{errores['tipoSocial']}</p>
                   )}
@@ -1422,7 +1548,11 @@ export function CotizarEvento({
                       id="comentarios-social"
                       maxLength={MAXIMO_COMENTARIOS_CLIENTE}
                       rows={4}
-                      placeholder="Contanos lo que quieras de tu evento: ideas, pedidos especiales, dudas…"
+                      placeholder={
+                        personal
+                          ? 'Lo que contó el cliente: ideas, pedidos especiales, dudas…'
+                          : 'Contanos lo que quieras de tu evento: ideas, pedidos especiales, dudas…'
+                      }
                       value={comentarios}
                       onChange={(e) => setComentarios(e.target.value)}
                       aria-invalid={!!errores['comentarios']}
@@ -1443,7 +1573,7 @@ export function CotizarEvento({
                       setPasoDosHabilitado(true);
                     }}
                   >
-                    Seguir con {variosDias ? 'cada día' : 'tu evento'}
+                    Seguir con {variosDias ? 'cada día' : personal ? 'el evento' : 'tu evento'}
                   </Button>
                 </div>
               )}
@@ -1451,7 +1581,10 @@ export function CotizarEvento({
           )}
 
           {corporativo && pasoDosHabilitado && (
-            <Paso numero={2} titulo={variosDias ? 'Armá cada día' : 'Armá tu evento'}>
+            <Paso
+              numero={2 + desfase}
+              titulo={variosDias ? 'Armá cada día' : personal ? 'Armá el evento' : 'Armá tu evento'}
+            >
               {!variosDias ? (
                 editorDelDia
               ) : (
@@ -1532,23 +1665,18 @@ export function CotizarEvento({
               horaFin={horaFin}
               tipoSocial={tipoSocial}
               detalleOtro={detalleOtro}
-              error={
-                enviarSocial.isError
-                  ? enviarSocial.error instanceof ErrorApiCliente
-                    ? enviarSocial.error.message
-                    : 'No se pudo enviar la consulta.'
-                  : undefined
-              }
-              enviando={enviarSocial.isPending}
-              deshabilitado={enviarSocial.isPending || !perfil.data}
+              error={errorSocial}
+              enviando={enviando}
+              deshabilitado={enviando || sinPerfil}
               onEnviar={enviarConsultaSocial}
+              personal={!!personal}
             />
           ) : (
             <>
               <div className="overflow-hidden rounded-2xl bg-card shadow-lg ring-1 ring-border">
                 <div className="bg-bordo px-6 py-5 text-crema">
                   <p className="text-xs font-semibold tracking-[0.25em] text-dorado-claro uppercase">
-                    Tu presupuesto
+                    {personal ? 'Presupuesto estimado' : 'Tu presupuesto'}
                   </p>
                   <p className="mt-1 text-sm text-crema/75">
                     {!fecha
@@ -1659,11 +1787,9 @@ export function CotizarEvento({
                     </p>
                   )}
 
-                  {solicitar.isError && (
+                  {errorCorporativo && (
                     <p className="mt-4 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                      {solicitar.error instanceof ErrorApiCliente
-                        ? solicitar.error.message
-                        : 'No se pudo generar el presupuesto.'}
+                      {errorCorporativo}
                     </p>
                   )}
 
@@ -1671,19 +1797,23 @@ export function CotizarEvento({
                     size="lg"
                     className="mt-6 h-12 w-full text-sm"
                     disabled={
-                      solicitar.isPending ||
-                      !perfil.data ||
+                      enviando ||
+                      sinPerfil ||
                       (corporativo && !pasoDosHabilitado) ||
                       primerDiaIncompleto >= 0
                     }
                     onClick={generar}
                     hidden={!tipo}
                   >
-                    {solicitar.isPending
-                      ? 'Generando…'
+                    {enviando
+                      ? personal
+                        ? 'Creando…'
+                        : 'Generando…'
                       : primerDiaIncompleto >= 0
-                        ? `Completá el día ${primerDiaIncompleto + 1} para enviar`
-                        : 'Generar presupuesto'}
+                        ? `Completá el día ${primerDiaIncompleto + 1} para ${personal ? 'crearla' : 'enviar'}`
+                        : personal
+                          ? 'Crear consulta'
+                          : 'Generar presupuesto'}
                   </Button>
                 </div>
               </div>
@@ -1708,6 +1838,7 @@ function ResumenConsultaSocial({
   enviando,
   deshabilitado,
   onEnviar,
+  personal = false,
 }: {
   fecha: string;
   // HU-50: el último día, si la consulta es de varios.
@@ -1721,13 +1852,17 @@ function ResumenConsultaSocial({
   enviando: boolean;
   deshabilitado: boolean;
   onEnviar: () => void;
+  // La carga el personal a mano: el texto le habla al personal, no al cliente.
+  personal?: boolean;
 }) {
   const filas = [
     [
       'Evento',
       tipoSocial
         ? etiquetaTipoEvento({ tipo: 'Social', tipoSocial, tipoSocialDetalle: detalleOtro.trim() })
-        : 'Elegí qué celebrás',
+        : personal
+          ? 'Elegí qué celebra'
+          : 'Elegí qué celebrás',
     ],
     fecha && fechaFin && fechaFin !== fecha
       ? [
@@ -1742,7 +1877,7 @@ function ResumenConsultaSocial({
     <div className="overflow-hidden rounded-2xl bg-card shadow-lg ring-1 ring-border">
       <div className="bg-bordo px-6 py-5 text-crema">
         <p className="text-xs font-semibold tracking-[0.25em] text-dorado-claro uppercase">
-          Tu consulta
+          {personal ? 'Consulta' : 'Tu consulta'}
         </p>
         <p className="mt-1 text-sm text-crema/75">Evento social</p>
       </div>
@@ -1756,8 +1891,9 @@ function ResumenConsultaSocial({
           ))}
         </dl>
         <p className="mt-6 rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
-          Cada evento social es único: con tu consulta, un responsable de eventos se comunica con
-          vos para elegir juntos el salón, la gastronomía y armar el presupuesto.
+          {personal
+            ? 'Nace sin salón ni presupuesto: el presupuesto se arma después, desde la consulta.'
+            : 'Cada evento social es único: con tu consulta, un responsable de eventos se comunica con vos para elegir juntos el salón, la gastronomía y armar el presupuesto.'}
         </p>
         {error && (
           <p className="mt-4 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -1770,7 +1906,13 @@ function ResumenConsultaSocial({
           disabled={deshabilitado}
           onClick={onEnviar}
         >
-          {enviando ? 'Enviando…' : 'Enviar consulta'}
+          {enviando
+            ? personal
+              ? 'Creando…'
+              : 'Enviando…'
+            : personal
+              ? 'Crear consulta'
+              : 'Enviar consulta'}
         </Button>
       </div>
     </div>

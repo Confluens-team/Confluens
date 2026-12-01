@@ -96,6 +96,7 @@ const lineaFixture = {
   modalidad: 'Normal' as const,
   precioBase: null,
   horaEstimada: null,
+  observacion: null,
   diaId: 1,
 };
 

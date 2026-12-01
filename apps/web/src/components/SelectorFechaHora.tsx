@@ -209,7 +209,9 @@ function Contenido({ children }: { children: React.ReactNode }) {
         align="start"
         sideOffset={6}
         collisionPadding={16}
-        className="z-50 rounded-xl bg-popover p-4 text-popover-foreground shadow-lg ring-1 ring-border"
+        // Si no entra ni arriba ni abajo del campo (un mes de 6 filas en una pantalla baja), el
+        // calendario se achica al alto disponible y se recorre adentro: así no queda un día afuera.
+        className="z-50 max-h-(--radix-popover-content-available-height) overflow-y-auto rounded-xl bg-popover p-4 text-popover-foreground shadow-lg ring-1 ring-border"
       >
         {children}
       </Popover.Content>
