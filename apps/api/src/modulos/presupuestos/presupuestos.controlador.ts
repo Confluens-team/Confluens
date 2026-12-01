@@ -1,6 +1,7 @@
 import type {
   ChoquesDeConsulta,
   ConsultaDetallada,
+  CrearConsultaManual,
   CrearConsultaSocial,
   CrearPresupuesto,
   FiltrosPresupuestos,
@@ -21,6 +22,7 @@ import {
   obtenerChoquesDeConsulta,
   obtenerConsulta,
   ocultarPresupuesto,
+  registrarConsultaManual,
   registrarConsultaSocial,
   registrarSeguimiento,
 } from './presupuestos.servicio.js';
@@ -48,6 +50,16 @@ export async function crearSocial(req: Request, res: Response): Promise<void> {
     req.usuario!.id,
     req.body as CrearConsultaSocial,
   );
+  const cuerpo: RespuestaExito<PresupuestoDetallado> = {
+    data: presupuesto as unknown as PresupuestoDetallado,
+  };
+  res.status(201).json(cuerpo);
+}
+
+// La consulta que el personal carga a mano, con el cliente elegido o dado de alta en el mismo
+// formulario. req.body ya validado por validar({ body: esquemaCrearConsultaManual }).
+export async function crearManual(req: Request, res: Response): Promise<void> {
+  const presupuesto = await registrarConsultaManual(req.body as CrearConsultaManual);
   const cuerpo: RespuestaExito<PresupuestoDetallado> = {
     data: presupuesto as unknown as PresupuestoDetallado,
   };

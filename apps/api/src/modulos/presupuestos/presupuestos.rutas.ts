@@ -1,6 +1,7 @@
 import {
   esquemaChoquesDeConsulta,
   esquemaConsultaDetallada,
+  esquemaCrearConsultaManual,
   esquemaCrearConsultaSocial,
   esquemaCrearPresupuesto,
   esquemaFecha,
@@ -23,6 +24,7 @@ import { validar } from '../../middlewares/validar.js';
 import {
   crear,
   crearDeEvento,
+  crearManual,
   crearSocial,
   darDeBaja,
   listar,
@@ -112,6 +114,28 @@ registroOpenApi.registerPath({
     404: { description: 'La sesión no tiene ficha de cliente, o no existe la solicitud' },
     409: { description: 'La solicitud ya fue tomada' },
     429: { description: 'Se pasó el límite de consultas por ventana' },
+  },
+});
+
+registroOpenApi.registerPath({
+  method: 'post',
+  path: '/presupuestos/manual',
+  tags: ['Presupuestos'],
+  summary:
+    'El personal carga a mano una consulta corporativa o social, para un cliente existente o uno nuevo que se da de alta en la misma operación',
+  request: { body: { content: { 'application/json': { schema: esquemaCrearConsultaManual } } } },
+  responses: {
+    201: {
+      description:
+        'Evento en consulta con su presupuesto: Estimado y armado si es corporativo, sin armar si es social',
+      content: { 'application/json': { schema: z.object({ data: esquemaPresupuestoDetallado }) } },
+    },
+    400: { description: 'Datos inválidos' },
+    ...erroresDeSesion,
+    404: { description: 'No existe el cliente, alguno de los salones o alguno de los servicios' },
+    409: { description: 'Ya hay un cliente con el correo del cliente nuevo' },
+    422: { description: 'Alguno de los servicios no está activo o supera las personas del día' },
+    429: { description: 'Se pasó el límite de escrituras por ventana' },
   },
 });
 
@@ -291,6 +315,13 @@ rutasPresupuestos.post(
 // dominio.md «Roles»).
 const personalDeConsultas = [autenticar, autorizar(...ROLES_PERSONAL)] as const;
 
+rutasPresupuestos.post(
+  '/manual',
+  ...personalDeConsultas,
+  limitadorEscrituras,
+  validar({ body: esquemaCrearConsultaManual }),
+  asincrono(crearManual),
+);
 rutasPresupuestos.post(
   '/para-evento/:eventoId',
   ...personalDeConsultas,

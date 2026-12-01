@@ -958,7 +958,7 @@ export function EditarConsultaPorDias({
       correo={consulta.cliente.correo}
       telefono={consulta.cliente.telefono}
       etiqueta={consulta.cliente.etiqueta}
-      nota="Los datos de contacto los mantiene el cliente desde su cuenta."
+      nota="Los datos de contacto se corrigen desde su ficha, en la pestaña Clientes."
     >
       <SeguimientoConsulta consulta={consulta} onDescargar={() => onDescargarPresupuesto?.()} />
     </TarjetaCliente>

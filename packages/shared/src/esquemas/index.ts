@@ -5,6 +5,7 @@ export * from './audit-log.esquema.js';
 export * from './cliente.esquema.js';
 export * from './comunes.esquema.js';
 export * from './configuracion-precios.esquema.js';
+export * from './consulta-manual.esquema.js';
 export * from './crear-presupuesto.esquema.js';
 export * from './distribucion.esquema.js';
 export * from './etiqueta.esquema.js';

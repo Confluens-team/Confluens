@@ -31,3 +31,15 @@ export function telefonoInternacional(numero: string, pais: CodigoPais): string 
   // es el del país elegido y no se acepta por casualidad como número argentino.
   return normalizarCelular(numero, pais) ?? (numero.trim() && `+${prefijo} ${numero.trim()}`);
 }
+
+// Ayuda que va debajo del campo del celular, según el país elegido. La comparten el registro, la
+// ficha del cliente y el alta en la consulta manual (A2 del Sprint 6).
+export function ayudaDelCelular(pais: CodigoPais): string {
+  return pais === 'AR'
+    ? 'Código de área y número, sin 0 ni 15.'
+    : 'Número de celular sin el código del país.';
+}
+
+export function ejemploDelCelular(pais: CodigoPais): string {
+  return pais === 'AR' ? '3516167991' : 'Número de celular';
+}
