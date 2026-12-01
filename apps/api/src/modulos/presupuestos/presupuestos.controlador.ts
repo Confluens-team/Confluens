@@ -24,6 +24,7 @@ import {
   registrarConsultaSocial,
   registrarSeguimiento,
 } from './presupuestos.servicio.js';
+import type { DiaEnPantalla } from './presupuestos.servicio.js';
 
 // req.body ya validado por validar({ body: esquemaCrearPresupuesto }) en presupuestos.rutas.ts.
 export async function crear(req: Request, res: Response): Promise<void> {
@@ -81,7 +82,11 @@ export async function obtener(req: Request, res: Response): Promise<void> {
 // HU-50: el aviso preventivo de choques de una consulta.
 export async function obtenerChoques(req: Request, res: Response): Promise<void> {
   const cuerpo: RespuestaExito<ChoquesDeConsulta> = {
-    data: await obtenerChoquesDeConsulta(Number(req.params.id)),
+    // req.query ya validado por validar({ query: esquemaChoquesEnPantalla }).
+    data: await obtenerChoquesDeConsulta(
+      Number(req.params.id),
+      (req.query as { dia?: DiaEnPantalla[] }).dia,
+    ),
   };
   res.status(200).json(cuerpo);
 }

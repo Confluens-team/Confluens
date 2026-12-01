@@ -797,15 +797,29 @@ async function armadosHeredados(
  * salón: es para que el Responsable de Eventos lo vea y hable con el cliente antes de reservar. Solo
  * tiene sentido mientras el evento está en consulta; uno ya reservado ya pasó el control.
  */
+// Un día del evento con los salones que el personal tiene en pantalla, guardados o no (A5).
+export interface DiaEnPantalla {
+  fecha: string;
+  salonIds: number[];
+}
+
+/**
+ * El aviso preventivo de choques de una consulta (HU-50): los salones que otros eventos reservados
+ * ya ocupan en sus días. Con `enPantalla` se calcula con lo que el personal está editando —un
+ * salón recién agregado avisa antes de guardar (A5 del Sprint 6)—; sin él, con lo guardado.
+ */
 export async function obtenerChoquesDeConsulta(
   id: number,
+  enPantalla?: DiaEnPantalla[],
   repo: PresupuestosRepositorio = presupuestosRepositorioReal,
 ): Promise<ChoquesDeConsulta> {
   const presupuesto = await buscarOFallar(id, repo);
-  const dias = presupuesto.evento.dias.map((dia) => ({
-    fecha: dia.fecha.toISOString().slice(0, 10),
-    salonIds: dia.salones.map(({ salon }) => salon.id),
-  }));
+  const dias =
+    enPantalla ??
+    presupuesto.evento.dias.map((dia) => ({
+      fecha: dia.fecha.toISOString().slice(0, 10),
+      salonIds: dia.salones.map(({ salon }) => salon.id),
+    }));
   const choques =
     presupuesto.evento.estado === 'EnConsulta'
       ? await repo.buscarSalonesOcupadosPorDia({ eventoId: presupuesto.eventoId, dias })
