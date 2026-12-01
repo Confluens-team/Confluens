@@ -7,6 +7,11 @@ import type {
 
 import { registrarAuditoria } from '../../lib/auditoria.js';
 import { prisma } from '../../lib/prisma.js';
+import { obtenerTramosIncremento } from '../presupuestos/presupuestos.repositorio.js';
+import {
+  cambioDeSalonRecalcula,
+  recalcularEstimadosEnConsulta,
+} from '../presupuestos/presupuestos.servicio.js';
 
 // Orden por capacidad descendente: así el primer elemento de la lista es siempre "la mayor
 // disponible" (criterio 4 de HU-01), sin tener que recalcular un máximo aparte en el servicio.
@@ -90,20 +95,28 @@ export async function crearDistribucion(salonId: number, datos: CrearDistribucio
   });
 }
 
-// HU-26 (Sprint 4): modifica los precios. Los presupuestos ya emitidos no cambian: sus líneas
-// guardan el precio congelado (RN-03, RN-10). Devuelve el salón con sus distribuciones, igual que el
-// listado, para que la web no tenga que pedirlo de nuevo.
+// HU-26 (Sprint 4): modifica los precios. Si cambian, en la misma transacción se recalculan los
+// presupuestos Estimado de eventos EnConsulta (HU-54; Franco, 01/12/2026); los Confirmado y los
+// Expirado conservan su precio congelado (RN-03, RN-10). Devuelve el salón con sus distribuciones,
+// igual que el listado, para que la web no tenga que pedirlo de nuevo.
 export async function modificarSalon(id: number, datos: ModificarSalon) {
-  return prisma.$transaction(async (tx) => {
-    const anterior = await tx.salon.findUniqueOrThrow({ where: { id } });
-    const salon = await tx.salon.update({
-      where: { id },
-      data: datos,
-      include: { distribuciones: { orderBy: { id: 'asc' } } },
-    });
-    await registrarAuditoria(tx, { entidad: 'Salon', entidadId: id, anterior, nuevo: salon });
-    return salon;
-  });
+  return prisma.$transaction(
+    async (tx) => {
+      const anterior = await tx.salon.findUniqueOrThrow({ where: { id } });
+      const salon = await tx.salon.update({
+        where: { id },
+        data: datos,
+        include: { distribuciones: { orderBy: { id: 'asc' } } },
+      });
+      await registrarAuditoria(tx, { entidad: 'Salon', entidadId: id, anterior, nuevo: salon });
+      if (cambioDeSalonRecalcula(anterior, salon)) {
+        await recalcularEstimadosEnConsulta(await obtenerTramosIncremento(tx), tx);
+      }
+      return salon;
+    },
+    // Como el cambio de los tramos: el recálculo puede tocar muchos presupuestos.
+    { timeout: 30_000 },
+  );
 }
 
 export async function buscarDistribucionPorId(id: number) {

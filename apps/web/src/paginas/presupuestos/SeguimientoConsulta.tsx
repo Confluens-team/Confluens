@@ -1,5 +1,5 @@
 import type { ConsultaDetallada } from '@confluens/shared';
-import { FileDown } from 'lucide-react';
+import { FileDown, RefreshCw } from 'lucide-react';
 
 import { BotonWhatsApp } from '@/components/BotonWhatsApp';
 import { Button } from '@/components/ui/button';
@@ -7,6 +7,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { useSeguimientoConsulta } from '@/hooks/use-presupuestos';
 import { ErrorApiCliente } from '@/lib/api';
+import { formatearPesos } from '@/lib/formato';
 import { mensajeWhatsApp } from '@/lib/whatsapp';
 
 // Registro del seguimiento de una consulta con el cliente. Se puede tildar y destildar en cualquier
@@ -49,6 +50,67 @@ function CheckSeguimiento({
   );
 }
 
+// Un recálculo automático (precio de lista, porcentaje o tramos) cambió el total después de mandar
+// el PDF: el cliente tiene un presupuesto viejo (Franco, 01/12/2026). Descargar el PDF de nuevo o
+// «Ya lo reenvié» lo borra.
+function AvisoDeReenvio({
+  consulta,
+  onReenviado,
+  deshabilitado,
+}: {
+  consulta: ConsultaDetallada;
+  onReenviado: () => void;
+  deshabilitado: boolean;
+}) {
+  const cambio = consulta.cambioTrasEnvio;
+  if (!cambio) return null;
+  return (
+    <div
+      role="status"
+      className="flex flex-col gap-2 rounded-lg bg-estado-expirado-fondo p-3 text-sm text-estado-expirado-texto sm:flex-row sm:items-start sm:justify-between"
+    >
+      <div className="flex items-start gap-2">
+        <RefreshCw className="mt-0.5 size-4 shrink-0" />
+        <div className="space-y-1">
+          <p>
+            <strong>Cambió el precio después de mandar el PDF.</strong> Último cambio el{' '}
+            {fechaYHora(cambio.en)}
+            {cambio.totalEnviado
+              ? `: el cliente tiene ${formatearPesos(cambio.totalEnviado)} y ahora es ${formatearPesos(consulta.total)}, sin IVA.`
+              : `; ahora es ${formatearPesos(consulta.total)}, sin IVA.`}
+          </p>
+          {/* Todas las líneas que cambiaron desde el PDF, aunque hayan sido varios cambios. */}
+          {cambio.lineas.length > 0 && (
+            <ul className="list-disc space-y-0.5 pl-4">
+              {cambio.lineas.map((linea, indice) => (
+                <li key={`${linea.descripcion}-${indice}`}>
+                  {linea.descripcion}:{' '}
+                  {linea.antes === null
+                    ? `se agregó, ${formatearPesos(linea.ahora ?? '0')}`
+                    : linea.ahora === null
+                      ? `se sacó (era ${formatearPesos(linea.antes)})`
+                      : `${formatearPesos(linea.antes)} → ${formatearPesos(linea.ahora)}`}
+                </li>
+              ))}
+            </ul>
+          )}
+          <p>Descargá el PDF de nuevo y mandáselo.</p>
+        </div>
+      </div>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        className="shrink-0"
+        disabled={deshabilitado}
+        onClick={onReenviado}
+      >
+        Ya lo reenvié
+      </Button>
+    </div>
+  );
+}
+
 function ErrorDeSeguimiento({ error }: { error: unknown }) {
   if (!error) return null;
   return (
@@ -77,6 +139,11 @@ export function SeguimientoConsulta({
 
   return (
     <div className="space-y-2">
+      <AvisoDeReenvio
+        consulta={consulta}
+        deshabilitado={seguimiento.isPending}
+        onReenviado={() => seguimiento.mutate({ envioFormal: true })}
+      />
       <div className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2">
         <BotonWhatsApp
           telefono={consulta.cliente.telefono}

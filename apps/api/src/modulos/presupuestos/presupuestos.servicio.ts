@@ -9,12 +9,15 @@ import {
   diasDeModificacion,
   horaDelEvento,
   hoyEnZonaEventos,
-  mesesHastaEvento,
+  porcentajesDelServicio,
+  porcentajesHastaEvento,
   minutosDeHora,
-  proyectarPrecio,
+  proyectarPrecioPorMeses,
+  type TramoDeIncremento,
   type ChoquesDeConsulta,
   type ClienteDeConsulta,
   type ConsultaDetallada,
+  type LineaCambiada,
   type CrearConsultaManual,
   type CrearConsultaSocial,
   type CrearPresupuesto,
@@ -40,7 +43,11 @@ import { esDeVariosDias } from '../../lib/evento-de-varios-dias.js';
 import { esViolacionDeSolapamiento } from '../../lib/prisma-errores.js';
 import { avisarConsultaRecibida } from './presupuestos.correo.js';
 import * as presupuestosRepositorioReal from './presupuestos.repositorio.js';
-import type { LineaNueva, PresupuestosRepositorio } from './presupuestos.repositorio.js';
+import type {
+  LineaEnviada,
+  LineaNueva,
+  PresupuestosRepositorio,
+} from './presupuestos.repositorio.js';
 
 // RN-08: el presupuesto tiene una vigencia de 10 días desde su emisión. Vencido, lo pasa a
 // Expirado el trabajo de trabajos/vigencia.trabajo.ts.
@@ -120,31 +127,43 @@ function exigirModalidadAdmitida(
  * (RN-10) y uno a cotizar sigue sin precio. La cuenta es la de @confluens/shared, la misma que
  * muestran el cotizador y el editor.
  */
+// RN-13 con tramos (HU-34): el porcentaje general de cada mes que hay entre hoy y la fecha de
+// referencia del presupuesto (la del último día, HU-50). Vacía: no se proyecta.
 interface Proyeccion {
-  porcentaje: string;
-  meses: number;
+  porcentajes: string[];
+}
+
+function proyeccionCon(tramos: readonly TramoDeIncremento[], fechaEvento: string): Proyeccion {
+  return { porcentajes: porcentajesHastaEvento(tramos, hoyEnZonaEventos(), fechaEvento) };
 }
 
 async function proyeccionHasta(
   fechaEvento: string,
   repo: PresupuestosRepositorio,
 ): Promise<Proyeccion> {
-  return {
-    porcentaje: await repo.obtenerPorcentajeMensual(),
-    meses: mesesHastaEvento(hoyEnZonaEventos(), fechaEvento),
-  };
+  return proyeccionCon(await repo.obtenerTramosIncremento(), fechaEvento);
 }
 
+// El salón (y un servicio sin porcentaje propio) se proyecta con el porcentaje general de cada mes.
 function precioProyectado(precio: Prisma.Decimal, proyeccion: Proyeccion): string {
-  return proyectarPrecio(precio.toFixed(2), proyeccion.porcentaje, proyeccion.meses);
+  return proyectarPrecioPorMeses(precio.toFixed(2), proyeccion.porcentajes);
 }
 
+// El precio de un servicio del catálogo a la fecha del evento. Un tercerizado no se proyecta
+// (RN-10); uno con porcentaje propio usa el suyo en cada mes, en lugar del general (HU-34).
 function precioVigenteDeServicio(
-  servicio: { precio: Prisma.Decimal | null; tercerizado: boolean },
+  servicio: {
+    precio: Prisma.Decimal | null;
+    tercerizado: boolean;
+    porcentajeIncremento?: Prisma.Decimal | null;
+  },
   proyeccion: Proyeccion,
 ): Prisma.Decimal | string | null {
   if (servicio.precio === null || servicio.tercerizado) return servicio.precio;
-  return precioProyectado(servicio.precio, proyeccion);
+  return proyectarPrecioPorMeses(
+    servicio.precio.toFixed(2),
+    porcentajesDelServicio(proyeccion.porcentajes, servicio.porcentajeIncremento?.toFixed(2)),
+  );
 }
 
 /**
@@ -736,6 +755,7 @@ export async function listarPresupuestos(
     salones: salonesUnicos(evento.salones).map(({ salon }) => salon),
     avisoRecepcionEn: presupuesto.avisoRecepcionEn?.toISOString() ?? null,
     envioFormalEn: presupuesto.envioFormalEn?.toISOString() ?? null,
+    cambioTrasEnvioEn: presupuesto.cambioTrasEnvioEn?.toISOString() ?? null,
   }));
 }
 
@@ -743,7 +763,33 @@ type PresupuestoDetalladoRepo = NonNullable<
   Awaited<ReturnType<PresupuestosRepositorio['buscarPresupuestoDetallado']>>
 >;
 
-function mapearConsulta(presupuesto: PresupuestoDetalladoRepo): ConsultaDetallada {
+// El aviso de reenvío (Franco, 01/12/2026): cada línea cuyo subtotal no es el del PDF que tiene el
+// cliente, para que vea todos los cambios y no solo el último. Se emparejan por descripción, en
+// orden; una línea que no estaba en el PDF va con `antes` null y una que ya no está, con `ahora` null.
+export function lineasQueCambiaron(
+  enviadas: readonly LineaEnviada[],
+  actuales: readonly { descripcion: string; subtotal: Prisma.Decimal }[],
+): LineaCambiada[] {
+  const pendientes = [...enviadas];
+  const cambiadas: LineaCambiada[] = [];
+  for (const linea of actuales) {
+    const ahora = linea.subtotal.toFixed(2);
+    const indice = pendientes.findIndex((enviada) => enviada.descripcion === linea.descripcion);
+    const enviada = indice === -1 ? undefined : pendientes.splice(indice, 1)[0];
+    const antes = enviada ? new Prisma.Decimal(enviada.subtotal).toFixed(2) : null;
+    if (antes !== ahora) cambiadas.push({ descripcion: linea.descripcion, antes, ahora });
+  }
+  for (const enviada of pendientes) {
+    const antes = new Prisma.Decimal(enviada.subtotal).toFixed(2);
+    cambiadas.push({ descripcion: enviada.descripcion, antes, ahora: null });
+  }
+  return cambiadas;
+}
+
+function mapearConsulta(
+  presupuesto: PresupuestoDetalladoRepo,
+  enviado: { total: string; lineas: LineaEnviada[] } | null = null,
+): ConsultaDetallada {
   const { evento } = presupuesto;
   const lineaSalon = lineaDelSalon(presupuesto.lineas);
   return {
@@ -757,6 +803,13 @@ function mapearConsulta(presupuesto: PresupuestoDetalladoRepo): ConsultaDetallad
     tipoJornada: evento.tipoJornada ?? jornadaDeLineaSalon(lineaSalon?.descripcion),
     avisoRecepcionEn: presupuesto.avisoRecepcionEn?.toISOString() ?? null,
     envioFormalEn: presupuesto.envioFormalEn?.toISOString() ?? null,
+    cambioTrasEnvio: presupuesto.cambioTrasEnvioEn
+      ? {
+          en: presupuesto.cambioTrasEnvioEn.toISOString(),
+          totalEnviado: enviado?.total ?? null,
+          lineas: enviado ? lineasQueCambiaron(enviado.lineas, presupuesto.lineas) : [],
+        }
+      : null,
     evento: {
       id: evento.id,
       estado: evento.estado,
@@ -940,7 +993,14 @@ export async function obtenerConsulta(
   id: number,
   repo: PresupuestosRepositorio = presupuestosRepositorioReal,
 ): Promise<ConsultaDetallada> {
-  return mapearConsulta(await buscarOFallar(id, repo));
+  const presupuesto = await buscarOFallar(id, repo);
+  // Cambió el precio después de mandar el PDF (Franco, 01/12/2026): el presupuesto que tiene el
+  // cliente, para mostrar el total y cada línea que cambió.
+  const enviado =
+    presupuesto.cambioTrasEnvioEn && presupuesto.envioFormalEn
+      ? await repo.presupuestoAlEnviarElPdf(id, presupuesto.envioFormalEn)
+      : null;
+  return mapearConsulta(presupuesto, enviado);
 }
 
 // ADR 0008: el tipo que queda después de modificar. Sin `tipo` en el pedido se mantiene el del
@@ -1585,9 +1645,15 @@ export async function registrarSeguimiento(
   repo: PresupuestosRepositorio = presupuestosRepositorioReal,
 ): Promise<ConsultaDetallada> {
   const presupuesto = await buscarOFallar(id, repo);
+  // Volver a mandar el PDF después de un recálculo (al descargarlo o con «Ya lo reenvié») borra la
+  // marca y el envío pasa a ser el de ahora; destildar el envío también la borra.
+  const reenvio = cambios.envioFormal === true && presupuesto.cambioTrasEnvioEn !== null;
   await repo.actualizarPresupuesto(id, {
     avisoRecepcionEn: fechaDeSeguimiento(cambios.avisoRecepcion, presupuesto.avisoRecepcionEn),
-    envioFormalEn: fechaDeSeguimiento(cambios.envioFormal, presupuesto.envioFormalEn),
+    envioFormalEn: reenvio
+      ? new Date()
+      : fechaDeSeguimiento(cambios.envioFormal, presupuesto.envioFormalEn),
+    ...(cambios.envioFormal !== undefined && { cambioTrasEnvioEn: null }),
   });
   return obtenerConsulta(id, repo);
 }
@@ -1945,6 +2011,7 @@ type LineaParaRecalcular = {
     nombre: string;
     precio: Prisma.Decimal | null;
     tercerizado: boolean;
+    porcentajeIncremento?: Prisma.Decimal | null;
   } | null;
   salon: {
     id: number;
@@ -1985,7 +2052,8 @@ export function recalcularLineas(
       return lineaDeServicio(
         servicio,
         linea.cantidad,
-        precioProyectado(servicio.precio, proyeccion),
+        // HU-34: con su porcentaje propio, si tiene.
+        precioVigenteDeServicio(servicio, proyeccion),
         linea.modalidad,
         linea.horaEstimada,
         linea.descripcion,
@@ -2024,25 +2092,51 @@ export function recalcularLineas(
  * de porcentaje sí queda a nombre de quien lo hizo. Se guarda todo junto con guardarRecalculo, que
  * no vuelve a leer lo que ya se leyó acá y no escribe los presupuestos que no cambian.
  */
+// Qué cambios del catálogo recalculan los Estimado de eventos EnConsulta (HU-54 con HU-34; Franco,
+// 01/12/2026): en un servicio, el precio de lista, el porcentaje propio o pasar a tercerizado o
+// dejar de serlo; en un salón, el precio de cualquiera de sus jornadas. Los demás datos (nombre,
+// foto, categoría) no tocan el precio de ningún presupuesto.
+type DecimalONull = Prisma.Decimal | null;
+const comoTexto = (valor: DecimalONull) => valor?.toFixed(2) ?? null;
+
+export function cambioDeServicioRecalcula(
+  anterior: { precio: DecimalONull; porcentajeIncremento: DecimalONull; tercerizado: boolean },
+  nuevo: { precio: DecimalONull; porcentajeIncremento: DecimalONull; tercerizado: boolean },
+): boolean {
+  return (
+    comoTexto(anterior.precio) !== comoTexto(nuevo.precio) ||
+    comoTexto(anterior.porcentajeIncremento) !== comoTexto(nuevo.porcentajeIncremento) ||
+    anterior.tercerizado !== nuevo.tercerizado
+  );
+}
+
+export function cambioDeSalonRecalcula(
+  anterior: { precioJornadaCompleta: Prisma.Decimal; precioMediaJornada: Prisma.Decimal },
+  nuevo: { precioJornadaCompleta: Prisma.Decimal; precioMediaJornada: Prisma.Decimal },
+): boolean {
+  return (
+    !anterior.precioJornadaCompleta.equals(nuevo.precioJornadaCompleta) ||
+    !anterior.precioMediaJornada.equals(nuevo.precioMediaJornada)
+  );
+}
+
 export async function recalcularEstimadosEnConsulta(
-  porcentaje: string,
+  tramos: readonly TramoDeIncremento[],
   tx: Prisma.TransactionClient,
   repo: PresupuestosRepositorio = presupuestosRepositorioReal,
 ): Promise<number> {
   const presupuestos = await repo.listarEstimadosParaRecalcular(tx);
-  const hoy = hoyEnZonaEventos();
   const recalculados = presupuestos.map((presupuesto) => {
-    const proyeccion: Proyeccion = {
-      porcentaje,
-      // HU-50: la referencia de los precios es el último día del evento (RN-13).
-      meses: mesesHastaEvento(
-        hoy,
-        (presupuesto.evento.fechaFin ?? presupuesto.evento.fecha).toISOString().slice(0, 10),
-      ),
-    };
+    // HU-50: la referencia de los precios es el último día del evento (RN-13). HU-34: cada mes con
+    // el porcentaje de su tramo, y cada servicio con el suyo propio si tiene.
+    const proyeccion = proyeccionCon(
+      tramos,
+      (presupuesto.evento.fechaFin ?? presupuesto.evento.fecha).toISOString().slice(0, 10),
+    );
     const { lineas, total } = recalcularLineas(presupuesto.lineas, proyeccion);
     return {
       id: presupuesto.id,
+      envioFormalEn: presupuesto.envioFormalEn,
       totalAnterior: presupuesto.total,
       lineasAnteriores: presupuesto.lineas,
       lineas,

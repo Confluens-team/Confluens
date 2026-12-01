@@ -2,6 +2,11 @@ import type { CrearServicio, ModificarServicio } from '@confluens/shared';
 
 import { registrarAuditoria } from '../../lib/auditoria.js';
 import { prisma } from '../../lib/prisma.js';
+import { obtenerTramosIncremento } from '../presupuestos/presupuestos.repositorio.js';
+import {
+  cambioDeServicioRecalcula,
+  recalcularEstimadosEnConsulta,
+} from '../presupuestos/presupuestos.servicio.js';
 
 // Capa de acceso a datos del módulo. Separada del servicio para poder inyectar un fake en
 // servicios.servicio.test.ts (sin tocar Prisma) y para poder mockear el módulo entero en
@@ -89,21 +94,29 @@ export async function actualizarLanding(
   });
 }
 
-// HU-32 (Sprint 4): modifica los datos del catálogo. Las líneas de los presupuestos ya emitidos no
-// se tocan: guardan su propio precio congelado (RN-03), así que el precio nuevo solo lo toman los
-// presupuestos que se arman o se recalculan después.
+// HU-32 (Sprint 4): modifica los datos del catálogo. Si cambia el precio, el porcentaje propio
+// (HU-34) o si es tercerizado, en la misma transacción se recalculan los presupuestos Estimado de
+// eventos EnConsulta, como al cambiar los tramos generales (HU-54; Franco, 01/12/2026). Los
+// Confirmado y los Expirado conservan su precio congelado (RN-03).
 export async function modificar(id: number, datos: ModificarServicio) {
-  return prisma.$transaction(async (tx) => {
-    const anterior = await tx.servicio.findUniqueOrThrow({ where: { id } });
-    const servicio = await tx.servicio.update({ where: { id }, data: datos });
-    await registrarAuditoria(tx, {
-      entidad: 'Servicio',
-      entidadId: id,
-      anterior,
-      nuevo: servicio,
-    });
-    return servicio;
-  });
+  return prisma.$transaction(
+    async (tx) => {
+      const anterior = await tx.servicio.findUniqueOrThrow({ where: { id } });
+      const servicio = await tx.servicio.update({ where: { id }, data: datos });
+      await registrarAuditoria(tx, {
+        entidad: 'Servicio',
+        entidadId: id,
+        anterior,
+        nuevo: servicio,
+      });
+      if (cambioDeServicioRecalcula(anterior, servicio)) {
+        await recalcularEstimadosEnConsulta(await obtenerTramosIncremento(tx), tx);
+      }
+      return servicio;
+    },
+    // Como el cambio de los tramos: el recálculo puede tocar muchos presupuestos.
+    { timeout: 30_000 },
+  );
 }
 
 // HU-35 del backlog: baja lógica o reactivación. Se audita en la misma transacción; la auditoría la

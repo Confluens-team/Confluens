@@ -11,9 +11,10 @@ import type { Rol } from '../esquemas/usuario.esquema.js';
 export const REGLAS_SENSIBLES = {
   // Alta o anulación de un cobro.
   Pago: 'todos',
-  // El incremento mensual de los precios.
+  // El incremento mensual de los precios: sus tramos (HU-34).
   ConfiguracionPrecios: 'todos',
-  Servicio: ['precio'],
+  // HU-34: el porcentaje propio de un servicio también mueve sus precios.
+  Servicio: ['precio', 'porcentajeIncremento'],
   Salon: ['precioJornadaCompleta', 'precioMediaJornada'],
   Presupuesto: ['total'],
   Usuario: ['rol', 'activo', 'contrasena'],

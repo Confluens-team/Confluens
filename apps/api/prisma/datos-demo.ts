@@ -26,8 +26,9 @@ import {
   PORCENTAJE_SENA,
   aplicarModalidad,
   hoyEnZonaEventos,
-  mesesHastaEvento,
-  proyectarPrecio,
+  porcentajesDelServicio,
+  porcentajesHastaEvento,
+  proyectarPrecioPorMeses,
   type ModalidadServicio,
 } from '@confluens/shared';
 
@@ -683,16 +684,21 @@ function verificarBase(): void {
 async function main() {
   verificarBase();
 
-  const [salones, servicios, medios, etiquetas, config, admin] = await Promise.all([
+  const [salones, servicios, medios, etiquetas, filasDeTramos, admin] = await Promise.all([
     prisma.salon.findMany({ include: { distribuciones: true } }),
     prisma.servicio.findMany(),
     prisma.medioPago.findMany(),
     prisma.etiqueta.findMany(),
-    prisma.configuracionPrecios.findUnique({ where: { id: 1 } }),
+    // HU-34: el incremento general va por tramos.
+    prisma.tramoIncremento.findMany({ orderBy: { desde: 'asc' } }),
     prisma.usuario.findFirst({ where: { rol: 'ADMINISTRADOR_SISTEMA' }, orderBy: { id: 'asc' } }),
   ]);
   if (!admin) throw new Error('No hay ningún administrador para firmar las anulaciones.');
-  const incremento = (config?.porcentajeMensual ?? dec(0)).toString();
+  const tramos = filasDeTramos.map((t) => ({
+    desde: t.desde.toISOString().slice(0, 10),
+    hasta: t.hasta?.toISOString().slice(0, 10) ?? null,
+    porcentaje: t.porcentaje.toFixed(2),
+  }));
   const hoy = hoyEnZonaEventos();
   const ahora = new Date();
 
@@ -703,7 +709,9 @@ async function main() {
   const medio = (nombre: string) =>
     buscar(medios, (m) => m.nombre === nombre, `el medio ${nombre}`);
 
-  console.log(`Incremento mensual vigente: ${incremento}%. Hoy: ${hoy}.`);
+  console.log(
+    `Incremento mensual por tramos: ${tramos.map((t) => `${t.desde} ${t.porcentaje}%`).join(', ') || 'sin tramos'}. Hoy: ${hoy}.`,
+  );
 
   const resumen: Record<string, string | number>[] = [];
 
@@ -747,7 +755,8 @@ async function main() {
       };
 
       for (const caso of CASOS) {
-        const meses = mesesHastaEvento(hoy, caso.fecha);
+        // RN-13 con tramos (HU-34): el porcentaje de cada mes hasta la fecha del evento.
+        const porcentajes = porcentajesHastaEvento(tramos, hoy, caso.fecha);
         const emision =
           typeof caso.presupuesto.emision === 'string'
             ? instante(caso.presupuesto.emision, '10:00')
@@ -764,7 +773,7 @@ async function main() {
             const s = salon(nombre);
             const base =
               caso.jornada === 'completa' ? s.precioJornadaCompleta : s.precioMediaJornada;
-            const precio = proyectarPrecio(base.toString(), incremento, meses);
+            const precio = proyectarPrecioPorMeses(base.toString(), porcentajes);
             lineas.push({
               salonId: s.id,
               descripcion: `Salón ${s.nombre} (${caso.jornada === 'completa' ? 'jornada completa' : 'media jornada'})`,
@@ -777,7 +786,10 @@ async function main() {
             const s = servicio(linea.servicio);
             if (s.precio === null) throw new Error(`${s.nombre} no tiene precio fijo`);
             const modalidad = linea.modalidad ?? 'Normal';
-            const precioBase = proyectarPrecio(s.precio.toString(), incremento, meses);
+            const precioBase = proyectarPrecioPorMeses(
+              s.precio.toString(),
+              porcentajesDelServicio(porcentajes, s.porcentajeIncremento?.toFixed(2)),
+            );
             const unitario = aplicarModalidad(precioBase, modalidad);
             lineas.push({
               servicioId: s.id,

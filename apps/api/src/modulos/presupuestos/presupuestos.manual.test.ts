@@ -24,7 +24,7 @@ vi.mock('./presupuestos.repositorio.js', () => ({
   reemplazarSalonesDelEvento: vi.fn(),
   crearPresupuestoConLineas: vi.fn(),
   crearEnTransaccion: vi.fn((ejecutar: (tx: undefined) => unknown) => ejecutar(undefined)),
-  obtenerPorcentajeMensual: vi.fn(() => Promise.resolve('0')),
+  obtenerTramosIncremento: vi.fn(() => Promise.resolve([])),
 }));
 
 const D = (valor: string) => new Prisma.Decimal(valor);
@@ -78,7 +78,7 @@ function repoDeMentira() {
     crearSalonesDeLosDias: vi.fn(() => Promise.resolve()),
     crearPresupuestoConLineas: vi.fn(() => Promise.resolve({ id: 77 })),
     crearEnTransaccion: vi.fn((ejecutar: (tx: undefined) => unknown) => ejecutar(undefined)),
-    obtenerPorcentajeMensual: vi.fn(() => Promise.resolve('0')),
+    obtenerTramosIncremento: vi.fn(() => Promise.resolve([])),
   };
 }
 const comoRepo = (repo: object) => repo as unknown as PresupuestosRepositorio;

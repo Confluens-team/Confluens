@@ -63,6 +63,9 @@ export const esquemaPresupuestoListado = z.object({
   // Seguimiento con el cliente. Sin aviso de recepción, la consulta se lista como «Nuevo».
   avisoRecepcionEn: esquemaFechaHora.nullable(),
   envioFormalEn: esquemaFechaHora.nullable(),
+  // Un recálculo automático cambió el total después de mandar el PDF: hay que reenviarlo (Franco,
+  // 01/12/2026). Null: nada que reenviar.
+  cambioTrasEnvioEn: esquemaFechaHora.nullable(),
 });
 export type PresupuestoListado = z.infer<typeof esquemaPresupuestoListado>;
 

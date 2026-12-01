@@ -25,7 +25,7 @@ vi.mock('./presupuestos.repositorio.js', () => ({
   // No hay transacción real en el test: se ejecuta el callback tal cual, cada función interna
   // que llama ya está mockeada arriba y no usa el `tx` que recibiría de una transacción real.
   crearEnTransaccion: vi.fn((ejecutar: (tx: undefined) => unknown) => ejecutar(undefined)),
-  obtenerPorcentajeMensual: vi.fn(() => Promise.resolve('0')),
+  obtenerTramosIncremento: vi.fn(() => Promise.resolve([])),
   buscarEventoParaReutilizar: vi.fn(),
   buscarSalonesReservadosEseDia: vi.fn(() => Promise.resolve([])),
   obtenerPresupuestos: vi.fn(),
@@ -94,6 +94,7 @@ const servicioFixtureBase = {
   porPersona: true,
   tercerizado: false,
   admiteModalidad: false,
+  porcentajeIncremento: null,
   activo: true,
   categoria: 'Coffee breaks',
   fotoUrl: null,
@@ -204,6 +205,7 @@ function prepararMocksDeCreacion() {
       ocultoEn: null,
       avisoRecepcionEn: null,
       envioFormalEn: null,
+      cambioTrasEnvioEn: null,
       creadoEn: new Date(),
       actualizadoEn: new Date(),
       evento: eventoFixture,
@@ -805,6 +807,7 @@ const presupuestoDelListado = {
   total: new Prisma.Decimal('229500'),
   avisoRecepcionEn: null as Date | null,
   envioFormalEn: new Date('2026-09-21T12:00:00.000Z') as Date | null,
+  cambioTrasEnvioEn: null as Date | null,
   evento: {
     fecha: new Date('2026-11-15T00:00:00.000Z'),
     fechaFin: new Date('2026-11-15T00:00:00.000Z'),
@@ -852,6 +855,7 @@ describe('GET /api/presupuestos (HU-10)', () => {
           tipoSocialDetalle: null,
           avisoRecepcionEn: null,
           envioFormalEn: '2026-09-21T12:00:00.000Z',
+          cambioTrasEnvioEn: null,
           cliente: {
             id: 10,
             nombre: 'Marina',

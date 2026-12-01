@@ -46,6 +46,7 @@ function lineaNueva(subtotal: string): LineaNueva {
 function recalculado(id: number, subtotal: string): PresupuestoRecalculado {
   return {
     id,
+    envioFormalEn: null,
     totalAnterior: D('10000'),
     lineasAnteriores: [lineaAnterior],
     lineas: [lineaNueva(subtotal)],
@@ -99,6 +100,42 @@ describe('presupuestos.repositorio: guardarRecalculo', () => {
       data: { total: '12000.00' },
     });
     expect(tx.auditLog.createMany.mock.calls[0]![0].data).toHaveLength(1);
+  });
+
+  it('con el PDF ya mandado y otro total, marca que hay que reenviarlo (Franco, 01/12/2026)', async () => {
+    const tx = txFalso();
+    const enviado = {
+      ...recalculado(1, '11000.00'),
+      envioFormalEn: new Date('2026-11-20T12:00:00Z'),
+    };
+
+    await guardarRecalculo([enviado, recalculado(2, '12000.00')], tx as never);
+
+    expect(tx.presupuesto.update).toHaveBeenCalledWith({
+      where: { id: 1 },
+      data: { total: '11000.00', cambioTrasEnvioEn: expect.any(Date) },
+    });
+    // Sin PDF mandado no hay nada que reenviar.
+    expect(tx.presupuesto.update).toHaveBeenCalledWith({
+      where: { id: 2 },
+      data: { total: '12000.00' },
+    });
+  });
+
+  it('con el PDF mandado pero el mismo total (cambió una línea), no marca', async () => {
+    const tx = txFalso();
+    const mismoTotal = {
+      ...recalculado(1, '10000.00'),
+      envioFormalEn: new Date('2026-11-20T12:00:00Z'),
+      lineas: [{ ...lineaNueva('10000.00'), descripcion: 'Coffee break nuevo' }],
+    };
+
+    await guardarRecalculo([mismoTotal], tx as never);
+
+    expect(tx.presupuesto.update).toHaveBeenCalledWith({
+      where: { id: 1 },
+      data: { total: '10000.00' },
+    });
   });
 
   it('sin cambios no escribe nada', async () => {

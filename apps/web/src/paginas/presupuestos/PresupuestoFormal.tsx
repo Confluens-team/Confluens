@@ -47,7 +47,10 @@ export function PresupuestoFormal({
     : undefined;
 
   function guardarPdf() {
-    if (!consulta.envioFormalEn) seguimiento.mutate({ envioFormal: true });
+    // Después de un recálculo con el PDF ya mandado, descargarlo de nuevo es reenviarlo.
+    if (!consulta.envioFormalEn || consulta.cambioTrasEnvio) {
+      seguimiento.mutate({ envioFormal: true });
+    }
     // El título de la página es el nombre que el navegador le propone al PDF.
     const titulo = document.title;
     document.title = nombrePdfPresupuesto(consulta.evento.fecha, consulta.cliente);

@@ -7,6 +7,7 @@ import {
   FileText,
   MessageCircle,
   Plus,
+  RefreshCw,
   Search,
   Trash2,
   X,
@@ -449,6 +450,12 @@ export function ListadoConsultas({ reinicio }: { reinicio?: string }) {
                           <p className="mt-1 flex items-start gap-1 text-xs font-medium text-estado-expirado-texto">
                             <AlertTriangle className="mt-px size-3 shrink-0" />
                             Presupuesto vencido
+                          </p>
+                        )}
+                        {presupuesto.cambioTrasEnvioEn && (
+                          <p className="mt-1 flex items-start gap-1 text-xs font-medium text-estado-expirado-texto">
+                            <RefreshCw className="mt-px size-3 shrink-0" />
+                            Cambió el precio: reenviar PDF
                           </p>
                         )}
                         <p className="mt-1.5 flex items-center gap-2">

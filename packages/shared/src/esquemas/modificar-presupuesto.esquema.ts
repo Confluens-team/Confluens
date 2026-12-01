@@ -35,6 +35,15 @@ export type TipoLinea = z.infer<typeof esquemaTipoLinea>;
 // editarla (HU-12). Importes sin IVA (RN-05). `tipoJornada` es la que eligió el cliente o, en los
 // eventos anteriores a ADR 0008, la de la línea del salón. Una consulta social puede no tener salón
 // y, hasta que el personal arma su presupuesto, tampoco vencimiento (`venceEn` null).
+// Una línea del aviso de reenvío: su subtotal en el PDF que tiene el cliente y el de ahora. `antes`
+// null: no estaba en el PDF; `ahora` null: ya no está.
+export const esquemaLineaCambiada = z.object({
+  descripcion: z.string(),
+  antes: esquemaImporte.nullable(),
+  ahora: esquemaImporte.nullable(),
+});
+export type LineaCambiada = z.infer<typeof esquemaLineaCambiada>;
+
 export const esquemaConsultaDetallada = z.object({
   id: esquemaId,
   estado: esquemaEstadoPresupuesto,
@@ -46,6 +55,17 @@ export const esquemaConsultaDetallada = z.object({
   // Seguimiento con el cliente: aviso de recepción por WhatsApp y envío formal del PDF. Null: no.
   avisoRecepcionEn: esquemaFechaHora.nullable(),
   envioFormalEn: esquemaFechaHora.nullable(),
+  // Un recálculo automático (precio de lista, porcentaje o tramos) cambió el total después de
+  // mandar el PDF (Franco, 01/12/2026): cuándo fue el último, el total que tiene el cliente (null si
+  // no se encuentra en la auditoría) y cada línea que cambió desde el PDF, aunque hayan sido varios
+  // cambios. Null: nada que reenviar. Se borra al volver a mandar el PDF.
+  cambioTrasEnvio: z
+    .object({
+      en: esquemaFechaHora,
+      totalEnviado: esquemaImporte.nullable(),
+      lineas: z.array(esquemaLineaCambiada),
+    })
+    .nullable(),
   evento: z.object({
     id: esquemaId,
     estado: esquemaEstadoEvento,

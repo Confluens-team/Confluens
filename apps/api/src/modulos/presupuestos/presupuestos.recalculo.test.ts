@@ -3,7 +3,13 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { Prisma } from '../../generated/prisma/client.js';
 import type { PresupuestosRepositorio } from './presupuestos.repositorio.js';
-import { recalcularEstimadosEnConsulta, recalcularLineas } from './presupuestos.servicio.js';
+import {
+  cambioDeSalonRecalcula,
+  cambioDeServicioRecalcula,
+  lineasQueCambiaron,
+  recalcularEstimadosEnConsulta,
+  recalcularLineas,
+} from './presupuestos.servicio.js';
 
 // HU-54 (dominio.md, «Recálculo automático»): al cambiar el porcentaje de incremento se recalculan
 // los Estimado de eventos EnConsulta, sin reiniciar la vigencia.
@@ -79,7 +85,7 @@ const lineasGuardadas = [
 ] as LineaParaRecalcular[];
 
 describe('recalcularLineas (HU-54)', () => {
-  const { lineas, total } = recalcularLineas(lineasGuardadas, { porcentaje: '10', meses: 1 });
+  const { lineas, total } = recalcularLineas(lineasGuardadas, { porcentajes: ['10'] });
 
   it('el salón toma el precio de su jornada, proyectado con el porcentaje nuevo (RN-13)', () => {
     expect(lineas[0]).toMatchObject({
@@ -136,7 +142,11 @@ describe('recalcularEstimadosEnConsulta (HU-54)', () => {
       guardarRecalculo: vi.fn(),
     } as unknown as PresupuestosRepositorio;
 
-    const recalculados = await recalcularEstimadosEnConsulta('10', tx, repo);
+    const recalculados = await recalcularEstimadosEnConsulta(
+      [{ desde: '2000-01-01', hasta: null, porcentaje: '10' }],
+      tx,
+      repo,
+    );
 
     expect(recalculados).toBe(1);
     expect(repo.listarEstimadosParaRecalcular).toHaveBeenCalledWith(tx);
@@ -151,5 +161,127 @@ describe('recalcularEstimadosEnConsulta (HU-54)', () => {
     expect(guardado!.lineasAnteriores).toEqual([lineasGuardadas[0], lineasGuardadas[1]]);
     // Solo líneas y total: la vigencia no se reinicia y el estado no cambia.
     expect(guardado!.lineas.map((l) => l.subtotal)).toEqual(['100000.00', '12000.00']);
+  });
+});
+
+describe('recalcularLineas con tramos y porcentaje propio (HU-34)', () => {
+  const lunch = (porcentajeIncremento: Prisma.Decimal | null) =>
+    linea({
+      servicioId: 7,
+      servicio: {
+        id: 7,
+        nombre: 'Lunch',
+        precio: D('1000'),
+        tercerizado: false,
+        porcentajeIncremento,
+      },
+      descripcion: 'Lunch',
+      cantidad: 2,
+      precioBase: D('900'),
+      precioUnitario: D('900'),
+      subtotal: D('1800'),
+    }) as LineaParaRecalcular;
+
+  it('el salón y un servicio sin porcentaje propio usan el general de cada mes', () => {
+    const { lineas } = recalcularLineas([lineasGuardadas[0]!, lunch(null)], {
+      porcentajes: ['10', '5'],
+    });
+    // 100000 × 1,10 × 1,05 y 1000 × 1,10 × 1,05.
+    expect(lineas[0]).toMatchObject({ precioUnitario: '115500.00' });
+    expect(lineas[1]).toMatchObject({ precioBase: '1155.00', subtotal: '2310.00' });
+  });
+
+  it('un servicio con porcentaje propio usa el suyo en cada mes, no el general', () => {
+    const { lineas } = recalcularLineas([lunch(D('2'))], { porcentajes: ['10', '5'] });
+    // 1000 × 1,02 × 1,02.
+    expect(lineas[0]).toMatchObject({ precioBase: '1040.40', subtotal: '2080.80' });
+  });
+
+  it('sin meses por delante no se proyecta, tenga o no porcentaje propio', () => {
+    const { lineas } = recalcularLineas([lunch(D('2'))], { porcentajes: [] });
+    expect(lineas[0]).toMatchObject({ precioBase: '1000.00' });
+  });
+});
+
+describe('qué cambios del catálogo recalculan (Franco, 01/12/2026)', () => {
+  const servicio = {
+    precio: new Prisma.Decimal('1000'),
+    porcentajeIncremento: null as Prisma.Decimal | null,
+    tercerizado: false,
+  };
+
+  it('en un servicio: el precio, el porcentaje propio o si es tercerizado', () => {
+    expect(
+      cambioDeServicioRecalcula(servicio, { ...servicio, precio: new Prisma.Decimal('1100') }),
+    ).toBe(true);
+    expect(
+      cambioDeServicioRecalcula(servicio, {
+        ...servicio,
+        porcentajeIncremento: new Prisma.Decimal('3'),
+      }),
+    ).toBe(true);
+    expect(cambioDeServicioRecalcula(servicio, { ...servicio, tercerizado: true })).toBe(true);
+    expect(cambioDeServicioRecalcula(servicio, { ...servicio, precio: null })).toBe(true);
+  });
+
+  it('el mismo precio escrito distinto no recalcula', () => {
+    expect(
+      cambioDeServicioRecalcula(servicio, { ...servicio, precio: new Prisma.Decimal('1000.00') }),
+    ).toBe(false);
+  });
+
+  it('en un salón: el precio de cualquiera de sus jornadas', () => {
+    const salon = {
+      precioJornadaCompleta: new Prisma.Decimal('500000'),
+      precioMediaJornada: new Prisma.Decimal('300000'),
+    };
+    expect(cambioDeSalonRecalcula(salon, { ...salon })).toBe(false);
+    expect(
+      cambioDeSalonRecalcula(salon, { ...salon, precioMediaJornada: new Prisma.Decimal('310000') }),
+    ).toBe(true);
+    expect(
+      cambioDeSalonRecalcula(salon, { ...salon, precioJornadaCompleta: new Prisma.Decimal('1') }),
+    ).toBe(true);
+  });
+});
+
+describe('lineasQueCambiaron (aviso de reenvío, Franco 01/12/2026)', () => {
+  const D = (valor: string) => new Prisma.Decimal(valor);
+
+  it('trae todas las líneas que cambiaron desde el PDF, no solo la última', () => {
+    const enviadas = [
+      { descripcion: 'Salón Auditorio', subtotal: '1140026.72' },
+      { descripcion: 'Almuerzo', subtotal: '681323.00' },
+      { descripcion: 'Coffee Refresh', subtotal: '108144.60' },
+    ];
+    const actuales = [
+      { descripcion: 'Salón Auditorio', subtotal: D('1140026.72') },
+      { descripcion: 'Almuerzo', subtotal: D('700000') },
+      { descripcion: 'Coffee Refresh', subtotal: D('129773.50') },
+    ];
+
+    expect(lineasQueCambiaron(enviadas, actuales)).toEqual([
+      { descripcion: 'Almuerzo', antes: '681323.00', ahora: '700000.00' },
+      { descripcion: 'Coffee Refresh', antes: '108144.60', ahora: '129773.50' },
+    ]);
+  });
+
+  it('marca las líneas que se agregaron o se sacaron, y empareja las repetidas en orden', () => {
+    const enviadas = [
+      { descripcion: 'Salón Iguazú', subtotal: '100' },
+      { descripcion: 'Salón Iguazú', subtotal: '100' },
+      { descripcion: 'Pantalla', subtotal: '50' },
+    ];
+    const actuales = [
+      { descripcion: 'Salón Iguazú', subtotal: D('100') },
+      { descripcion: 'Salón Iguazú', subtotal: D('120') },
+      { descripcion: 'Brindis', subtotal: D('30') },
+    ];
+
+    expect(lineasQueCambiaron(enviadas, actuales)).toEqual([
+      { descripcion: 'Salón Iguazú', antes: '100.00', ahora: '120.00' },
+      { descripcion: 'Brindis', antes: null, ahora: '30.00' },
+      { descripcion: 'Pantalla', antes: '50.00', ahora: null },
+    ]);
   });
 });
