@@ -19,6 +19,7 @@ const linea = (id: number, cambios: Partial<Linea>): Linea => ({
   precioBase: '1000.00',
   aCotizar: false,
   horaEstimada: null,
+  observacion: null,
   tipo: 'servicio',
   tercerizado: false,
   admiteModalidad: false,
@@ -65,7 +66,7 @@ describe('lineasDeComanda (HU-29)', () => {
     ]);
   });
 
-  it('los adicionales escritos a mano van aparte, en el orden en que se cargaron', () => {
+  it('los servicios propios (escritos a mano) van aparte, en el orden en que se cargaron', () => {
     const { gastronomia, aMano } = lineasDeComanda([
       linea(1, { tipo: 'adicional', servicioId: null, descripcion: 'Torta de cumpleaños' }),
       linea(2, { descripcion: 'Lunch', horaEstimada: '12:00' }),
