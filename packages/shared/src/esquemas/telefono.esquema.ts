@@ -62,3 +62,22 @@ export const esquemaCelular = z
     error: 'Ingresá un celular válido para el país elegido',
   })
   .overwrite((texto) => normalizarCelular(texto) ?? texto);
+
+/**
+ * Lo contrario de normalizarCelular: separa un celular guardado en E.164 en el país y el número
+ * nacional, para precargar el selector de país y el campo del número (la ficha del cliente, A2 del
+ * Sprint 6). En Argentina el número va sin el 9 de los móviles, como se pide escribirlo
+ * («código de área y número, sin 0 ni 15»); normalizarCelular se lo vuelve a agregar.
+ *
+ * Un teléfono que no se puede interpretar (fichas viejas cargadas a mano) vuelve tal cual, con el
+ * país por defecto, para que el personal lo corrija.
+ */
+export function separarCelular(guardado: string): { pais: CodigoPais; numero: string } {
+  const numero = parsePhoneNumberFromString(guardado.trim());
+  if (!numero?.country) return { pais: PAIS_POR_DEFECTO, numero: guardado };
+  const nacional =
+    numero.country === 'AR' && numero.nationalNumber.startsWith('9')
+      ? numero.nationalNumber.slice(1)
+      : numero.nationalNumber;
+  return { pais: numero.country, numero: nacional };
+}
