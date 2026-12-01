@@ -11,7 +11,11 @@ import {
 import { esquemaEtiqueta } from './etiqueta.esquema.js';
 import { esquemaEstadoEvento } from './evento.esquema.js';
 import { exigirDiasSeguidos } from './crear-presupuesto.esquema.js';
-import { esquemaLineaPresupuesto, esquemaModalidadServicio } from './linea-presupuesto.esquema.js';
+import {
+  esquemaLineaPresupuesto,
+  esquemaModalidadServicio,
+  esquemaObservacionLinea,
+} from './linea-presupuesto.esquema.js';
 import { esquemaEstadoPresupuesto } from './presupuesto.esquema.js';
 import {
   esquemaHoraEstimada,
@@ -148,12 +152,14 @@ export const esquemaServicioModificado = z.object({
 });
 export type ServicioModificado = z.infer<typeof esquemaServicioModificado>;
 
-// Un adicional que no está en el catálogo: el personal escribe qué es y cuánto cuesta (sin IVA).
+// Un servicio propio del evento (HU-51), que no está en el catálogo: el personal escribe qué es,
+// cuánto cuesta (sin IVA; puede ser $0, una cortesía de la casa) y, opcional, una observación.
 export const esquemaAdicional = z.object({
   descripcion: z.string().trim().min(1).max(120),
   cantidad: z.number().int().positive(),
   precioUnitario: esquemaImporte,
   horaEstimada: esquemaHoraEstimada.optional(),
+  observacion: esquemaObservacionLinea,
 });
 export type Adicional = z.infer<typeof esquemaAdicional>;
 

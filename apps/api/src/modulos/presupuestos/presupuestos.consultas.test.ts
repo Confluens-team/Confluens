@@ -620,9 +620,56 @@ describe('PATCH /api/presupuestos/:id (HU-12)', () => {
       modalidad: 'Normal' as const,
       precioBase: null,
       horaEstimada: null,
+      observacion: null,
     });
     // 142200 + 12 × 8000 + 2 × 12500
     expect((datosDelPresupuesto() as { total: string }).total).toBe('263200.00');
+  });
+
+  // HU-51: cada servicio propio del evento lleva su observación, sin importes.
+  it('guarda la observación de un servicio propio, sin espacios de más', async () => {
+    await request(app)
+      .patch('/api/presupuestos/31')
+      .set('Cookie', [cookieRE])
+      .send({
+        ...bodyBase,
+        adicionales: [
+          {
+            descripcion: 'Decoración con globos',
+            cantidad: 1,
+            precioUnitario: '12500',
+            observacion: '  Colores del club, en la mesa principal ',
+          },
+          { descripcion: 'Torta', cantidad: 1, precioUnitario: '9000', observacion: '   ' },
+        ],
+      });
+
+    expect(lineasGuardadas()[2]).toMatchObject({
+      descripcion: 'Decoración con globos',
+      observacion: 'Colores del club, en la mesa principal',
+    });
+    // Vacía cuenta como sin observación.
+    expect(lineasGuardadas()[3]).toMatchObject({ descripcion: 'Torta', observacion: null });
+  });
+
+  it('responde 400 si la observación de un servicio propio lleva un importe', async () => {
+    const respuesta = await request(app)
+      .patch('/api/presupuestos/31')
+      .set('Cookie', [cookieRE])
+      .send({
+        ...bodyBase,
+        adicionales: [
+          {
+            descripcion: 'Decoración',
+            cantidad: 1,
+            precioUnitario: '12500',
+            observacion: 'Incluye flores por $ 3000',
+          },
+        ],
+      });
+
+    expect(respuesta.status).toBe(400);
+    expect(respuesta.body.error.details[0].campo).toBe('adicionales.0.observacion');
   });
 
   it('responde 400 VALIDATION_ERROR si un adicional no tiene descripción o precio', async () => {

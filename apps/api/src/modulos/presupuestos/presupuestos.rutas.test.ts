@@ -212,6 +212,7 @@ function prepararMocksDeCreacion() {
         presupuestoId: 30,
         diaId: 1,
         ...linea,
+        observacion: linea.observacion ?? null,
         precioUnitario: new Prisma.Decimal(linea.precioUnitario),
         subtotal: new Prisma.Decimal(linea.subtotal),
         precioBase: linea.precioBase === null ? null : new Prisma.Decimal(linea.precioBase),

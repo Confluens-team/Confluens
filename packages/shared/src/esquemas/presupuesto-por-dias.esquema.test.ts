@@ -7,6 +7,7 @@ import {
 } from './crear-presupuesto.esquema.js';
 import {
   aModificacionDeUnDia,
+  esquemaAdicional,
   diasDeModificacion,
   esquemaModificarPresupuesto,
 } from './modificar-presupuesto.esquema.js';
@@ -203,5 +204,35 @@ describe('esquemaModificarPresupuesto', () => {
       'fecha',
       'tipoJornada',
     ]);
+  });
+});
+
+describe('esquemaAdicional: la observación del servicio propio (HU-51)', () => {
+  const adicional = (observacion?: string) =>
+    esquemaAdicional.safeParse({
+      descripcion: 'Torta',
+      cantidad: 1,
+      precioUnitario: '0',
+      observacion,
+    });
+
+  it('es opcional y vacía cuenta como ausente', () => {
+    expect(adicional().success).toBe(true);
+    expect(adicional('   ').data?.observacion).toBeUndefined();
+  });
+
+  it('acepta números sueltos, como una cantidad o un horario', () => {
+    expect(adicional('Para 30 chicos, a las 21').data?.observacion).toBe(
+      'Para 30 chicos, a las 21',
+    );
+  });
+
+  it.each(['$5000', 'Incluye flores por $ 3.000'])('rechaza un importe: %s', (texto) => {
+    expect(adicional(texto).success).toBe(false);
+  });
+
+  it('rechaza más de 300 caracteres', () => {
+    expect(adicional('a'.repeat(300)).success).toBe(true);
+    expect(adicional('a'.repeat(301)).success).toBe(false);
   });
 });

@@ -712,6 +712,7 @@ function mapearConsulta(presupuesto: PresupuestoDetalladoRepo): ConsultaDetallad
       precioBase: linea.precioBase?.toFixed(2) ?? null,
       aCotizar: linea.aCotizar,
       horaEstimada: linea.horaEstimada,
+      observacion: linea.observacion,
       salonId: linea.salonId,
       tipo: linea.salonId !== null ? 'salon' : linea.servicioId === null ? 'adicional' : 'servicio',
       tercerizado: servicio?.tercerizado ?? false,
@@ -940,15 +941,17 @@ function lineasDeModificacion(
     );
   });
 
-  const adicionales = dia.adicionales.map((adicional) =>
-    calcularLinea(
+  // HU-51: los servicios propios del evento, cada uno con su observación.
+  const adicionales = dia.adicionales.map((adicional) => ({
+    ...calcularLinea(
       null,
       adicional.descripcion,
       adicional.cantidad,
       adicional.precioUnitario,
       adicional.horaEstimada ?? null,
     ),
-  );
+    observacion: adicional.observacion ?? null,
+  }));
 
   return [...lineasSalones, ...lineasServicios, ...adicionales];
 }
@@ -1573,7 +1576,11 @@ export async function reutilizarConfiguracion(
   for (const linea of lineasOriginales) {
     if (linea.salonId !== null) continue;
     if (linea.servicio === null) {
-      adicionales.push(calcularLinea(null, linea.descripcion, 1, linea.precioUnitario));
+      // HU-51: el servicio propio se copia con su observación.
+      adicionales.push({
+        ...calcularLinea(null, linea.descripcion, 1, linea.precioUnitario),
+        observacion: linea.observacion,
+      });
       continue;
     }
     const { servicio } = linea;
@@ -1685,7 +1692,10 @@ async function reutilizarVariosDias(
     for (const linea of lineasOriginales.filter((l) => l.diaId === dia.id)) {
       if (linea.salonId !== null) continue;
       if (linea.servicio === null) {
-        lineas.push(calcularLinea(null, linea.descripcion, 1, linea.precioUnitario));
+        lineas.push({
+          ...calcularLinea(null, linea.descripcion, 1, linea.precioUnitario),
+          observacion: linea.observacion,
+        });
         continue;
       }
       const { servicio } = linea;
@@ -1804,6 +1814,8 @@ type LineaParaRecalcular = {
   subtotal: Prisma.Decimal;
   aCotizar: boolean;
   horaEstimada: string | null;
+  // HU-51: la observación de un servicio propio, que el recálculo conserva.
+  observacion?: string | null;
   // HU-50: el día al que pertenece la línea; el recálculo no la cambia de día.
   diaId?: number;
   servicio: {
@@ -1868,6 +1880,7 @@ export function recalcularLineas(
       subtotal: linea.subtotal.toFixed(2),
       aCotizar: linea.aCotizar,
       horaEstimada: linea.horaEstimada,
+      observacion: linea.observacion ?? null,
     };
   });
   // Cada línea sigue en su día.
