@@ -11,7 +11,7 @@ import type { LineaNueva } from './presupuestos.repositorio.js';
 vi.mock('./presupuestos.repositorio.js', () => ({
   buscarEventoParaReutilizar: vi.fn(),
   buscarSalonesReservadosEseDia: vi.fn(),
-  obtenerPorcentajeMensual: vi.fn(),
+  obtenerTramosIncremento: vi.fn(),
   crearEvento: vi.fn(),
   reemplazarSalonesDelEvento: vi.fn(),
   crearPresupuestoConLineas: vi.fn(),
@@ -22,7 +22,7 @@ vi.mock('./presupuestos.repositorio.js', () => ({
 const repo = await import('./presupuestos.repositorio.js');
 const buscarEventoMock = vi.mocked(repo.buscarEventoParaReutilizar);
 const buscarReservadosMock = vi.mocked(repo.buscarSalonesReservadosEseDia);
-const obtenerPorcentajeMock = vi.mocked(repo.obtenerPorcentajeMensual);
+const obtenerTramosMock = vi.mocked(repo.obtenerTramosIncremento);
 const crearEventoMock = vi.mocked(repo.crearEvento);
 const reemplazarSalonesMock = vi.mocked(repo.reemplazarSalonesDelEvento);
 const crearPresupuestoMock = vi.mocked(repo.crearPresupuestoConLineas);
@@ -178,7 +178,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-10-16T15:00:00.000Z'));
   buscarEventoMock.mockResolvedValue(eventoOriginal());
   buscarReservadosMock.mockResolvedValue([]);
-  obtenerPorcentajeMock.mockResolvedValue('0');
+  obtenerTramosMock.mockResolvedValue([]);
   crearEventoMock.mockResolvedValue({ id: 99 } as never);
   crearPresupuestoMock.mockResolvedValue({ id: 77 } as never);
   // La respuesta relee la consulta creada; acá alcanza con una consulta mínima.
@@ -331,7 +331,7 @@ describe('POST /api/eventos/:id/reutilizar (HU-24)', () => {
   });
 
   it('proyecta los precios a la fecha nueva con el incremento mensual (RN-13)', async () => {
-    obtenerPorcentajeMock.mockResolvedValue('10');
+    obtenerTramosMock.mockResolvedValue([{ desde: '2000-01-01', hasta: null, porcentaje: '10' }]);
 
     await reutilizar();
 

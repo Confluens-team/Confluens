@@ -3,7 +3,7 @@
 // Es idempotente: se puede correr varias veces (upsert por nombre/email).
 // Uso: npm run prisma:seed -w @confluens/api
 // Los usuarios de prueba solo se cargan en una base local (ver cargaUsuariosDePrueba más abajo).
-import { MEDIOS_PAGO_INICIALES } from '@confluens/shared';
+import { hoyEnZonaEventos, MEDIOS_PAGO_INICIALES } from '@confluens/shared';
 
 import { esBaseLocal } from '../src/lib/base-local.js';
 import { hashearContrasena } from '../src/lib/contrasena.js';
@@ -344,13 +344,12 @@ async function cargarMediosPago(): Promise<void> {
   }
 }
 
-// RN-13: la fila única de la configuración de precios, en 0%. La crea también la migración; acá
-// solo `create`, para no pisar el porcentaje que haya cargado el Responsable de Eventos.
+// RN-13 con tramos (HU-34): el primer tramo del incremento general, en 0% y sin fin. Lo crea también
+// la migración; acá solo si no hay ninguno, para no pisar los que haya cargado el personal.
 async function cargarConfiguracionPrecios(): Promise<void> {
-  await prisma.configuracionPrecios.upsert({
-    where: { id: 1 },
-    create: { id: 1, porcentajeMensual: '0' },
-    update: {},
+  if ((await prisma.tramoIncremento.count()) > 0) return;
+  await prisma.tramoIncremento.create({
+    data: { desde: new Date(`${hoyEnZonaEventos()}T00:00:00.000Z`), hasta: null, porcentaje: '0' },
   });
 }
 

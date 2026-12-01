@@ -53,6 +53,7 @@ const servicioDb = {
   porPersona: true,
   tercerizado: false,
   admiteModalidad: false,
+  porcentajeIncremento: null,
   activo: true,
   categoria: 'Coffee breaks',
   fotoUrl: null,
@@ -614,6 +615,8 @@ describe('PATCH /api/servicios/:id (HU-32 del Sprint 4)', () => {
       id,
       ...datos,
       precio: datos.precio === null ? null : new Decimal(datos.precio),
+      porcentajeIncremento:
+        datos.porcentajeIncremento === null ? null : new Decimal(datos.porcentajeIncremento),
     }));
   });
 
@@ -624,9 +627,35 @@ describe('PATCH /api/servicios/:id (HU-32 del Sprint 4)', () => {
     expect(modificarMock).toHaveBeenCalledWith(1, {
       ...cuerpoValido,
       nombre: 'Coffee break estándar',
+      // HU-34: sin el campo, el servicio usa el porcentaje general.
+      porcentajeIncremento: null,
     });
     expect(respuesta.body.data).toMatchObject({ precio: '5200', admiteModalidad: true });
   });
+
+  // HU-34 / RN-10: el porcentaje propio del servicio, que reemplaza al general.
+  it('guarda el porcentaje propio del servicio, y null lo devuelve al general', async () => {
+    await modificarServicio({ ...cuerpoValido, porcentajeIncremento: '4.5' });
+    expect(modificarMock).toHaveBeenLastCalledWith(
+      1,
+      expect.objectContaining({ porcentajeIncremento: '4.5' }),
+    );
+
+    await modificarServicio({ ...cuerpoValido, porcentajeIncremento: null });
+    expect(modificarMock).toHaveBeenLastCalledWith(
+      1,
+      expect.objectContaining({ porcentajeIncremento: null }),
+    );
+  });
+
+  it.each(['101', '-1', '2,5'])(
+    'un porcentaje propio inválido (%s) responde 400',
+    async (porcentajeIncremento) => {
+      const respuesta = await modificarServicio({ ...cuerpoValido, porcentajeIncremento });
+      expect(respuesta.status).toBe(400);
+      expect(respuesta.body.error.details[0].campo).toBe('porcentajeIncremento');
+    },
+  );
 
   it('una categoría vacía se guarda como null', async () => {
     await modificarServicio({ ...cuerpoValido, categoria: '   ' });
@@ -862,6 +891,7 @@ describe('PATCH /api/servicios/:id (HU-32 del Sprint 4)', () => {
       'descripcion',
       'nombre',
       'porPersona',
+      'porcentajeIncremento',
       'precio',
       'tercerizado',
       'unidadMedida',

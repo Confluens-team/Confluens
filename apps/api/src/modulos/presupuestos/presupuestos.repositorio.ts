@@ -3,6 +3,7 @@ import type {
   ModalidadServicio,
   TipoEventoSocial,
   TipoJornada,
+  TramoDeIncremento,
 } from '@confluens/shared';
 
 import {
@@ -448,6 +449,7 @@ export async function obtenerPresupuestos(filtros: FiltrosPresupuestos) {
       total: true,
       avisoRecepcionEn: true,
       envioFormalEn: true,
+      cambioTrasEnvioEn: true,
       evento: {
         select: {
           fecha: true,
@@ -822,11 +824,17 @@ export async function buscarDistribucionPorNombre(
   return tx.distribucion.findFirst({ where: { salonId, nombre, activo: true } });
 }
 
-// RN-13: el porcentaje de incremento mensual. La fila la crea la migración; si faltara (una base
-// armada a mano), es 0 y no se proyecta nada.
-export async function obtenerPorcentajeMensual(tx: Prisma.TransactionClient = prisma) {
-  const configuracion = await tx.configuracionPrecios.findUnique({ where: { id: 1 } });
-  return configuracion?.porcentajeMensual.toString() ?? '0';
+// RN-13 con tramos (HU-34): el porcentaje general de incremento por tramos, en orden. La migración
+// crea el primero; sin tramos (una base armada a mano) no se proyecta nada.
+export async function obtenerTramosIncremento(
+  tx: Prisma.TransactionClient = prisma,
+): Promise<TramoDeIncremento[]> {
+  const tramos = await tx.tramoIncremento.findMany({ orderBy: { desde: 'asc' } });
+  return tramos.map((tramo) => ({
+    desde: tramo.desde.toISOString().slice(0, 10),
+    hasta: tramo.hasta?.toISOString().slice(0, 10) ?? null,
+    porcentaje: tramo.porcentaje.toFixed(2),
+  }));
 }
 
 // HU-54: los presupuestos que se recalculan al cambiar el porcentaje de incremento: Estimado, de un
@@ -840,6 +848,8 @@ export async function listarEstimadosParaRecalcular(tx: Prisma.TransactionClient
       id: true,
       // El total y las líneas de antes sirven también para auditar sin volver a leerlos.
       total: true,
+      // Con el PDF ya mandado, un total distinto deja la marca para reenviarlo (Franco, 01/12/2026).
+      envioFormalEn: true,
       // HU-50: el recálculo se proyecta al último día del evento, que es la referencia (RN-13).
       evento: { select: { fecha: true, fechaFin: true } },
       lineas: { include: { servicio: true, salon: true }, orderBy: { id: 'asc' } },
@@ -850,6 +860,8 @@ export async function listarEstimadosParaRecalcular(tx: Prisma.TransactionClient
 // Un presupuesto recalculado (HU-54), con lo que tenía antes, ya leído por listarEstimadosParaRecalcular.
 export interface PresupuestoRecalculado {
   id: number;
+  // Null: el PDF todavía no se mandó, así que no hay nada que reenviar.
+  envioFormalEn: Date | null;
   totalAnterior: Prisma.Decimal;
   lineasAnteriores: Parameters<typeof resumenDeLineas>[0];
   lineas: LineaNueva[];
@@ -862,6 +874,11 @@ export interface PresupuestoRecalculado {
  * ya viene leído, los presupuestos que no cambian no se escriben y la auditoría de todos va en un
  * solo insert al final. Devuelve cuántos cambiaron.
  */
+// El cliente ya tiene el PDF y el total que le mandamos ya no es el de ahora: hay que reenviarlo.
+function cambiaElPdfEnviado(recalculado: PresupuestoRecalculado): boolean {
+  return recalculado.envioFormalEn !== null && !recalculado.totalAnterior.equals(recalculado.total);
+}
+
 export async function guardarRecalculo(
   recalculados: PresupuestoRecalculado[],
   tx: Prisma.TransactionClient,
@@ -888,7 +905,10 @@ export async function guardarRecalculo(
     });
     await tx.presupuesto.update({
       where: { id: recalculado.id },
-      data: { total: recalculado.total },
+      data: {
+        total: recalculado.total,
+        ...(cambiaElPdfEnviado(recalculado) && { cambioTrasEnvioEn: new Date() }),
+      },
     });
   }
   await registrarAuditorias(
@@ -1006,6 +1026,43 @@ export async function buscarSalonesOcupadosPorDia(
 export { buscarChoquesPorDia } from '../eventos/eventos.repositorio.js';
 import type { buscarChoquesPorDia } from '../eventos/eventos.repositorio.js';
 
+// Una línea del presupuesto como quedó en la auditoría: solo lo que muestra el aviso de reenvío.
+export interface LineaEnviada {
+  descripcion: string;
+  subtotal: string;
+}
+
+// El presupuesto que tiene el cliente, como estaba cuando se mandó el PDF: el anterior del primer
+// cambio de total auditado desde el envío (un recálculo o una modificación a mano), con su total y
+// sus líneas. Null si no hay ninguno.
+export async function presupuestoAlEnviarElPdf(
+  presupuestoId: number,
+  enviadoEn: Date,
+): Promise<{ total: string; lineas: LineaEnviada[] } | null> {
+  const cambio = await prisma.auditLog.findFirst({
+    where: {
+      entidad: 'Presupuesto',
+      entidadId: String(presupuestoId),
+      fecha: { gte: enviadoEn },
+      campos: { has: 'total' },
+    },
+    orderBy: { fecha: 'asc' },
+    select: { valorAnterior: true },
+  });
+  const anterior = cambio?.valorAnterior as { total?: unknown; lineas?: unknown } | null;
+  if (typeof anterior?.total !== 'string') return null;
+  const lineas = Array.isArray(anterior.lineas)
+    ? (anterior.lineas as Record<string, unknown>[])
+    : [];
+  return {
+    total: anterior.total,
+    lineas: lineas.map((linea) => ({
+      descripcion: String(linea['descripcion'] ?? ''),
+      subtotal: String(linea['subtotal'] ?? '0'),
+    })),
+  };
+}
+
 export type PresupuestosRepositorio = {
   buscarClientePorCorreo: typeof buscarClientePorCorreo;
   buscarClientePorUsuarioId: typeof buscarClientePorUsuarioId;
@@ -1031,9 +1088,10 @@ export type PresupuestosRepositorio = {
   reemplazarDiasYLineas: typeof reemplazarDiasYLineas;
   sumarPagos: typeof sumarPagos;
   buscarDistribucionPorNombre: typeof buscarDistribucionPorNombre;
-  obtenerPorcentajeMensual: typeof obtenerPorcentajeMensual;
+  obtenerTramosIncremento: typeof obtenerTramosIncremento;
   listarEstimadosParaRecalcular: typeof listarEstimadosParaRecalcular;
   guardarRecalculo: typeof guardarRecalculo;
+  presupuestoAlEnviarElPdf: typeof presupuestoAlEnviarElPdf;
   buscarEventoParaReutilizar: typeof buscarEventoParaReutilizar;
   buscarSalonesReservadosEseDia: typeof buscarSalonesReservadosEseDia;
   buscarSalonesOcupadosPorDia: typeof buscarSalonesOcupadosPorDia;

@@ -40,6 +40,8 @@ function repositorioFake(servicios: Servicio[]): ServiciosRepositorio {
         id: servicios.length + 1,
         ...datos,
         precio: datos.precio === null ? null : new Decimal(datos.precio),
+        porcentajeIncremento:
+          datos.porcentajeIncremento === null ? null : new Decimal(datos.porcentajeIncremento),
         activo: true,
         // El alta del catálogo no publica contenido de la landing: lo hace HU-08.
         categoria: null,
@@ -76,6 +78,7 @@ const servicioBase: Servicio = {
   porPersona: true,
   tercerizado: false,
   admiteModalidad: false,
+  porcentajeIncremento: null,
   activo: true,
   categoria: 'Coffee breaks',
   fotoUrl: null,
@@ -169,6 +172,7 @@ describe('servicios.servicio: crearServicio', () => {
         porPersona: true,
         tercerizado: false,
         admiteModalidad: false,
+        porcentajeIncremento: null,
       },
       repo,
     );
@@ -190,6 +194,7 @@ describe('servicios.servicio: crearServicio', () => {
           porPersona: true,
           tercerizado: false,
           admiteModalidad: false,
+          porcentajeIncremento: null,
         },
         repo,
       ),
@@ -209,6 +214,7 @@ describe('servicios.servicio: crearServicio', () => {
           porPersona: true,
           tercerizado: false,
           admiteModalidad: false,
+          porcentajeIncremento: null,
         },
         repo,
       ),
@@ -251,6 +257,7 @@ describe('servicios.servicio: modificarServicio (HU-32 del Sprint 4)', () => {
     porPersona: true,
     tercerizado: false,
     admiteModalidad: true,
+    porcentajeIncremento: null,
     categoria: 'Coffee breaks',
   };
 

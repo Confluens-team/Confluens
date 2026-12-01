@@ -167,6 +167,7 @@ function presupuestoFixture(
     ocultoEn: null,
     avisoRecepcionEn: null,
     envioFormalEn: null,
+    cambioTrasEnvioEn: null,
     creadoEn: new Date(),
     actualizadoEn: new Date(),
     lineas: [lineaFixture],

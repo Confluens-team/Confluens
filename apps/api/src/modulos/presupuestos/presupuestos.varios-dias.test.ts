@@ -68,7 +68,9 @@ function repoDeMentira(porcentaje = '0') {
     crearSalonesDeLosDias: vi.fn(() => Promise.resolve()),
     crearPresupuestoConLineas: vi.fn(() => Promise.resolve({ id: 77 })),
     crearEnTransaccion: vi.fn((ejecutar: (tx: undefined) => unknown) => ejecutar(undefined)),
-    obtenerPorcentajeMensual: vi.fn(() => Promise.resolve(porcentaje)),
+    obtenerTramosIncremento: vi.fn(() =>
+      Promise.resolve([{ desde: '2000-01-01', hasta: null, porcentaje }]),
+    ),
   };
 }
 
@@ -294,6 +296,7 @@ describe('modificarPresupuesto con varios días (HU-50)', () => {
       requiereFactura: true,
       avisoRecepcionEn: null,
       envioFormalEn: null,
+      cambioTrasEnvioEn: null,
       evento: {
         id: 99,
         estado: 'EnConsulta',
@@ -570,6 +573,7 @@ describe('listarPresupuestos con un salón que se usa varios días (HU-50)', () 
             total: D('500'),
             avisoRecepcionEn: null,
             envioFormalEn: null,
+            cambioTrasEnvioEn: null,
             evento: {
               fecha: new Date('2040-04-30'),
               fechaFin: new Date('2040-05-02'),
@@ -813,6 +817,7 @@ describe('modificarPresupuesto de un evento ya reservado, día por día (HU-50, 
       requiereFactura: false,
       avisoRecepcionEn: null,
       envioFormalEn: null,
+      cambioTrasEnvioEn: null,
       evento: {
         id: 99,
         estado: 'Reservado',
