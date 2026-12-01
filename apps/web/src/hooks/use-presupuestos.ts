@@ -1,6 +1,7 @@
 import type {
   ChoquesDeConsulta,
   ConsultaDetallada,
+  CrearConsultaManual,
   CrearConsultaSocial,
   CrearPresupuesto,
   CrearSolicitud,
@@ -49,6 +50,30 @@ export function useSolicitarPresupuesto() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['solicitudes'] });
       void queryClient.invalidateQueries({ queryKey: ['presupuestos'] });
+    },
+  });
+}
+
+// El personal carga a mano una consulta, con el cliente elegido en el buscador o uno nuevo que la
+// API da de alta en la misma operación. Sin Solicitud: no la pidió el cliente desde la landing.
+export function useCrearConsultaManual() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (datos: CrearConsultaManual) => {
+      const respuesta = await apiFetch<RespuestaExito<PresupuestoDetallado>>(
+        '/presupuestos/manual',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(datos),
+        },
+      );
+      return respuesta.data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['presupuestos'] });
+      void queryClient.invalidateQueries({ queryKey: ['eventos'] });
+      void queryClient.invalidateQueries({ queryKey: ['clientes'] });
     },
   });
 }
