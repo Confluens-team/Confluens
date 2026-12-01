@@ -391,6 +391,9 @@ model LineaPresupuesto {
   // adicional de ese día. En un evento de un solo día es siempre el mismo.
   diaId          Int
   dia            EventoDia         @relation(fields: [diaId], references: [id], onDelete: Restrict)
+  // HU-51: la observación de un servicio propio del evento (los adicionales escritos a mano), para
+  // saber a qué corresponde. Sin importes: el precio va en la línea. Null en el resto de las líneas.
+  observacion    String?           @db.VarChar(300)
 }
 
 // RN-10 / RN-13: fila única (id 1, CHECK en la migración) con el porcentaje de incremento mensual

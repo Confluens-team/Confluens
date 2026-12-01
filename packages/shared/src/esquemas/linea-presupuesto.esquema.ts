@@ -4,6 +4,23 @@ import { MODALIDADES_SERVICIO } from '../dominio/precios.js';
 import { esquemaId, esquemaImporte } from './comunes.esquema.js';
 import { esquemaHoraEstimada } from './tipo-evento.esquema.js';
 
+// HU-51: la observación de un servicio propio del evento, para saber a qué corresponde. No lleva
+// importes (dominio.md, «Servicio propio de un evento»): el precio va en la línea. Se rechaza un
+// signo $ seguido de un número, que es como se escribe un importe; los números sueltos (una
+// cantidad, un horario) sí se aceptan. Vacía cuenta como ausente.
+export const MAXIMO_OBSERVACION_LINEA = 300;
+export const esquemaObservacionLinea = z.preprocess(
+  (valor) => (typeof valor === 'string' && valor.trim() === '' ? undefined : valor),
+  z
+    .string()
+    .trim()
+    .max(MAXIMO_OBSERVACION_LINEA, `Usá hasta ${MAXIMO_OBSERVACION_LINEA} caracteres`)
+    .refine((texto) => !/\$\s*\d/.test(texto), {
+      message: 'La observación no lleva importes: el precio va en la línea',
+    })
+    .optional(),
+);
+
 // RN-11: normal, continuo en salón (+20%) o en mesas con mozo (+30%). Una sola por línea (S-09).
 export const esquemaModalidadServicio = z.enum(MODALIDADES_SERVICIO);
 
@@ -28,5 +45,7 @@ export const esquemaLineaPresupuesto = z.object({
   // "HH:mm" dentro del horario del evento, o null si no se pidió una hora. La línea del salón
   // nunca la lleva: su horario es el del evento.
   horaEstimada: esquemaHoraEstimada.nullable(),
+  // HU-51: la observación de un servicio propio del evento; null en el resto de las líneas.
+  observacion: z.string().nullable(),
 });
 export type LineaPresupuesto = z.infer<typeof esquemaLineaPresupuesto>;

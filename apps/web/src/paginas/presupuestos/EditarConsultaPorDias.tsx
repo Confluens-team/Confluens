@@ -2,9 +2,11 @@ import {
   aplicarModalidad,
   DIAS_VIGENCIA_PRESUPUESTO,
   desglosarIva,
+  esquemaObservacionLinea,
   ETIQUETAS_TIPO_EVENTO_SOCIAL,
   fechasDeLaFranja,
   hoyEnZonaEventos,
+  MAXIMO_OBSERVACION_LINEA,
   MAXIMO_PERSONAS_EVENTO,
   MODALIDADES_SERVICIO,
   mesesHastaEvento,
@@ -31,7 +33,7 @@ import {
   X,
 } from 'lucide-react';
 import { Dialog } from 'radix-ui';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 
 import { CintaDeDias, type DiaDeLaCinta } from '@/components/CintaDeDias';
 import {
@@ -107,6 +109,9 @@ interface LineaEditable {
   tercerizado: boolean;
   modalidad: ModalidadServicio;
   admiteModalidad: boolean;
+  // HU-51: la observación de un servicio propio del evento ('' sin observación). Las líneas del
+  // catálogo no la llevan.
+  observacion: string;
 }
 
 interface SalonEditable {
@@ -130,8 +135,15 @@ interface DiaEditable {
 }
 
 const OTRO = 'otro';
+// El servicio propio que se está por agregar (HU-51), vacío.
+const OTRO_VACIO = { descripcion: '', cantidad: '1', precio: '', observacion: '' };
 const esEntero = (valor: string) => /^\d+$/.test(valor) && Number(valor) > 0;
 const esImporte = (valor: string) => /^\d{1,10}(\.\d{1,2})?$/.test(valor);
+// HU-51: el mismo control que hace la API (largo y sin importes); null si está bien.
+const errorDeObservacion = (texto: string): string | null => {
+  const resultado = esquemaObservacionLinea.safeParse(texto);
+  return resultado.success ? null : (resultado.error.issues[0]?.message ?? 'Observación inválida');
+};
 const subtotal = (cantidad: string, precio: string) =>
   esEntero(cantidad) && esImporte(precio) ? Number(cantidad) * Number(precio) : 0;
 const precioConRecargo = (linea: LineaEditable) =>
@@ -221,6 +233,7 @@ function diaEditableDe(consulta: ConsultaDetallada, fecha: string): DiaEditable 
         tercerizado: l.tercerizado,
         modalidad: l.modalidad,
         admiteModalidad: l.admiteModalidad,
+        observacion: l.observacion ?? '',
       })),
   };
 }
@@ -321,7 +334,7 @@ export function EditarConsultaPorDias({
   );
   const [detalleOtro, setDetalleOtro] = useState(consulta.evento.tipoSocialDetalle ?? '');
   const [agregar, setAgregar] = useState('');
-  const [otro, setOtro] = useState({ descripcion: '', cantidad: '1', precio: '' });
+  const [otro, setOtro] = useState(OTRO_VACIO);
   const [confirmandoPrecios, setConfirmandoPrecios] = useState(false);
   // Un evento confirmado o cobrado se muestra con los datos fijos: «Editar» los desbloquea.
   const [desbloqueado, setDesbloqueado] = useState(false);
@@ -574,8 +587,13 @@ export function EditarConsultaPorDias({
       (!dia.lineas.some((l) => l.servicioId === s.id) ||
         (s.admiteModalidad && modalidadesLibres(s.id).length > 0)),
   );
+  const errorObservacionOtro = errorDeObservacion(otro.observacion);
+  // HU-51: puede valer $0, una cortesía de la casa.
   const otroValido =
-    otro.descripcion.trim().length > 0 && esEntero(otro.cantidad) && esImporte(otro.precio);
+    otro.descripcion.trim().length > 0 &&
+    esEntero(otro.cantidad) &&
+    esImporte(otro.precio) &&
+    !errorObservacionOtro;
   const puedeAgregar = agregar === OTRO ? otroValido : !!agregar;
 
   function agregarLinea() {
@@ -593,10 +611,11 @@ export function EditarConsultaPorDias({
             tercerizado: false,
             modalidad: 'Normal',
             admiteModalidad: false,
+            observacion: otro.observacion.trim(),
           },
         ],
       }));
-      setOtro({ descripcion: '', cantidad: '1', precio: '' });
+      setOtro(OTRO_VACIO);
     } else {
       const servicio = catalogo.find((s) => s.id === Number(agregar));
       if (!servicio) return;
@@ -613,6 +632,7 @@ export function EditarConsultaPorDias({
             tercerizado: servicio.tercerizado,
             modalidad: modalidadesLibres(servicio.id)[0] ?? 'Normal',
             admiteModalidad: servicio.admiteModalidad,
+            observacion: '',
           },
         ],
       }));
@@ -660,7 +680,8 @@ export function EditarConsultaPorDias({
         !repetida(d, l) &&
         precioValido(l) &&
         !horaFuera(d, l) &&
-        l.descripcion.trim(),
+        l.descripcion.trim() &&
+        !errorDeObservacion(l.observacion),
     );
   const valido = fechas.length > 0 && tipoValido && dias.every(diaValido);
 
@@ -748,6 +769,7 @@ export function EditarConsultaPorDias({
               cantidad: Number(l.cantidad),
               horaEstimada: l.hora || undefined,
               precioUnitario: aImporte(l.precio),
+              observacion: l.observacion.trim() || undefined,
             })),
         })),
         salones: [],
@@ -844,7 +866,7 @@ export function EditarConsultaPorDias({
     setTipoSocial(consulta.evento.tipoSocial ?? '');
     setDetalleOtro(consulta.evento.tipoSocialDetalle ?? '');
     setAgregar('');
-    setOtro({ descripcion: '', cantidad: '1', precio: '' });
+    setOtro(OTRO_VACIO);
     setFirmaGuardada(
       firmaDeLaConsulta(
         consulta.evento.fecha,
@@ -1363,108 +1385,136 @@ export function EditarConsultaPorDias({
                     );
                   })}
                   {dia.lineas.map((linea) => (
-                    <tr key={linea.clave}>
-                      <td className="py-2 pr-3">
-                        {linea.servicioId === null ? (
-                          <Input
-                            aria-label="Descripción del adicional"
-                            value={linea.descripcion}
-                            aria-invalid={!linea.descripcion.trim()}
+                    <Fragment key={linea.clave}>
+                      <tr className={cn(linea.servicioId === null && '[&>td]:pb-1')}>
+                        <td className="py-2 pr-3">
+                          {linea.servicioId === null ? (
+                            <Input
+                              aria-label="Descripción del servicio propio"
+                              value={linea.descripcion}
+                              aria-invalid={!linea.descripcion.trim()}
+                              onChange={(e) =>
+                                actualizarLinea(linea.clave, { descripcion: e.target.value })
+                              }
+                            />
+                          ) : (
+                            <>
+                              {linea.descripcion}
+                              {linea.tercerizado && (
+                                <span className="ml-1 text-xs text-muted-foreground">
+                                  (tercerizado)
+                                </span>
+                              )}
+                              {(linea.admiteModalidad || linea.modalidad !== 'Normal') && (
+                                <SelectorModalidad
+                                  id={`modalidad-${linea.clave}`}
+                                  className="mt-1 block w-full"
+                                  value={linea.modalidad}
+                                  onChange={(modalidad) =>
+                                    actualizarLinea(linea.clave, { modalidad })
+                                  }
+                                />
+                              )}
+                              {repetida(dia, linea) && (
+                                <span className="mt-1 block text-xs text-destructive">
+                                  Ya está con esta modalidad: elegí otra o quitá una de las dos.
+                                </span>
+                              )}
+                            </>
+                          )}
+                        </td>
+                        <td className="py-2 pr-3">
+                          <InputEntero
+                            aria-label={`Cantidad de ${linea.descripcion}`}
+                            max={topeDeLinea(dia, linea.servicioId)}
+                            value={linea.cantidad}
+                            aria-invalid={!esEntero(linea.cantidad) || !cantidadPosible(dia, linea)}
+                            onChangeValor={(cantidad) => actualizarLinea(linea.clave, { cantidad })}
+                          />
+                        </td>
+                        <td className="py-2 pr-3">
+                          <SelectorHora
+                            aria-label={`Hora de ${linea.descripcion} (opcional)`}
+                            value={linea.hora}
+                            onChange={(hora) => actualizarLinea(linea.clave, { hora })}
+                            opcional
+                            placeholder="--:--"
+                            horaSugerida={dia.inicio || undefined}
+                            aria-invalid={horaFuera(dia, linea)}
+                          />
+                          {horaFuera(dia, linea) && (
+                            <span className="mt-1 block text-xs text-destructive">
+                              Fuera del horario del día ({dia.inicio} a {dia.fin}).
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-2 pr-3">
+                          <InputImporte
+                            aria-label={`Precio unitario de ${linea.descripcion}`}
+                            sinSigno={aCotizar(linea)}
+                            value={linea.precio}
+                            placeholder={linea.tercerizado ? 'A cotizar' : undefined}
+                            aria-invalid={!precioValido(linea)}
                             onChange={(e) =>
-                              actualizarLinea(linea.clave, { descripcion: e.target.value })
+                              actualizarLinea(linea.clave, { precio: e.target.value })
                             }
                           />
-                        ) : (
-                          <>
-                            {linea.descripcion}
-                            {linea.tercerizado && (
-                              <span className="ml-1 text-xs text-muted-foreground">
-                                (tercerizado)
-                              </span>
-                            )}
-                            {(linea.admiteModalidad || linea.modalidad !== 'Normal') && (
-                              <SelectorModalidad
-                                id={`modalidad-${linea.clave}`}
-                                className="mt-1 block w-full"
-                                value={linea.modalidad}
-                                onChange={(modalidad) =>
-                                  actualizarLinea(linea.clave, { modalidad })
-                                }
-                              />
-                            )}
-                            {repetida(dia, linea) && (
+                          {linea.modalidad !== 'Normal' && esImporte(linea.precio) && (
+                            <span className="mt-1 block text-xs text-muted-foreground">
+                              Con recargo: {formatearPesos(precioConRecargo(linea))}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-2 text-right whitespace-nowrap">
+                          {aCotizar(linea) ? (
+                            <span className="text-xs font-medium text-amber-900">A cotizar</span>
+                          ) : esEntero(linea.cantidad) && esImporte(linea.precio) ? (
+                            formatearPesos(subtotalDeLinea(linea))
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                        <td className="py-2 text-right">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Quitar ${linea.descripcion}`}
+                            onClick={() =>
+                              cambiarDia((d) => ({
+                                lineas: d.lineas.filter((l) => l.clave !== linea.clave),
+                              }))
+                            }
+                          >
+                            <X />
+                          </Button>
+                        </td>
+                      </tr>
+                      {/* HU-51: la observación de cada servicio propio, sin importes, en un renglón
+                        propio para que se pueda leer y escribir entera. */}
+                      {linea.servicioId === null && (
+                        <tr>
+                          <td colSpan={6} className="pb-2">
+                            <Input
+                              aria-label={`Observación de ${linea.descripcion || 'el servicio propio'}`}
+                              className="h-8 text-xs"
+                              placeholder="Observación (opcional): a qué corresponde, sin importes"
+                              maxLength={MAXIMO_OBSERVACION_LINEA}
+                              value={linea.observacion}
+                              aria-invalid={!!errorDeObservacion(linea.observacion)}
+                              onChange={(e) =>
+                                actualizarLinea(linea.clave, { observacion: e.target.value })
+                              }
+                            />
+                            {errorDeObservacion(linea.observacion) && (
                               <span className="mt-1 block text-xs text-destructive">
-                                Ya está con esta modalidad: elegí otra o quitá una de las dos.
+                                {errorDeObservacion(linea.observacion)}
                               </span>
                             )}
-                          </>
-                        )}
-                      </td>
-                      <td className="py-2 pr-3">
-                        <InputEntero
-                          aria-label={`Cantidad de ${linea.descripcion}`}
-                          max={topeDeLinea(dia, linea.servicioId)}
-                          value={linea.cantidad}
-                          aria-invalid={!esEntero(linea.cantidad) || !cantidadPosible(dia, linea)}
-                          onChangeValor={(cantidad) => actualizarLinea(linea.clave, { cantidad })}
-                        />
-                      </td>
-                      <td className="py-2 pr-3">
-                        <SelectorHora
-                          aria-label={`Hora de ${linea.descripcion} (opcional)`}
-                          value={linea.hora}
-                          onChange={(hora) => actualizarLinea(linea.clave, { hora })}
-                          opcional
-                          placeholder="--:--"
-                          horaSugerida={dia.inicio || undefined}
-                          aria-invalid={horaFuera(dia, linea)}
-                        />
-                        {horaFuera(dia, linea) && (
-                          <span className="mt-1 block text-xs text-destructive">
-                            Fuera del horario del día ({dia.inicio} a {dia.fin}).
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-2 pr-3">
-                        <InputImporte
-                          aria-label={`Precio unitario de ${linea.descripcion}`}
-                          sinSigno={aCotizar(linea)}
-                          value={linea.precio}
-                          placeholder={linea.tercerizado ? 'A cotizar' : undefined}
-                          aria-invalid={!precioValido(linea)}
-                          onChange={(e) => actualizarLinea(linea.clave, { precio: e.target.value })}
-                        />
-                        {linea.modalidad !== 'Normal' && esImporte(linea.precio) && (
-                          <span className="mt-1 block text-xs text-muted-foreground">
-                            Con recargo: {formatearPesos(precioConRecargo(linea))}
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-2 text-right whitespace-nowrap">
-                        {aCotizar(linea) ? (
-                          <span className="text-xs font-medium text-amber-900">A cotizar</span>
-                        ) : esEntero(linea.cantidad) && esImporte(linea.precio) ? (
-                          formatearPesos(subtotalDeLinea(linea))
-                        ) : (
-                          '—'
-                        )}
-                      </td>
-                      <td className="py-2 text-right">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Quitar ${linea.descripcion}`}
-                          onClick={() =>
-                            cambiarDia((d) => ({
-                              lineas: d.lineas.filter((l) => l.clave !== linea.clave),
-                            }))
-                          }
-                        >
-                          <X />
-                        </Button>
-                      </td>
-                    </tr>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
                   ))}
                 </tbody>
                 <tfoot>
@@ -1505,7 +1555,7 @@ export function EditarConsultaPorDias({
                       </optgroup>
                     ))}
                     <optgroup label="Otro">
-                      <option value={OTRO}>Otro servicio (escribirlo a mano)</option>
+                      <option value={OTRO}>Servicio propio del evento (escribirlo a mano)</option>
                     </optgroup>
                   </select>
                 </div>
@@ -1561,6 +1611,26 @@ export function EditarConsultaPorDias({
                   >
                     <Plus /> Agregar
                   </Button>
+                  <div className="space-y-1.5 sm:col-span-4">
+                    <Label htmlFor="otro-observacion">
+                      Observación{' '}
+                      <span className="font-normal text-muted-foreground">
+                        (opcional: a qué corresponde, sin importes)
+                      </span>
+                    </Label>
+                    <Input
+                      id="otro-observacion"
+                      className="bg-card"
+                      placeholder="Por ejemplo: en la mesa principal, colores del club"
+                      maxLength={MAXIMO_OBSERVACION_LINEA}
+                      value={otro.observacion}
+                      aria-invalid={!!errorObservacionOtro}
+                      onChange={(e) => setOtro({ ...otro, observacion: e.target.value })}
+                    />
+                    {errorObservacionOtro && (
+                      <p className="text-xs text-destructive">{errorObservacionOtro}</p>
+                    )}
+                  </div>
                 </div>
               )}
             </div>

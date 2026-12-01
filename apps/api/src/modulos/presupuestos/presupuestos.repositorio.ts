@@ -349,6 +349,8 @@ export interface LineaNueva {
   subtotal: string;
   aCotizar: boolean;
   horaEstimada: string | null;
+  // HU-51: la observación de un servicio propio del evento. Las demás líneas no la llevan.
+  observacion?: string | null;
   // HU-50: el día del evento al que pertenece la línea. Si no viene, el repositorio usa el único día
   // del evento (hoy todos los eventos tienen uno; las partes siguientes lo mandan).
   diaId?: number;

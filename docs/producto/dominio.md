@@ -306,7 +306,12 @@ fuera de ese evento.
   cotizar»—, sale en el presupuesto y no suma al total. Vale para los adicionales escritos a mano, que
   son la base de esta funcionalidad.
 
-**Reunión 05/11/2026 → HU-51.** Hasta entonces los adicionales no llevan observación propia.
+**Construido con HU-51** (reunión 05/11/2026). En la consulta se agrega como «Servicio propio del
+evento (escribirlo a mano)», con su observación opcional de hasta 300 caracteres; la API rechaza una
+observación con un importe (un `$` seguido de un número). En el PDF la observación va debajo del
+servicio y una línea de $0 dice «Sin cargo»; en la comanda van en «Servicios propios del evento».
+La caja de texto única del evento social ya no estaba en la pantalla de la consulta: no hubo nada
+que migrar.
 
 **Presupuesto.** Valorización del evento, detallada línea por línea. Guarda los importes **sin
 IVA** y se presenta con **subtotal sin IVA, IVA 21% y total**. Al emitirse congela los precios de
