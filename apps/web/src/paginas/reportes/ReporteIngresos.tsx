@@ -173,8 +173,7 @@ export function ReporteIngresos() {
         <h2 className="text-lg font-medium">Reporte de ingresos</h2>
         <p className="text-sm text-muted-foreground">
           Lo cobrado en el período, por tipo de evento y por salón. Cuenta los pagos por su fecha;
-          los anulados no suman. Los montos son lo que entregó el cliente, con IVA si el presupuesto
-          lleva factura.
+          los anulados no suman.
         </p>
       </div>
 
