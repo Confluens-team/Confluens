@@ -1,10 +1,10 @@
 # Backlog — Confluens
 
-Las 53 historias del Product Backlog, alineadas con el Seguimiento del Proyecto.
+Las 52 historias del Product Backlog, alineadas con el Seguimiento del Proyecto.
 Una línea por historia: para los criterios de aceptación completos ver el archivo del sprint
 en curso. **Jira es la fuente de verdad del estado**; este archivo solo dice qué existe y dónde cae.
 
-Total: 53 historias · 244 + 6 story points\* · 6 historias sin estimar (HU-48 a HU-53) · 12 Epics
+Total: 52 historias · 239 + 6 story points\* · 6 historias sin estimar (HU-48 a HU-53) · 12 Epics
 
 > **Al cierre del Sprint 5 (20/11/2026):** el PO estimó HU-54 y HU-55 en 5 puntos cada una y HU-56 en
 > 8 (14/11/2026). Entraron al Sprint 5 HU-50, HU-54, HU-55 y HU-56; HU-34 pasó al Sprint 6; HU-18 y
@@ -18,6 +18,9 @@ Total: 53 historias · 244 + 6 story points\* · 6 historias sin estimar (HU-48 
 > evento confirmado, y HU-43 queda cubierta con el PR #165, que corrige el encabezado del PDF de un
 > presupuesto confirmado.
 > Detalle en `sprint-06.md`, sección C.
+
+> **Se elimina HU-22** (Generar el reporte de servicios contratados; PO, 30/11/2026): quedó obsoleta.
+> No se construye. El código HU-22 no se reasigna.
 
 > **Cambios por la reunión con el cliente del 05/11/2026** (validados por el PO el 06/11/2026; las
 > reglas están en `dominio.md`, con la marca «Reunión 05/11/2026 → HU-xx»):
@@ -415,12 +418,13 @@ RG-12. Gestionar información de la landing page.  ·  2 historias  ·  6 pts\* 
 
 ## EPIC-11 — Reportes e Indicadores
 
-RG-05. Gestionar reportes e indicadores del negocio.  ·  2 historias  ·  13 pts  ·  Baja
+RG-05. Gestionar reportes e indicadores del negocio.  ·  1 historia  ·  8 pts  ·  Baja
 
 | HU | Título | RD | Pts | Sprint | Actor |
 |---|---|---|---|---|---|
 | HU-21 | Generar el reporte de ingresos | RD-05.1 | 8 | 6 | Gerente General |
-| HU-22 | Generar el reporte de servicios contratados | RD-05.2 | 5 | a definir | Gerente General |
+
+~~HU-22 Generar el reporte de servicios contratados~~: eliminada, quedó obsoleta (PO, 30/11/2026). El código HU-22 no se reasigna.
 
 ## EPIC-12 — Administración de Accesos al Sistema
 
@@ -463,7 +467,7 @@ provisoria del PO del 06/10/2026.
 | 4 | HU-02 · HU-03 · HU-16 · HU-20 · HU-28 · HU-29 · HU-33 · HU-38 · HU-53 | 28 + HU-53 |
 | 5 | HU-24 · HU-25 · HU-30 · HU-31 · HU-54 · HU-55 · HU-56 · HU-50 | 36 + HU-50 |
 | 6 | HU-21 · HU-23 · HU-34 · HU-35 · HU-39 | 33 |
-| a definir | HU-18 · HU-22 · HU-43 · HU-48 · HU-49 · HU-51 · HU-52 | 16 + HU-48, HU-49, HU-51 y HU-52 |
+| a definir | HU-18 · HU-43 · HU-48 · HU-49 · HU-51 · HU-52 | 11 + HU-48, HU-49, HU-51 y HU-52 |
 
 Los puntos son los del backlog general (con HU-46 y HU-47 marcadas \*, ver nota de EPIC-10). Cada Sprint Planning re-estima según el alcance real: el Sprint 1 se cerró en 8 historias y 31 puntos tras re-estimar HU-27, HU-32, HU-01 y HU-09 a la baja (ver el documento de Sprint 1, que usa numeración local HU-01 a HU-08 para este subconjunto).
 

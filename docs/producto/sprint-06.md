@@ -70,7 +70,7 @@ contra el título, el RD y las reglas de `dominio.md`:
 | HU-43 | Emitir el presupuesto confirmado | 3 | **Cubierta con el PR #165.** Desde el detalle de un evento confirmado se abre el presupuesto formal (`PresupuestoFormal`) y se guarda como PDF, con los precios congelados por la seña y el estado «Confirmado». Faltaba que el encabezado lo dijera: hasta el PR #165 decía «Presupuesto estimado» y «Válido hasta…» también con el presupuesto `Confirmado`. Ahora dice «Presupuesto confirmado», no muestra la vigencia, que no aplica después de la seña (RN-06, RN-08), y aclara que la seña congeló los precios. La cláusula «o) La validez del presupuesto es de 10 días» de las condiciones de contratación sigue igual: es el texto legal fijo |
 | HU-48 | Registrarse como cliente en el canal público | a estimar | **Construida** (registro con celular y selector de país), y desde el PR #163 con la verificación del celular (A3). Falta estimarla y cerrarla |
 | HU-49 | Armar un presupuesto y confirmar la consulta en el canal público | a estimar | **Construida** (cotizador). El correo de «consulta recibida» depende de A4 |
-| HU-22 | Generar el reporte de servicios contratados | 5 | Sin empezar. Se puede sumar al módulo `reportes` de HU-21 (API) y a su sección de Configuración |
+| ~~HU-22~~ | ~~Generar el reporte de servicios contratados~~ | ~~5~~ | **Eliminada** (PO, 30/11/2026): quedó obsoleta y no se construye |
 | HU-51 | Agregar servicios propios a un evento | a estimar | Sin empezar. Reemplaza la caja de texto del evento social (`S-14`) |
 | HU-52 | Registrar lo pagado de más como no reintegrable | a estimar | Sin empezar. Cambia el modelo |
 
@@ -100,7 +100,7 @@ que más riesgo tiene:
 2. **A4**: depende sobre todo de conseguir el dominio y cargar el DNS. Conviene arrancar el trámite
    el primer día, porque la verificación de Resend puede tardar.
 3. ~~**HU-35 y HU-39**~~: construidas (PR #160 y #161).
-4. ~~**HU-21**~~: construida (PR #162). HU-22, si sobra lugar, porque se suma al mismo módulo.
+4. ~~**HU-21**~~: construida (PR #162). HU-22 se eliminó (PO, 30/11/2026).
 5. **HU-34**: la más grande y la única que cambia el modelo. Si no entra completa, queda fuera de la
    tesis antes que a medias.
 6. ~~**A3**~~: construida (PR #163). **HU-23**, solo si el PO resuelve `S-05`.
