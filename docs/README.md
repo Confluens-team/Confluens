@@ -37,7 +37,7 @@ docs/
 ├── README.md                    ← este archivo
 ├── producto/
 │   ├── dominio.md               Glosario, estados y reglas de negocio. El más importante.
-│   ├── backlog.md               Las 53 historias en una línea cada una, con Epic, RD y sprint.
+│   ├── backlog.md               Las 52 historias en una línea cada una, con Epic, RD y sprint.
 │   ├── sprint-01.md             Las 8 historias del Sprint 1, cerrado. Se conserva como referencia.
 │   ├── sprint-02.md             Las 7 historias del Sprint 2, cerrado. Se conserva como referencia.
 │   ├── sprint-03.md             Las 9 historias del Sprint 3, cerrado. Se conserva como referencia.
