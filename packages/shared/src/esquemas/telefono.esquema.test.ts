@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { esquemaRegistroCliente } from './sesion.esquema.js';
-import { esquemaCelular, normalizarCelular, PAISES_TELEFONICOS } from './telefono.esquema.js';
+import {
+  esquemaCelular,
+  normalizarCelular,
+  PAISES_TELEFONICOS,
+  separarCelular,
+} from './telefono.esquema.js';
 
 describe('normalizarCelular', () => {
   it.each([
@@ -86,5 +91,26 @@ describe('esquemaRegistroCliente', () => {
   it('con un email sin formato válido indica el campo (C2 de HU-48)', () => {
     const resultado = esquemaRegistroCliente.safeParse({ ...datos, email: 'ana@' });
     expect(resultado.error?.issues.map((issue) => issue.path)).toEqual([['email']]);
+  });
+});
+
+describe('separarCelular', () => {
+  it('separa un celular argentino en el país y el número sin el 9 de los móviles', () => {
+    expect(separarCelular('+5493516123456')).toEqual({ pais: 'AR', numero: '3516123456' });
+  });
+
+  it('separa un celular de otro país', () => {
+    expect(separarCelular('+59899123456')).toEqual({ pais: 'UY', numero: '99123456' });
+  });
+
+  it('vuelve a armar el mismo celular con normalizarCelular', () => {
+    for (const guardado of ['+5493516123456', '+59899123456', '+34612345678']) {
+      const { pais, numero } = separarCelular(guardado);
+      expect(normalizarCelular(numero, pais)).toBe(guardado);
+    }
+  });
+
+  it('un teléfono viejo que no se puede interpretar vuelve tal cual, con Argentina', () => {
+    expect(separarCelular('sin teléfono')).toEqual({ pais: 'AR', numero: 'sin teléfono' });
   });
 });

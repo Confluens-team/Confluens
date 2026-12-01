@@ -36,11 +36,11 @@ migraciones nuevas se prueban antes en una rama de Neon creada desde producción
 
 | # | Qué | Origen | Situación hoy (29/11/2026) |
 |---|---|---|---|
-| A1 | **Consulta manual del personal** («Nueva consulta», con alta de cliente) | Pedido del PO, 09/11/2026 | **No está en `develop`.** Son 4 commits en la rama local `chore/consulta-manual`, sin push ni PR. La rama salió de `develop` antes de HU-50, que avanzó 197 commits. Al integrarla chocan `presupuestos.servicio.ts`, `CotizarEvento.tsx`, `EditarConsulta.tsx` y `ListadoConsultas.tsx`: hay que rehacerla sobre el cotizador con tarjetas por día |
-| A2 | **Validar el celular en todos los formularios** | `dominio.md`, «Celular del cliente»; HU-48 | **En la API, hecho** (PR #163): `esquemaCelular` valida el registro, la ficha del cliente, el formulario de solicitud (`esquemaCrearSolicitud`) y `POST /presupuestos` cuando el personal cotiza para un cliente nuevo (`esquemaCrearPresupuesto`). **En la web falta el selector de país** en la solicitud, la cotización del personal y la ficha del cliente: hoy lo tienen el registro y la pantalla de verificación (`components/SelectorPais.tsx`). Queda la consulta manual (A1) |
+| A1 | **Consulta manual del personal** («Nueva consulta», con alta de cliente) | Pedido del PO, 09/11/2026 | **Construida** sobre el cotizador por días (rama `feat/HU-48-consulta-manual-y-celular`): `POST /presupuestos/manual`, con un cliente existente o uno nuevo sin cuenta (correo repetido → `409`). No genera `Solicitud` ni manda el correo de «consulta recibida» (Franco, 30/11/2026). La rama vieja `chore/consulta-manual` queda reemplazada |
+| A2 | **Validar el celular en todos los formularios** | `dominio.md`, «Celular del cliente»; HU-48 | **En la API, hecho** (PR #163). **En la web, construida** con A1: el selector de país está en el registro, la verificación, la ficha del cliente (abre con el celular separado en país y número, `separarCelular`) y el alta de la consulta manual. La solicitud y la cotización del cliente no tienen campo de celular: toman el de su cuenta |
 | A3 | **Verificar que el celular exista** (código por SMS o WhatsApp) | `S-13` | **Construida** (PR #163, ADR 0015): Bird Verify, código por WhatsApp con SMS de respaldo, una vez por número; sin verificar, el cliente no puede hacer nada en la web. `Cliente.celularVerificadoEn` (migración `20261129120000_cliente_celular_verificado`). Reglas en `dominio.md`, «Verificación del celular» |
 | A4 | **Correo de confirmación de la consulta** que llegue a cualquier cliente | `S-11`; HU-49; Sprint 5 | El envío está construido (PR #121 y #124) y cubierto con tests, pero sale desde `onboarding@resend.dev`: **sin dominio verificado, Resend solo le entrega al dueño de la cuenta**. El restablecimiento de contraseña tiene el mismo problema. Falta un dominio propio verificado en Resend (registros DNS) y cargar `CORREO_REMITENTE` en Render. Hay que definir también si la consulta manual (A1) le manda el correo al cliente |
-| A5 | Aviso de choques con un salón agregado y no guardado | Revisión del PR #152 | La API calcula los choques con los salones guardados, así que un salón recién agregado en pantalla no avisa hasta guardar |
+| A5 | Aviso de choques con un salón agregado y no guardado | Revisión del PR #152 | **Construida** (rama `feat/HU-50-aviso-de-choque-sin-guardar`): el editor de la consulta pide `GET /presupuestos/:id/choques?dia=AAAA-MM-DD:5,6` con los salones de pantalla, así un salón recién agregado avisa sin guardar. Sin `dia`, la API usa los guardados, como antes |
 | A6 | Revisar en la app el restablecimiento de contraseña por correo | Pedido del PO, 06/11/2026 | Pendiente. Depende de A4 para probarlo con un correo que no sea el del dueño de la cuenta |
 
 ### B. Historias del Sprint 6 (tabla del Seguimiento)
@@ -70,7 +70,7 @@ contra el título, el RD y las reglas de `dominio.md`:
 | HU-43 | Emitir el presupuesto confirmado | 3 | **Cubierta con el PR #165.** Desde el detalle de un evento confirmado se abre el presupuesto formal (`PresupuestoFormal`) y se guarda como PDF, con los precios congelados por la seña y el estado «Confirmado». Faltaba que el encabezado lo dijera: hasta el PR #165 decía «Presupuesto estimado» y «Válido hasta…» también con el presupuesto `Confirmado`. Ahora dice «Presupuesto confirmado», no muestra la vigencia, que no aplica después de la seña (RN-06, RN-08), y aclara que la seña congeló los precios. La cláusula «o) La validez del presupuesto es de 10 días» de las condiciones de contratación sigue igual: es el texto legal fijo |
 | HU-48 | Registrarse como cliente en el canal público | a estimar | **Construida** (registro con celular y selector de país), y desde el PR #163 con la verificación del celular (A3). Falta estimarla y cerrarla |
 | HU-49 | Armar un presupuesto y confirmar la consulta en el canal público | a estimar | **Construida** (cotizador). El correo de «consulta recibida» depende de A4 |
-| HU-22 | Generar el reporte de servicios contratados | 5 | Sin empezar. Se puede sumar al módulo `reportes` de HU-21 (API) y a su sección de Configuración |
+| ~~HU-22~~ | ~~Generar el reporte de servicios contratados~~ | ~~5~~ | **Eliminada** (PO, 30/11/2026): quedó obsoleta y no se construye |
 | HU-51 | Agregar servicios propios a un evento | a estimar | **Construida** (rama `feat/HU-51-servicios-propios`): cada servicio propio lleva su observación (`LineaPresupuesto.observacion`, migración `20261130200955_linea_observacion`, pendiente en Neon), sale en el PDF y en la comanda y puede valer $0 («Sin cargo») |
 | HU-52 | Registrar lo pagado de más como no reintegrable | a estimar | Sin empezar. Cambia el modelo |
 
@@ -100,7 +100,7 @@ que más riesgo tiene:
 2. **A4**: depende sobre todo de conseguir el dominio y cargar el DNS. Conviene arrancar el trámite
    el primer día, porque la verificación de Resend puede tardar.
 3. ~~**HU-35 y HU-39**~~: construidas (PR #160 y #161).
-4. ~~**HU-21**~~: construida (PR #162). HU-22, si sobra lugar, porque se suma al mismo módulo.
+4. ~~**HU-21**~~: construida (PR #162). HU-22 se eliminó (PO, 30/11/2026).
 5. **HU-34**: la más grande y la única que cambia el modelo. Si no entra completa, queda fuera de la
    tesis antes que a medias.
 6. ~~**A3**~~: construida (PR #163). **HU-23**, solo si el PO resuelve `S-05`.

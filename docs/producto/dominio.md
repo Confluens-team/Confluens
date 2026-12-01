@@ -176,6 +176,10 @@ registro tiene que ser un **celular válido** y se guarda en formato internacion
 (`+5493516123456`). El cliente elige el país en un selector (Argentina por defecto) y escribe solo
 el número nacional (`3516167991`): el código del país y el 9 de los celulares argentinos los
 agrega el sistema. También se aceptan el 0 y el 15 si el cliente los escribe. Decisión del equipo, 04/10/2026.
+El mismo campo, con el selector de país y la misma validación, lo usan la ficha del cliente y el
+alta de un cliente en la consulta manual (A2 del Sprint 6). La ficha abre con el celular guardado
+separado en su país y su número; si es un teléfono viejo que no es un celular válido, hay que
+corregirlo para poder guardar.
 
 **Verificación del celular** (PO, 29/11/2026; ADR 0015). Al iniciar sesión o registrarse, si el
 celular del cliente no está verificado, se le manda un código de 6 dígitos con Bird Verify: por
@@ -209,12 +213,29 @@ guardar la contraseña nueva queda la sesión iniciada.
 **Es usuario del sistema**: para ver precios y armar un presupuesto en el canal público debe
 registrarse e iniciar sesión (ver "Canal público"). Construido en el Sprint 2.
 
-**El personal no crea clientes.** El cliente se da de alta solo, registrándose en la landing;
-ningún rol del personal carga clientes a mano. Decisión del equipo, 04/10/2026. Las fichas de
-Cliente cargadas por el personal antes de esa decisión (al tomar consultas o generar presupuestos
-en el Sprint 1) pueden no tener usuario: si esa persona se registra con el mismo correo, su cuenta
-se vincula a la ficha existente en lugar de crear otra, y el teléfono pasa a ser el celular
-validado del registro (C7 de HU-09 del Sprint 2).
+**Alta de clientes por el personal.** El cliente se da de alta solo, registrándose en la landing,
+o lo da de alta el personal al **cargar a mano una consulta** que llegó por teléfono, WhatsApp o en
+persona (Consultas → «Nueva consulta»). En ese formulario el personal primero busca al cliente
+(nombre, apellido, correo, teléfono o etiqueta) y lo elige; si no está, carga uno nuevo con nombre
+(o razón social), apellido opcional, celular y correo. Decisión de Franco, 09/11/2026, que
+reemplaza a la del 04/10/2026 («el personal no crea clientes»).
+- El cliente nuevo nace **sin cuenta**, con el celular en E.164 y el correo en minúsculas, igual
+  que en el registro.
+- Si ya hay un cliente con ese correo, sin distinguir mayúsculas, no se crea otro: hay que buscarlo
+  y elegirlo.
+- El cliente y la consulta se crean juntos: si la consulta no se puede crear, tampoco queda el
+  cliente.
+- La consulta es la misma que arma el cliente en el cotizador: corporativa, con salones, servicios
+  y el presupuesto `Estimado` con sus 10 días, o social, sin salón y con el presupuesto sin armar.
+  Con el cotizador por días (HU-50), la corporativa se arma día por día, igual que la del cliente.
+  No genera una Solicitud: no la pidió el cliente desde el canal público.
+- No le manda al cliente el correo de «consulta recibida»: la cargó el personal, que ya habló con
+  él (Franco, 30/11/2026).
+
+Una ficha sin usuario (las de esta alta y las que el personal cargó en el Sprint 1) se completa
+cuando esa persona se registra con el mismo correo: su cuenta se vincula a la ficha existente en
+lugar de crear otra, y el teléfono pasa a ser el celular validado del registro (C7 de HU-09 del
+Sprint 2).
 
 **Datos de contacto del cliente.** El personal puede corregir **nombre, apellido y teléfono** de
 cualquier cliente desde su ficha (por ejemplo, cuando avisa que cambió de celular). El **correo**

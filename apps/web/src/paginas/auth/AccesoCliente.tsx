@@ -21,7 +21,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useIniciarSesion, useRegistrarCliente } from '@/hooks/use-sesion';
 import { ErrorApiCliente } from '@/lib/api';
-import { telefonoInternacional } from '@/lib/paises';
+import { ayudaDelCelular, ejemploDelCelular, telefonoInternacional } from '@/lib/paises';
 import { FOTOS } from '@/lib/fotos';
 import { ariaDeCampo, idDeError } from '@/lib/campo-accesible';
 import { cn } from '@/lib/utils';
@@ -142,16 +142,14 @@ function FormularioRegistro({
             type="tel"
             inputMode="tel"
             autoComplete="tel-national"
-            placeholder={pais === 'AR' ? '3516167991' : 'Número de celular'}
+            placeholder={ejemploDelCelular(pais)}
             className="h-10"
             {...ariaDeCampo('reg-telefono', errors.telefono?.message, 'reg-telefono-ayuda')}
             {...register('telefono')}
           />
         </div>
         <p id="reg-telefono-ayuda" className="text-xs text-muted-foreground">
-          {pais === 'AR'
-            ? 'Código de área y número, sin 0 ni 15.'
-            : 'Número de celular sin el código del país.'}
+          {ayudaDelCelular(pais)}
         </p>
       </Campo>
       <Campo id="reg-contrasena" etiqueta="Contraseña" error={errors.contrasena?.message}>

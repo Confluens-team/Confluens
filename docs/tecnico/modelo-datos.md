@@ -92,8 +92,8 @@ enum TipoJornada {
 El cliente es a la vez una entidad de negocio con historial comercial y, desde el Sprint 2, una
 credencial. Se mantienen separados para que los datos comerciales y el historial no dependan de
 la cuenta. La relación es 1-1 opcional porque hay fichas sin usuario: las que el personal cargó en
-el Sprint 1, antes de que se decidiera que los clientes solo se dan de alta registrándose en la
-landing (`dominio.md`). Cuando esa persona se registra, el usuario nuevo se vincula a su ficha.
+el Sprint 1 y las que da de alta al cargar una consulta a mano (`dominio.md`, «Alta de clientes por
+el personal»). Cuando esa persona se registra, el usuario nuevo se vincula a su ficha.
 
 ## No solapamiento de reservas
 
