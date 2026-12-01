@@ -4,11 +4,8 @@ import {
   desglosarIva,
   ETIQUETAS_TIPO_EVENTO_SOCIAL,
   fechasDeLaFranja,
-  hoyEnZonaEventos,
   MAXIMO_PERSONAS_EVENTO,
   MODALIDADES_SERVICIO,
-  mesesHastaEvento,
-  proyectarPrecio,
   sumarDias,
   type ConsultaDetallada,
   type ModalidadServicio,
@@ -17,6 +14,7 @@ import {
   type TipoEvento,
   type TipoEventoSocial,
   type TipoJornada,
+  type TramoDeIncremento,
 } from '@confluens/shared';
 import {
   AlertTriangle,
@@ -77,6 +75,7 @@ import {
   diaDeSemanaCorto,
   resumenDelDia,
 } from '@/lib/cinta-de-dias';
+import { proyectorDePrecios, textoDelIncremento } from '@/lib/incremento';
 import { cn } from '@/lib/utils';
 import { ObservacionesDelEvento } from '@/paginas/eventos/ObservacionesDelEvento';
 import { type CambioDePrecio, cambiosDePrecio, preciosParaFecha } from './recalculo-por-fecha';
@@ -249,7 +248,7 @@ export function EditarConsultaPorDias({
   consulta,
   salones,
   catalogo,
-  porcentajeMensual,
+  tramos,
   onGuardada,
   onDadaDeBaja,
   onDescargarPresupuesto,
@@ -264,7 +263,8 @@ export function EditarConsultaPorDias({
   consulta: ConsultaDetallada;
   salones: SalonConDistribuciones[];
   catalogo: Servicio[];
-  porcentajeMensual: string;
+  // HU-34: los tramos del incremento general, para proyectar los precios como la API (RN-13).
+  tramos: TramoDeIncremento[];
   // Lo que hace el botón «Volver» del aviso de guardado. Sin esto el aviso solo confirma.
   onGuardada?: (consulta: ConsultaDetallada) => void;
   onDadaDeBaja?: (consulta: ConsultaDetallada) => void;
@@ -385,18 +385,21 @@ export function EditarConsultaPorDias({
 
   // RN-13: con varios días, los precios se proyectan al ÚLTIMO día de la franja (PO, 12/11/2026).
   const referencia = fechas[fechas.length - 1] ?? fin;
-  const proyectarA = (precio: string, fechaDeReferencia: string) =>
-    proyectarPrecio(
-      precio,
-      porcentajeMensual,
-      mesesHastaEvento(hoyEnZonaEventos(), fechaDeReferencia),
-    );
+  // HU-34: cada mes con el porcentaje de su tramo; un servicio con el suyo propio si tiene.
+  const proyector = proyectorDePrecios(tramos);
+  const proyectarA = proyector.general;
+  const proyectarServicioA = (servicioId: number, precio: string, fechaDeReferencia: string) => {
+    const servicio = catalogo.find((s) => s.id === servicioId);
+    return servicio
+      ? proyector.servicio(servicio, precio, fechaDeReferencia)
+      : proyectarA(precio, fechaDeReferencia);
+  };
   const precioDeSalon = (salon: SalonConDistribuciones, jornada: TipoJornada) =>
     jornada === 'completa' ? salon.precioJornadaCompleta : salon.precioMediaJornada;
   const precioVigente = (servicio: Servicio) =>
     servicio.precio === null || servicio.tercerizado
       ? servicio.precio
-      : proyectarA(servicio.precio, referencia);
+      : proyector.servicio(servicio, servicio.precio, referencia);
 
   // Lo guardado de cada día, por su fecha: a eso vuelven los precios si se vuelve a la referencia
   // original, y contra eso se muestra qué cambió.
@@ -434,6 +437,7 @@ export function EditarConsultaPorDias({
       precioServicioCatalogo: (servicioId) =>
         catalogo.find((s) => s.id === servicioId)?.precio ?? null,
       proyectar: proyectarA,
+      proyectarServicio: proyectarServicioA,
     });
     return { ...d, salonesSel: recalculado.salones, lineas: recalculado.lineas };
   }
@@ -1293,8 +1297,8 @@ export function EditarConsultaPorDias({
                   {formatearFechaNumerica(referencia)}
                 </p>
                 <p className="mt-1">
-                  Todo el presupuesto se proyectó con el incremento del {Number(porcentajeMensual)}%
-                  mensual a esa fecha, también los días que ya estaban.
+                  Todo el presupuesto se proyectó a esa fecha ({textoDelIncremento(tramos)}),
+                  también los días que ya estaban.
                 </p>
                 <ResumenCambios cambios={cambiosPorFecha} />
                 <p className="mt-2 text-xs">

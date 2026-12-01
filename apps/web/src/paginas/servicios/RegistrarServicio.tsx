@@ -41,6 +41,8 @@ const valoresIniciales = {
   aCotizar: false,
   // Solo en la edición: el alta no la pide (la categoría nace en null).
   categoria: '',
+  // HU-34 / RN-10: su porcentaje de incremento mensual, que reemplaza al general. Vacío: el general.
+  porcentajeIncremento: '',
 };
 
 // HU-32 del Sprint 4: al editar, el formulario arranca con los datos del servicio.
@@ -55,6 +57,8 @@ function valoresDe(servicio: Servicio): typeof valoresIniciales {
     admiteModalidad: servicio.admiteModalidad,
     aCotizar: servicio.precio === null,
     categoria: servicio.categoria ?? '',
+    porcentajeIncremento:
+      servicio.porcentajeIncremento === null ? '' : String(Number(servicio.porcentajeIncremento)),
   };
 }
 
@@ -94,11 +98,14 @@ function FormularioServicio({
 
     // Se valida con el mismo schema que usa el servidor (packages/shared): si el body no pasa
     // acá, tampoco pasaría la API, así que se evita el request y se muestra el error al toque.
-    const { aCotizar, categoria, ...cuerpo } = valores;
+    const { aCotizar, categoria, porcentajeIncremento, ...cuerpo } = valores;
+    // Se acepta la coma decimal. Un tercerizado no se proyecta: no lleva porcentaje propio.
+    const propio = porcentajeIncremento.trim().replace(',', '.');
     const datos = {
       ...cuerpo,
       precio: aCotizar && cuerpo.tercerizado ? null : cuerpo.precio,
       admiteModalidad: cuerpo.porPersona && cuerpo.admiteModalidad,
+      porcentajeIncremento: cuerpo.tercerizado || propio === '' ? null : propio,
     };
     function mostrarErrores(issues: { path: PropertyKey[]; message: string }[]) {
       const errores: Record<string, string> = {};
@@ -226,6 +233,33 @@ function FormularioServicio({
         </div>
       )}
 
+      {/* HU-34 / RN-10: un porcentaje propio reemplaza al general (no se suman). */}
+      {!valores.tercerizado && (
+        <div className="space-y-1.5">
+          <Label htmlFor="porcentajeIncremento">
+            Incremento mensual propio{' '}
+            <span className="font-normal text-muted-foreground">
+              (opcional: vacío usa el general)
+            </span>
+          </Label>
+          <div className="flex items-center gap-1.5">
+            <Input
+              id="porcentajeIncremento"
+              inputMode="decimal"
+              className="w-24"
+              placeholder="General"
+              value={valores.porcentajeIncremento}
+              aria-invalid={!!erroresCampos['porcentajeIncremento']}
+              onChange={(e) => actualizarCampo('porcentajeIncremento', e.target.value)}
+            />
+            <span className="text-sm text-muted-foreground">% por mes</span>
+          </div>
+          {erroresCampos['porcentajeIncremento'] && (
+            <p className="text-sm text-destructive">{erroresCampos['porcentajeIncremento']}</p>
+          )}
+        </div>
+      )}
+
       {/* Agrupa el catálogo en la landing. Las del tarifario: Coffee breaks, Desayunos,
           Degustación, Lunch y cocktail, Almuerzo y cena. */}
       {servicio && (
@@ -312,7 +346,7 @@ export function RegistrarServicio() {
         abierto={enEdicion !== null}
         onCambiarAbierto={(abiertoEdicion) => !abiertoEdicion && setEnEdicion(null)}
         titulo="Modificar servicio"
-        descripcion="Los presupuestos nuevos o recalculados toman los datos nuevos."
+        descripcion="Si cambiás el precio o el porcentaje propio, se recalculan los presupuestos en consulta todavía sin seña; los confirmados y los vencidos no cambian. Si a alguno ya le mandaste el PDF, la consulta te avisa que lo reenvíes."
       >
         {/* Se desmonta al cerrar: cada apertura arranca con los datos guardados del servicio. */}
         {enEdicion && (
@@ -380,6 +414,15 @@ export function RegistrarServicio() {
                 </span>
               ) : (
                 <div className="flex shrink-0 items-center gap-2">
+                  {/* HU-34: el porcentaje propio, para verlo sin abrir el servicio. */}
+                  {servicio.porcentajeIncremento !== null && (
+                    <span
+                      className="rounded-full bg-dorado/15 px-2 py-0.5 text-xs text-foreground/80"
+                      title="Incremento mensual propio: reemplaza al general"
+                    >
+                      +{Number(servicio.porcentajeIncremento)}%/mes
+                    </span>
+                  )}
                   <span className="font-medium">
                     {servicio.precio === null
                       ? 'A cotizar'

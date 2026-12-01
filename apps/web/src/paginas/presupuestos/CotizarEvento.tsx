@@ -14,12 +14,9 @@ import {
   ETIQUETAS_TIPO_EVENTO_SOCIAL,
   etiquetaTipoEvento,
   fechasDeLaFranja,
-  hoyEnZonaEventos,
   MAXIMO_COMENTARIOS_CLIENTE,
   MAXIMO_PERSONAS_EVENTO,
-  mesesHastaEvento,
   PORCENTAJE_SENA,
-  proyectarPrecio,
 } from '@confluens/shared';
 import {
   AlertTriangle,
@@ -51,6 +48,7 @@ import { agruparPorCategoria } from '@/lib/catalogo';
 import { nombreDeJornada, resumenDeJornada, textoDePersonas } from '@/lib/dias-del-evento';
 import { formatearPesos, hoyISO, nombreCompleto, textoModalidad } from '@/lib/formato';
 import { FOTOS, fotoDeSalon, fotoOptimizada } from '@/lib/fotos';
+import { proyectorDePrecios, textoDelIncremento } from '@/lib/incremento';
 import { horaDentroDelHorario, jornadaDeHoras, textoHorarioEstimado } from '@/lib/jornada';
 import { textoDeDias } from '@/lib/rango-de-fechas';
 import { cn } from '@/lib/utils';
@@ -489,19 +487,25 @@ export function CotizarEvento({
   // cuenta que hace la API al generar el presupuesto. Con varios días la referencia es el ÚLTIMO día
   // para todos (decisión del PO, 12/11/2026). Sin fecha todavía, se muestran los de hoy.
   const fechaDeReferencia = fechas[fechas.length - 1] ?? fecha;
-  const meses = fechaDeReferencia ? mesesHastaEvento(hoyEnZonaEventos(), fechaDeReferencia) : 0;
-  const porcentajeMensual = configuracion.data?.porcentajeMensual ?? '0';
-  const proyectar = (precio: string) => proyectarPrecio(precio, porcentajeMensual, meses);
+  // HU-34: cada mes con el porcentaje de su tramo; un servicio con el suyo propio si tiene.
+  const tramos = configuracion.data?.tramos ?? [];
+  const proyector = proyectorDePrecios(tramos);
+  const meses = fechaDeReferencia ? proyector.meses(fechaDeReferencia) : 0;
+  const proyectar = (precio: string) =>
+    fechaDeReferencia ? proyector.general(precio, fechaDeReferencia) : precio;
   const precioDeSalonEn = (salon: SalonConDistribuciones, jornadaDelDia: TipoJornada) =>
     Number(proyectar(precioSalon(salon, jornadaDelDia)));
   const precioDeSalon = (salon: SalonConDistribuciones) => precioDeSalonEn(salon, jornada);
   // El unitario de un servicio: el vigente (sin proyectar si es tercerizado) con el recargo de su
   // modalidad (RN-11). null = a cotizar.
   const modalidadDe = (servicioId: number) => modalidades.get(servicioId) ?? 'Normal';
+  // El precio de lista proyectado a la fecha, sin modalidad: con el porcentaje propio del servicio
+  // si tiene (HU-34). Es el de la tarjeta y la base del unitario.
+  const precioDeListaDe = (servicio: Servicio, precio: string) =>
+    fechaDeReferencia ? proyector.servicio(servicio, precio, fechaDeReferencia) : precio;
   const precioDeServicioCon = (servicio: Servicio, modalidad: ModalidadServicio): number | null => {
     if (servicio.precio === null) return null;
-    const base = servicio.tercerizado ? servicio.precio : proyectar(servicio.precio);
-    return Number(aplicarModalidad(base, modalidad));
+    return Number(aplicarModalidad(precioDeListaDe(servicio, servicio.precio), modalidad));
   };
   const precioDeServicio = (servicio: Servicio): number | null =>
     precioDeServicioCon(servicio, modalidadDe(servicio.id));
@@ -1074,9 +1078,7 @@ export function CotizarEvento({
             const precio =
               servicio.precio === null
                 ? 'A cotizar'
-                : formatearPesos(
-                    servicio.tercerizado ? servicio.precio : proyectar(servicio.precio),
-                  );
+                : formatearPesos(precioDeListaDe(servicio, servicio.precio));
             const unidad = servicio.porPersona ? 'por persona' : 'precio fijo';
             return (
               <li
@@ -1645,8 +1647,8 @@ export function CotizarEvento({
                     </div>
                   </dl>
                   <p className="mt-1 text-right text-xs text-muted-foreground">
-                    {meses > 0 && Number(porcentajeMensual) > 0
-                      ? `Precios proyectados a la fecha del evento (+${porcentajeMensual}% por mes)`
+                    {meses > 0 && tramos.some((t) => Number(t.porcentaje) > 0)
+                      ? `Precios proyectados a la fecha del evento (${textoDelIncremento(tramos)})`
                       : `Precios de ${mesVigente}`}
                   </p>
                   {total > 0 && (

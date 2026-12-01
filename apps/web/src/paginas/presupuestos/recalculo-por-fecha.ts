@@ -36,6 +36,8 @@ export interface FuentesDePrecio {
   precioSalonCatalogo: (salonId: number) => string | null;
   precioServicioCatalogo: (servicioId: number) => string | null;
   proyectar: (precio: string, fecha: string) => string;
+  // HU-34: un servicio con porcentaje propio se proyecta con el suyo. Sin esto, como el salón.
+  proyectarServicio?: (servicioId: number, precio: string, fecha: string) => string;
 }
 
 export function preciosParaFecha<S extends SalonConPrecio, L extends LineaConPrecio>(
@@ -59,7 +61,11 @@ export function preciosParaFecha<S extends SalonConPrecio, L extends LineaConPre
       const original = fuentes.originalesLinea.get(linea.clave);
       if (enFechaOriginal && original !== undefined) return { ...linea, precio: original };
       const catalogo = fuentes.precioServicioCatalogo(linea.servicioId);
-      return catalogo === null ? linea : { ...linea, precio: fuentes.proyectar(catalogo, fecha) };
+      if (catalogo === null) return linea;
+      const precio = fuentes.proyectarServicio
+        ? fuentes.proyectarServicio(linea.servicioId, catalogo, fecha)
+        : fuentes.proyectar(catalogo, fecha);
+      return { ...linea, precio };
     }),
   };
 }

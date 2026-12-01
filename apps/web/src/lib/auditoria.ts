@@ -61,6 +61,8 @@ const NOMBRES_DE_CAMPO: Record<string, string> = {
   observacionesComanda: 'Observaciones de la comanda',
   ocultoEn: 'Sacado del listado',
   porcentajeMensual: 'Porcentaje mensual',
+  porcentajeIncremento: 'Incremento mensual propio',
+  tramos: 'Tramos del incremento',
   precio: 'Precio',
   precioJornadaCompleta: 'Precio jornada completa',
   precioMediaJornada: 'Precio media jornada',
@@ -129,6 +131,17 @@ export function formatearValor(campo: string, valor: unknown): string {
   if (typeof valor === 'boolean') return valor ? 'Sí' : 'No';
   if (Array.isArray(valor)) {
     if (valor.length === 0) return 'Ninguno';
+    // HU-34: los tramos del incremento, «desde – hasta: 3 %».
+    if (campo === 'tramos') {
+      return valor
+        .map((tramo) => {
+          const { desde, hasta, porcentaje } = tramo as Record<string, string | null>;
+          const fecha = (dia: string) =>
+            FORMATO_FECHA_CALENDARIO.format(new Date(`${dia}T00:00:00Z`));
+          return `${fecha(desde!)} – ${hasta ? fecha(hasta) : 'sin fin'}: ${Number(porcentaje)} %`;
+        })
+        .join(' · ');
+    }
     return valor
       .map((elemento) =>
         elemento !== null && typeof elemento === 'object'
@@ -140,7 +153,7 @@ export function formatearValor(campo: string, valor: unknown): string {
   if (typeof valor === 'object') return JSON.stringify(valor);
   const texto = String(valor);
   if (CAMPOS_EN_PESOS.has(campo)) return formatearPesos(texto);
-  if (campo === 'porcentajeMensual') return `${texto} %`;
+  if (campo === 'porcentajeMensual' || campo === 'porcentajeIncremento') return `${texto} %`;
   if (ES_FECHA_HORA.test(texto)) {
     return texto.endsWith('T00:00:00.000Z')
       ? FORMATO_FECHA_CALENDARIO.format(new Date(texto))
