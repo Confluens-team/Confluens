@@ -273,8 +273,9 @@ export function DocumentoPresupuesto({
           <p className="font-semibold text-foreground">Condiciones</p>
           <ul className="mt-2 list-disc space-y-1 pl-4">
             <li>
-              Presupuesto estimado sujeto a disponibilidad del salón en la fecha elegida: no reserva
-              la fecha hasta que se confirme.
+              Presupuesto estimado y sujeto a cambios: los importes y la disponibilidad del salón en
+              la fecha elegida se confirman con un responsable de eventos. No reserva la fecha hasta
+              que se confirme.
             </li>
             <li>
               La seña del {PORCENTAJE_SENA}% se abona dentro de la vigencia del presupuesto y
