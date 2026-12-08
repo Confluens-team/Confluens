@@ -17,7 +17,7 @@ import { Label } from '@/components/ui/label';
 import { useModificarCliente } from '@/hooks/use-clientes';
 import { ErrorApiCliente } from '@/lib/api';
 import { ariaDeCampo, idDeError } from '@/lib/campo-accesible';
-import { ayudaDelCelular, ejemploDelCelular, telefonoInternacional } from '@/lib/paises';
+import { ayudaDelCelular, telefonoInternacional } from '@/lib/paises';
 
 // El celular se edita como en el registro (A2 del Sprint 6): el país en el selector y el número
 // nacional en el campo. A la API viaja en formato internacional.
@@ -176,7 +176,7 @@ export function EditorDatosCliente({ cliente }: { cliente: ClienteConResumen }) 
             type="tel"
             inputMode="tel"
             autoComplete="off"
-            placeholder={pais ? ejemploDelCelular(pais) : undefined}
+            placeholder={pais ? 'Número de celular' : undefined}
             className="h-10"
             {...ariaDeCampo('cli-telefono', errors.telefono?.message, 'cli-telefono-ayuda')}
             {...register('telefono')}

@@ -23,8 +23,8 @@ export const OPCIONES_PAIS: OpcionPais[] = PAISES_TELEFONICOS.map(({ pais, prefi
   bandera: bandera(pais),
 })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
 
-// El cliente elige el país en el selector y escribe solo el número nacional (3516167991): el código
-// del país lo agrega el sistema. A la API viaja el celular ya en formato internacional.
+// El cliente elige el país en el selector y escribe solo el número nacional: el código del país
+// lo agrega el sistema. A la API viaja el celular ya en formato internacional.
 export function telefonoInternacional(numero: string, pais: CodigoPais): string {
   const prefijo = OPCIONES_PAIS.find((opcion) => opcion.pais === pais)?.prefijo ?? '';
   // Si no es un celular válido en ese país, se valida igual con el código adelante: así el error
@@ -38,8 +38,4 @@ export function ayudaDelCelular(pais: CodigoPais): string {
   return pais === 'AR'
     ? 'Código de área y número, sin 0 ni 15.'
     : 'Número de celular sin el código del país.';
-}
-
-export function ejemploDelCelular(pais: CodigoPais): string {
-  return pais === 'AR' ? '3516167991' : 'Número de celular';
 }

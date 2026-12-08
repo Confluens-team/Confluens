@@ -90,7 +90,7 @@ function FormularioCelular({
             type="tel"
             inputMode="tel"
             autoComplete="tel-national"
-            placeholder={pais === 'AR' ? '3516167991' : 'Número de celular'}
+            placeholder="Número de celular"
             className="h-10"
             {...ariaDeCampo('verif-telefono', errors.telefono?.message, 'verif-telefono-ayuda')}
             {...register('telefono')}

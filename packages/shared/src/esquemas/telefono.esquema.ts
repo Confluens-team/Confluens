@@ -29,7 +29,7 @@ export const PAISES_TELEFONICOS: { pais: CodigoPais; prefijo: string }[] = getCo
 /**
  * Devuelve el celular en E.164 o null si no es un celular válido.
  *
- * `pais` es el del selector: el cliente escribe solo el número nacional (3516167991) y el código
+ * `pais` es el del selector: el cliente escribe solo el número nacional (3515550123) y el código
  * del país lo pone el sistema. Si el texto empieza con +, manda el código que trae.
  *
  * Un número argentino escrito sin el 15 ni el 9 (351 6123456) no distingue un fijo de un celular;

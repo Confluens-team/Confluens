@@ -182,7 +182,7 @@ historial.
 **Teléfono del cliente.** Es el canal de contacto principal (WhatsApp, `wa.me`), así que en el
 registro tiene que ser un **celular válido** y se guarda en formato internacional E.164
 (`+5493516123456`). El cliente elige el país en un selector (Argentina por defecto) y escribe solo
-el número nacional (`3516167991`): el código del país y el 9 de los celulares argentinos los
+el número nacional (`3515550123`): el código del país y el 9 de los celulares argentinos los
 agrega el sistema. También se aceptan el 0 y el 15 si el cliente los escribe. Decisión del equipo, 04/10/2026.
 El mismo campo, con el selector de país y la misma validación, lo usan la ficha del cliente y el
 alta de un cliente en la consulta manual (A2 del Sprint 6). La ficha abre con el celular guardado
