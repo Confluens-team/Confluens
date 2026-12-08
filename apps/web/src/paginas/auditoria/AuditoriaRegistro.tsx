@@ -307,10 +307,10 @@ export function AuditoriaRegistro({ soloPendientes = false }: { soloPendientes?:
         )}
         <a
           href={urlDeExportacion(filtrosDeExportacion)}
-          download="auditoria.csv"
+          download="auditoria.xlsx"
           className={buttonVariants({ variant: 'outline' })}
         >
-          <Download /> Exportar CSV
+          <Download /> Exportar a Excel
         </a>
       </section>
 

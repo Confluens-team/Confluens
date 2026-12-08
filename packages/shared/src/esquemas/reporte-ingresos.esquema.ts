@@ -40,7 +40,7 @@ export const esquemaIngresosPorSalon = esquemaSumaDeIngresos.extend({
 });
 export type IngresosPorSalon = z.infer<typeof esquemaIngresosPorSalon>;
 
-// Un pago del período, con lo que hace falta para leerlo y para el CSV.
+// Un pago del período, con lo que hace falta para leerlo y para el Excel.
 export const esquemaPagoDelReporte = z.object({
   id: esquemaId,
   fecha: esquemaFecha,

@@ -12,6 +12,7 @@ import {
 
 import { Prisma } from '../../generated/prisma/client.js';
 import { ErrorApi } from '../../lib/errores.js';
+import { fechaHoraLegible, type TablaExcel } from '../../lib/excel.js';
 import * as repositorioReal from './auditoria.repositorio.js';
 import type { AuditoriaRepositorio, FilaAuditoria } from './auditoria.repositorio.js';
 
@@ -286,50 +287,43 @@ export async function marcarRevisado(
 
 export const TOPE_EXPORTACION = 5000;
 
-const celdaCsv = (valor: unknown) => {
-  const texto = valor === null || valor === undefined ? '' : String(valor);
-  return /[",\n;]/.test(texto) ? `"${texto.replace(/"/g, '""')}"` : texto;
-};
-
-/** Los cambios con los filtros del Registro, en CSV (hasta TOPE_EXPORTACION filas). */
+/** Los cambios con los filtros del Registro, como tabla para Excel (hasta TOPE_EXPORTACION filas). */
 export async function exportarAuditoria(
   filtros: Omit<FiltrosAuditoria, 'page' | 'pageSize'>,
   repo: AuditoriaRepositorio = repositorioReal,
-): Promise<string> {
+): Promise<TablaExcel> {
   const filas = await repo.listarTodos(armarFiltro(filtros), TOPE_EXPORTACION);
-  const encabezado = [
-    'fecha',
-    'usuario',
-    'rol',
-    'accion',
-    'entidad',
-    'entidadId',
-    'campos',
-    'valorAnterior',
-    'valorNuevo',
-    'sensible',
-    'revisadoPor',
-    'revisadoEn',
-  ];
-  const lineas = filas
-    .map(aRegistro)
-    .map((registro) =>
-      [
-        registro.fecha,
+  return {
+    hoja: 'Auditoría',
+    columnas: [
+      { titulo: 'Fecha', ancho: 17 },
+      { titulo: 'Usuario', ancho: 28 },
+      { titulo: 'Rol', ancho: 24 },
+      { titulo: 'Acción', ancho: 13 },
+      { titulo: 'Entidad', ancho: 16 },
+      { titulo: 'ID', ancho: 8 },
+      { titulo: 'Campos', ancho: 28 },
+      { titulo: 'Valor anterior', ancho: 40 },
+      { titulo: 'Valor nuevo', ancho: 40 },
+      { titulo: 'Sensible', ancho: 9 },
+      { titulo: 'Revisado por', ancho: 28 },
+      { titulo: 'Revisado el', ancho: 17 },
+    ],
+    filas: filas
+      .map(aRegistro)
+      .map((registro) => [
+        fechaHoraLegible(registro.fecha),
         registro.usuario?.email ?? 'Sistema',
         registro.usuario?.rol ?? '',
         registro.tipo,
         registro.entidad,
         registro.entidadId,
-        registro.campos.join(' '),
+        registro.campos.join(', '),
         registro.valorAnterior ? JSON.stringify(registro.valorAnterior) : '',
         registro.valorNuevo ? JSON.stringify(registro.valorNuevo) : '',
-        registro.sensible ? 'sí' : 'no',
+        registro.sensible ? 'Sí' : 'No',
         registro.revision?.usuario.email ?? '',
-        registro.revision?.fecha ?? '',
-      ]
-        .map(celdaCsv)
-        .join(','),
-    );
-  return [encabezado.join(','), ...lineas].join('\n');
+        registro.revision ? fechaHoraLegible(registro.revision.fecha) : '',
+      ]),
+  };
 }

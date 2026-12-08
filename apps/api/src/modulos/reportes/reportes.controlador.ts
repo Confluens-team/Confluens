@@ -1,6 +1,7 @@
 import type { FiltrosReporteIngresos, ReporteIngresos, RespuestaExito } from '@confluens/shared';
 import type { Request, Response } from 'express';
 
+import { libroExcel, TIPO_XLSX } from '../../lib/excel.js';
 import { exportarReporteIngresos, generarReporteIngresos } from './reportes.servicio.js';
 
 // req.query ya validado por validar({ query: esquemaFiltrosReporteIngresos }) en reportes.rutas.ts.
@@ -13,11 +14,10 @@ export async function ingresos(req: Request, res: Response): Promise<void> {
 
 export async function exportarIngresos(req: Request, res: Response): Promise<void> {
   const filtros = req.query as unknown as FiltrosReporteIngresos;
-  const csv = await exportarReporteIngresos(filtros);
+  const archivo = await libroExcel(await exportarReporteIngresos(filtros));
   res
     .status(200)
-    .type('text/csv; charset=utf-8')
-    .attachment(`ingresos-${filtros.desde}-a-${filtros.hasta}.csv`)
-    // BOM: así Excel abre los acentos bien (igual que la auditoría).
-    .send(`\uFEFF${csv}`);
+    .type(TIPO_XLSX)
+    .attachment(`ingresos-${filtros.desde}-a-${filtros.hasta}.xlsx`)
+    .send(archivo);
 }

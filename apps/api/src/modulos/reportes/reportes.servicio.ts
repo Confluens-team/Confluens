@@ -7,6 +7,7 @@ import type {
 } from '@confluens/shared';
 
 import { Prisma } from '../../generated/prisma/client.js';
+import { fechaLegible, type TablaExcel } from '../../lib/excel.js';
 import type { PagoDelPeriodo, ReportesRepositorio } from './reportes.repositorio.js';
 import * as repositorioReal from './reportes.repositorio.js';
 
@@ -106,31 +107,31 @@ export async function generarReporteIngresos(
 
 // ── Exportar ─────────────────────────────────────────────────────────────────────────────────
 
-// Mismo criterio que la exportación de la auditoría: comillas solo cuando hacen falta.
-const celdaCsv = (valor: unknown) => {
-  const texto = valor === null || valor === undefined ? '' : String(valor);
-  return /[",\n;]/.test(texto) ? `"${texto.replace(/"/g, '""')}"` : texto;
-};
-
-/** Los pagos del período en CSV, un renglón por pago, con el monto con punto decimal. */
+/** Los pagos del período como tabla para Excel, un renglón por pago, con el monto como número. */
 export async function exportarReporteIngresos(
   filtros: FiltrosReporteIngresos,
   repo: ReportesRepositorio = repositorioReal,
-): Promise<string> {
+): Promise<TablaExcel> {
   const { pagos } = await generarReporteIngresos(filtros, repo);
-  const encabezado = ['fecha', 'evento', 'cliente', 'tipo', 'salones', 'medioPago', 'monto'];
-  const lineas = pagos.map((pago) =>
-    [
-      pago.fecha,
+  return {
+    hoja: 'Ingresos',
+    columnas: [
+      { titulo: 'Fecha', ancho: 12 },
+      { titulo: 'Evento', ancho: 9 },
+      { titulo: 'Cliente', ancho: 30 },
+      { titulo: 'Tipo', ancho: 13 },
+      { titulo: 'Salones', ancho: 34 },
+      { titulo: 'Medio de pago', ancho: 20 },
+      { titulo: 'Monto', ancho: 16 },
+    ],
+    filas: pagos.map((pago) => [
+      fechaLegible(pago.fecha),
       pago.eventoId,
       pago.cliente,
       pago.tipoEvento,
       pago.salones.length > 0 ? pago.salones.join(' / ') : SIN_SALON,
       pago.medioPago,
-      pago.monto,
-    ]
-      .map(celdaCsv)
-      .join(','),
-  );
-  return [encabezado.join(','), ...lineas].join('\n');
+      { value: Number(pago.monto), format: '"$" #,##0.00' },
+    ]),
+  };
 }

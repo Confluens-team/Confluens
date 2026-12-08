@@ -158,7 +158,7 @@ describe('reportes.servicio: generarReporteIngresos', () => {
 });
 
 describe('reportes.servicio: exportarReporteIngresos', () => {
-  it('arma un CSV con un renglón por pago y escapa las celdas con comas o comillas', async () => {
+  it('arma una tabla con un renglón por pago y el monto como número', async () => {
     const repo: ReportesRepositorio = {
       listarPagosDelPeriodo: async () => [
         pago(1, '1000', {
@@ -169,12 +169,37 @@ describe('reportes.servicio: exportarReporteIngresos', () => {
       ],
     };
 
-    const csv = await exportarReporteIngresos(periodo, repo);
+    const tabla = await exportarReporteIngresos(periodo, repo);
 
-    expect(csv.split('\n')).toEqual([
-      'fecha,evento,cliente,tipo,salones,medioPago,monto',
-      '2026-11-10,10,"Medina, Hnos.",Corporativo,Salón Pucará / Salón Iguazú,Efectivo,1000.00',
-      '2026-11-10,11,Agustina Herrera,Social,Sin salón,Débito,250.50',
+    expect(tabla.columnas.map((columna) => columna.titulo)).toEqual([
+      'Fecha',
+      'Evento',
+      'Cliente',
+      'Tipo',
+      'Salones',
+      'Medio de pago',
+      'Monto',
+    ]);
+    const formatoPesos = '"$" #,##0.00';
+    expect(tabla.filas).toEqual([
+      [
+        '10/11/2026',
+        10,
+        'Medina, Hnos.',
+        'Corporativo',
+        'Salón Pucará / Salón Iguazú',
+        'Efectivo',
+        { value: 1000, format: formatoPesos },
+      ],
+      [
+        '10/11/2026',
+        11,
+        'Agustina Herrera',
+        'Social',
+        'Sin salón',
+        'Débito',
+        { value: 250.5, format: formatoPesos },
+      ],
     ]);
   });
 });

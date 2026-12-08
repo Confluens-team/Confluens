@@ -459,7 +459,7 @@ cobro nuevo. **No se puede dar de baja el único medio activo**, porque sin medi
 
 **Reporte de ingresos** (HU-21 del backlog, Sprint 6; decisiones del 29/11/2026, a confirmar con el
 PO). Lo cobrado en un período, por tipo de evento y por salón, con el detalle de los pagos y
-exportación a CSV. Lo ven solo el GG y el ADM, en Configuración de negocio.
+exportación a Excel (.xlsx). Lo ven solo el GG y el ADM, en Configuración de negocio.
 - Cuenta los **pagos por su fecha** (`Pago.fecha`), con el «desde» y el «hasta» incluidos. Los
   anulados no suman; los de un evento cancelado sí, porque no se reintegran (RN-06).
 - Un pago es del evento, no de un salón: **suma entero en cada salón** que ocupa el evento, en
@@ -476,7 +476,7 @@ transacción que el cambio, con un helper común sobre `audit_log` (HU-25 del ba
 - **Dónde se ve** (solo el GG y el ADM): la pestaña Auditoría de Configuración de negocio, con un
   **Resumen** (indicadores de los últimos días y lo que queda «para revisar») y un **Registro**
   filtrable por parte del sistema, usuario, fechas, campo, tipo (alta, baja o modificación) y
-  sensibles, con un panel de detalle y exportación a CSV; y la pestaña **Historial** de cada consulta
+  sensibles, con un panel de detalle y exportación a Excel (.xlsx); y la pestaña **Historial** de cada consulta
   y evento, con los cambios de su presupuesto, sus pagos y su solicitud.
 - **Cambios sensibles** (15/11/2026): el incremento de precios, el precio de un servicio, los precios
   de un salón, el total de un presupuesto, el rol, la baja o la contraseña de un usuario y la baja de
