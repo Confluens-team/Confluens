@@ -103,7 +103,7 @@ describe('cómo se cuenta un cambio', () => {
       ),
     ).toBe('Anuló un pago');
     expect(resumenDelCambio(alta)).toBe('Creó evento');
-    expect(resumenDelCambio(reserva)).toBe('Pasó a Reservado');
+    expect(resumenDelCambio(reserva)).toBe('Pasó a Confirmado');
     expect(resumenDelCambio(cambioDePersonas)).toBe('Cambió personas');
     expect(cantidadDeCampos(cambioDePersonas)).toBe('1 campo modificado');
     expect(cantidadDeCampos(alta)).toBe('Registro creado');
