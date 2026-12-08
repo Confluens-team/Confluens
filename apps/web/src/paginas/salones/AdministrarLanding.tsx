@@ -103,9 +103,7 @@ function EditorDeFoto({
                 <div>
                   <Dialog.Title className="font-heading text-lg font-medium">{nombre}</Dialog.Title>
                   <Dialog.Description className="text-sm text-muted-foreground">
-                    {fotoUrl
-                      ? 'La foto que se muestra en la landing.'
-                      : 'Foto de ejemplo: es la que se ve en la landing hasta que subas una propia.'}
+                    La foto que se muestra en la landing.
                   </Dialog.Description>
                 </div>
                 <Dialog.Close asChild>
@@ -176,11 +174,7 @@ function EditorDeFoto({
           <p className="text-sm text-muted-foreground">La foto guardada no se pudo cargar.</p>
         )}
         {!error && !imagenRota && (
-          <p className="text-xs text-muted-foreground">
-            {fotoUrl || !fotoDeRespaldo
-              ? 'JPG, PNG o WebP de hasta 10 MB.'
-              : 'Foto de ejemplo: es la que se ve en la landing hasta que subas una propia. JPG, PNG o WebP de hasta 10 MB.'}
-          </p>
+          <p className="text-xs text-muted-foreground">JPG, PNG o WebP de hasta 10 MB.</p>
         )}
       </div>
     </div>
