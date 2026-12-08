@@ -19,6 +19,8 @@ const fechaYHora = (fecha: string) =>
     month: 'short',
     hour: '2-digit',
     minute: '2-digit',
+    // Siempre 24 hs: es-AR pondría «p. m.».
+    hourCycle: 'h23',
   });
 
 function CheckSeguimiento({

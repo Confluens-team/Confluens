@@ -105,6 +105,8 @@ const FORMATO_FECHA_HORA = new Intl.DateTimeFormat('es-AR', {
   timeZone: ZONA_HORARIA_EVENTOS,
   dateStyle: 'short',
   timeStyle: 'short',
+  // es-AR muestra «9:05 p. m.» por defecto: en el sistema las horas van siempre en 24 hs.
+  hourCycle: 'h23',
 });
 
 // Las fechas de calendario (@db.Date) llegan como medianoche UTC: se muestran sin hora y sin
