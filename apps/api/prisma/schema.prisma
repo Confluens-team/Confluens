@@ -192,6 +192,19 @@ model Servicio {
   actualizadoEn        DateTime           @updatedAt
 }
 
+// Formatos de armado que la landing muestra en "Cada salón, a la medida de tu evento"
+// (tarifario-2026.md:23-24). Son fijos y no se relacionan con las Distribucion de cada salón: solo
+// llevan la foto que sube el personal en Landing y fotos (pruebas manuales, 08/12/2026). Los cinco
+// los carga la migración que crea la tabla; `orden` es el de la landing.
+model FormatoArmado {
+  id            Int      @id @default(autoincrement())
+  nombre        String   @unique
+  orden         Int
+  fotoUrl       String?
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+}
+
 // Consulta del canal público. clienteId es nullable desde el día 1: en el Sprint 1 el formulario
 // no requiere autenticación. Puede descartarse sin convertirse en evento.
 // salonId es el salón que el cliente eligió en la landing antes de abrir el formulario (HU-07). Es

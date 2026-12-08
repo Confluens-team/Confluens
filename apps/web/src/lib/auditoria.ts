@@ -13,6 +13,7 @@ export const NOMBRES_DE_ENTIDAD: Record<EntidadAuditada, string> = {
   Salon: 'Salón',
   Distribucion: 'Distribución',
   Servicio: 'Servicio',
+  FormatoArmado: 'Formato de armado',
   ConfiguracionPrecios: 'Incremento de precios',
   MedioPago: 'Medio de pago',
   Cliente: 'Cliente',

@@ -7,6 +7,7 @@ import { Cargando } from '@/components/PantallaDeCarga';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
+import { useActualizarFotoFormato, useFormatosArmado } from '@/hooks/use-formatos-armado';
 import { TAMANO_MAXIMO_FOTO, useSubirFoto } from '@/hooks/use-fotos';
 import { useActualizarLandingSalon, useSalones } from '@/hooks/use-salones';
 import { useActualizarLandingServicio, useServicios } from '@/hooks/use-servicios';
@@ -17,7 +18,7 @@ function mensajeDeError(error: unknown, alternativa: string): string {
   return error instanceof ErrorApiCliente || error instanceof Error ? error.message : alternativa;
 }
 
-// Editor de la foto, igual para salones y para servicios. Se elige el archivo de la galería (en el
+// Editor de la foto, igual para salones, formatos de armado y servicios. Se elige el archivo de la galería (en el
 // celular abre la galería o la cámara), se sube directo a Cloudinary y se guarda la URL que
 // devuelve, todo de una: no hay un paso "Guardar" aparte, así no quedan fotos subidas sin usar
 // (ADR 0009). La foto anterior la borra la API al guardar la nueva o al quitarla.
@@ -201,6 +202,12 @@ export function AdministrarLanding({ puedePublicar }: { puedePublicar: boolean }
 
   const actualizarSalon = useActualizarLandingSalon();
   const actualizarServicio = useActualizarLandingServicio();
+  const {
+    data: formatos,
+    isLoading: cargandoFormatos,
+    isError: errorFormatos,
+  } = useFormatosArmado();
+  const actualizarFormato = useActualizarFotoFormato();
 
   return (
     <div className="mx-auto max-w-3xl space-y-10 p-6">
@@ -272,6 +279,42 @@ export function AdministrarLanding({ puedePublicar }: { puedePublicar: boolean }
               </li>
             );
           })}
+        </ul>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-medium">Formatos de armado</h2>
+        <p className="text-sm text-muted-foreground">
+          Se muestran en la landing, en «Cada salón, a la medida de tu evento». Sin foto, se ve el
+          número del formato.
+        </p>
+
+        {cargandoFormatos && <Cargando texto="Cargando formatos…" />}
+        {errorFormatos && (
+          <p className="text-sm text-destructive">No se pudieron cargar los formatos de armado.</p>
+        )}
+        {actualizarFormato.isError && (
+          <p className="text-sm text-destructive">
+            {mensajeDeError(actualizarFormato.error, 'No se pudo actualizar el formato.')}
+          </p>
+        )}
+
+        <ul className="divide-y rounded-lg border">
+          {formatos?.map((formato) => (
+            <li key={formato.id} className="space-y-3 p-4">
+              <p className="font-medium">{formato.nombre}</p>
+              <EditorDeFoto
+                idCampo={`foto-formato-${formato.id}`}
+                nombre={formato.nombre}
+                destino="formatos"
+                fotoUrl={formato.fotoUrl}
+                guardando={
+                  actualizarFormato.isPending && actualizarFormato.variables?.id === formato.id
+                }
+                onGuardar={(fotoUrl) => actualizarFormato.mutate({ id: formato.id, fotoUrl })}
+              />
+            </li>
+          ))}
         </ul>
       </section>
 
