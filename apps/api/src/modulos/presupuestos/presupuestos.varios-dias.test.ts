@@ -525,21 +525,74 @@ describe('modificarPresupuesto con varios días (HU-50)', () => {
       });
     });
 
-    it('a un día sin horario guardado no le pone el del pedido: eso lo hace el agendar', async () => {
+    // Pruebas manuales (08/12/2026): antes el horario de un día sin horario esperaba al agendar,
+    // que pide todos los días completos. Ahora se guarda día por día.
+    it('a un día sin horario guardado le pone el del pedido, aunque el otro día no tenga', async () => {
       const repo = repoParaModificar(presupuestoConDias(['2040-04-30', '2040-05-01']));
 
       await modificarPresupuesto(
         77,
         {
+          dias: [dia('2040-04-30', ampliado('2040-04-30', '2040-05-01')), dia('2040-05-01')],
+        } as never,
+        comoRepo(repo),
+      );
+
+      const [primero, segundo] = diasGuardados(repo);
+      expect(primero).toMatchObject({ inicio: new Date('2040-04-30T12:00:00.000Z') });
+      expect(segundo).not.toHaveProperty('inicio');
+    });
+
+    it('guarda la distribución de un salón en ese día, sin pedir la de los demás', async () => {
+      const repo = {
+        ...repoParaModificar(presupuestoConDias(['2040-04-30', '2040-05-01'])),
+        buscarDistribucionesPorIds: vi.fn(() =>
+          Promise.resolve([{ id: 31, salonId: 5, nombre: 'Banquete' }]),
+        ),
+        fijarDistribucionesDelDia: vi.fn(() => Promise.resolve()),
+      };
+
+      await modificarPresupuesto(
+        77,
+        {
           dias: [
-            dia('2040-04-30', ampliado('2040-04-30', '2040-05-01')),
-            dia('2040-05-01', ampliado('2040-05-01', '2040-05-02')),
+            dia('2040-04-30', { salones: [{ salonId: 5, distribucionId: 31 }] }),
+            dia('2040-05-01'),
           ],
         } as never,
         comoRepo(repo),
       );
 
-      expect(diasGuardados(repo).every((d) => !('inicio' in d))).toBe(true);
+      expect(repo.fijarDistribucionesDelDia).toHaveBeenCalledTimes(1);
+      expect(repo.fijarDistribucionesDelDia).toHaveBeenCalledWith(
+        700,
+        new Map([[5, 31]]),
+        undefined,
+      );
+    });
+
+    it('rechaza una distribución de otro salón', async () => {
+      const repo = {
+        ...repoParaModificar(presupuestoConDias(['2040-04-30', '2040-05-01'])),
+        buscarDistribucionesPorIds: vi.fn(() =>
+          Promise.resolve([{ id: 40, salonId: 6, nombre: 'Escuela' }]),
+        ),
+        fijarDistribucionesDelDia: vi.fn(),
+      };
+
+      const error = await modificarPresupuesto(
+        77,
+        {
+          dias: [
+            dia('2040-04-30', { salones: [{ salonId: 5, distribucionId: 40 }] }),
+            dia('2040-05-01'),
+          ],
+        } as never,
+        comoRepo(repo),
+      ).catch((e: unknown) => e);
+
+      expect(error).toMatchObject({ status: 422 });
+      expect(repo.reemplazarDiasYLineas).not.toHaveBeenCalled();
     });
   });
 

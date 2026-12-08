@@ -773,6 +773,11 @@ export function EditarConsultaPorDias({
           salones: d.salonesSel.map((s) => ({
             salonId: s.salonId,
             precioUnitario: aImporte(s.precio),
+            // La distribución se guarda día por día (pruebas manuales, 08/12/2026), sin esperar a
+            // que estén las de todos los días.
+            ...(d.distribuciones[s.salonId] && {
+              distribucionId: Number(d.distribuciones[s.salonId]),
+            }),
           })),
           servicios: d.lineas
             .filter((l) => l.servicioId !== null)
@@ -1749,7 +1754,9 @@ export function EditarConsultaPorDias({
           >
             {valido && agendaIncompleta && (
               <p className="text-xs text-amber-900">
-                El horario y la distribución se guardan cuando están en todos los días. Falta:{' '}
+                {consulta.estado === 'Confirmado'
+                  ? 'El horario y la distribución se guardan cuando están en todos los días. Falta: '
+                  : 'Se guarda el horario y la distribución de cada día que los tenga. Para agendar el evento falta: '}
                 {agendaIncompleta}.
               </p>
             )}
@@ -1788,8 +1795,8 @@ export function EditarConsultaPorDias({
                 <CheckCircle2 className="size-4 shrink-0" />
               )}{' '}
               {horarioNoGuardado
-                ? horarioConElPresupuesto
-                  ? 'Presupuesto y horario guardados, pero falta agendar'
+                ? horarioConElPresupuesto || (consulta.estado !== 'Confirmado' && !agendar.isError)
+                  ? 'Cambios guardados, pero falta agendar'
                   : 'Presupuesto guardado, pero el horario no'
                 : 'Cambios guardados'}
               {guardadaConPreciosNuevos && ', con los precios actualizados al último día'}.
@@ -1804,9 +1811,9 @@ export function EditarConsultaPorDias({
             {horarioSinAgendar.length > 0 && (
               <p className="text-xs">
                 Falta: {horarioSinAgendar.join('; ')}.{' '}
-                {horarioConElPresupuesto
-                  ? 'La distribución se guarda cuando todos los días tienen horario y distribución: completalos y guardá de nuevo.'
-                  : 'El horario y la distribución se guardan cuando están en todos los días: completalos y guardá de nuevo.'}
+                {consulta.estado === 'Confirmado'
+                  ? 'El horario y la distribución se guardan cuando están en todos los días: completalos y guardá de nuevo.'
+                  : 'Lo que cargaste de cada día ya quedó guardado; cuando todos los días tengan horario y distribución, el evento se agenda al guardar.'}
               </p>
             )}
           </div>
