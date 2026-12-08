@@ -105,7 +105,9 @@ export function InputCodigo({
     <div
       role="group"
       aria-labelledby={etiquetaId}
-      className="flex justify-between gap-2 sm:justify-center"
+      // Una columna igual por celda: entre todas ocupan el ancho del formulario, como el botón.
+      className="grid gap-2"
+      style={{ gridTemplateColumns: `repeat(${largo}, minmax(0, 1fr))` }}
     >
       {celdas.map((celda, i) => (
         <input
@@ -129,7 +131,7 @@ export function InputCodigo({
           onPaste={(evento) => alPegar(i, evento)}
           onFocus={(evento) => evento.target.select()}
           className={cn(
-            'h-12 w-full max-w-12 min-w-0 rounded-lg border border-input bg-background text-center font-mono text-xl font-semibold text-foreground transition-colors outline-none',
+            'h-12 w-full min-w-0 rounded-lg border border-input bg-background text-center font-mono text-xl font-semibold text-foreground transition-colors outline-none',
             'focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50',
             'disabled:cursor-not-allowed disabled:opacity-50',
             invalido && 'border-destructive ring-destructive/20',

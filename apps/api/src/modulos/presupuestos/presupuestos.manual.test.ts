@@ -114,7 +114,7 @@ const social = (cliente: object, consulta: object = {}) => ({
 const lucia = {
   nombre: 'Lucía',
   apellido: 'Pérez',
-  telefono: '+54 9 351 616-7991',
+  telefono: '+54 9 351 555-0123',
   correo: 'Lucia@Mail.com',
 };
 
@@ -128,7 +128,7 @@ describe('esquemaCrearConsultaManual', () => {
   it('normaliza el cliente nuevo como el registro: celular en E.164 y correo en minúsculas', () => {
     const datos = pedido(corporativa({ nuevo: lucia }));
     expect(datos.cliente).toEqual({
-      nuevo: { ...lucia, telefono: '+5493516167991', correo: 'lucia@mail.com' },
+      nuevo: { ...lucia, telefono: '+5493515550123', correo: 'lucia@mail.com' },
     });
   });
 
@@ -200,7 +200,7 @@ describe('registrarConsultaManual', () => {
       {
         nombre: 'Lucía',
         apellido: 'Pérez',
-        telefono: '+5493516167991',
+        telefono: '+5493515550123',
         correo: 'lucia@mail.com',
       },
       undefined,

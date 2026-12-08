@@ -134,13 +134,7 @@ function TituloSeccion({
 // Tres y no cinco: antes cada sección tenía el suyo y la página se leía como cinco caminos
 // distintos en lugar de una acción repetida. Se quitaron el de esta sección y el de cada ficha de
 // salón (ver SalonesPublicos, que documenta el criterio de HU-07 que eso deja sin cumplir).
-export function Landing({
-  onCotizar,
-  onAccesoPersonal,
-}: {
-  onCotizar: (salonId?: number) => void;
-  onAccesoPersonal: () => void;
-}) {
+export function Landing({ onCotizar }: { onCotizar: (salonId?: number) => void }) {
   return (
     <main className="fondo-papel text-foreground">
       {/* Portada */}
@@ -432,11 +426,8 @@ export function Landing({
           </div>
         </div>
         <div className="border-t border-crema/10">
-          <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 text-xs text-crema/50 sm:px-6">
-            <span>© 2026 Los Abuelos Servicios Gastronómicos SRL</span>
-            <button type="button" className="hover:text-crema" onClick={onAccesoPersonal}>
-              Acceso personal
-            </button>
+          <div className="mx-auto max-w-6xl px-4 py-4 text-xs text-crema/50 sm:px-6">
+            © 2026 Los Abuelos Servicios Gastronómicos SRL
           </div>
         </div>
       </footer>

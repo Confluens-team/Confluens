@@ -189,10 +189,10 @@ function RutaPresupuesto({ sesionCliente }: { sesionCliente: Sesion | null }) {
 }
 
 function RutaLanding() {
-  const navigate = useNavigate();
   // cotizar() viene de SitioPublico por el <Outlet>: es el que sabe abrir el modal de acceso.
   const { cotizar } = useOutletContext<{ cotizar: (salonId?: number) => void }>();
-  return <Landing onCotizar={cotizar} onAccesoPersonal={() => navigate('/acceso')} />;
+  // La landing no enlaza al login del personal: se entra escribiendo /acceso.
+  return <Landing onCotizar={cotizar} />;
 }
 
 function RutaAcceso({ sesion }: { sesion: Sesion | null | undefined }) {

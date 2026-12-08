@@ -21,7 +21,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useIniciarSesion, useRegistrarCliente } from '@/hooks/use-sesion';
 import { ErrorApiCliente } from '@/lib/api';
-import { ayudaDelCelular, ejemploDelCelular, telefonoInternacional } from '@/lib/paises';
+import { ayudaDelCelular, telefonoInternacional } from '@/lib/paises';
 import { FOTOS } from '@/lib/fotos';
 import { ariaDeCampo, idDeError } from '@/lib/campo-accesible';
 import { cn } from '@/lib/utils';
@@ -58,8 +58,8 @@ function mensajeDeError(error: unknown, porDefecto: string) {
   return error instanceof ErrorApiCliente ? error.message : porDefecto;
 }
 
-// El cliente elige el país en el selector y escribe solo el número nacional (3516167991): el
-// código del país lo agrega el sistema. A la API viaja el celular ya en formato internacional, con
+// El cliente elige el país en el selector y escribe solo el número nacional: el código del país
+// lo agrega el sistema. A la API viaja el celular ya en formato internacional, con
 // el mismo contrato de siempre (esquemaRegistroCliente lo vuelve a validar y normalizar).
 type CamposRegistro = RegistroCliente & { pais: CodigoPais };
 
@@ -142,7 +142,7 @@ function FormularioRegistro({
             type="tel"
             inputMode="tel"
             autoComplete="tel-national"
-            placeholder={ejemploDelCelular(pais)}
+            placeholder="Número de celular"
             className="h-10"
             {...ariaDeCampo('reg-telefono', errors.telefono?.message, 'reg-telefono-ayuda')}
             {...register('telefono')}

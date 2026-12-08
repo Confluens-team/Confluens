@@ -36,8 +36,8 @@ describe('normalizarCelular', () => {
 });
 
 describe('normalizarCelular con el país del selector', () => {
-  it('con Argentina por defecto, el número nacional sin 0 ni 15 alcanza (3516167991)', () => {
-    expect(normalizarCelular('3516167991')).toBe('+5493516167991');
+  it('con Argentina por defecto, el número nacional sin 0 ni 15 alcanza (3515550123)', () => {
+    expect(normalizarCelular('3515550123')).toBe('+5493515550123');
   });
 
   it('con otro país usa su código: Uruguay + 94123456', () => {
@@ -45,11 +45,11 @@ describe('normalizarCelular con el país del selector', () => {
   });
 
   it('un número que no es celular en el país elegido se rechaza', () => {
-    expect(normalizarCelular('3516167991', 'UY')).toBeNull();
+    expect(normalizarCelular('3515550123', 'UY')).toBeNull();
   });
 
   it('si el texto trae + manda ese código y no el del selector', () => {
-    expect(normalizarCelular('+54 9 351 616 7991', 'UY')).toBe('+5493516167991');
+    expect(normalizarCelular('+54 9 351 555 0123', 'UY')).toBe('+5493515550123');
   });
 });
 

@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label';
 import { useClientes } from '@/hooks/use-clientes';
 import { ariaDeCampo, idDeError } from '@/lib/campo-accesible';
 import { nombreCompleto } from '@/lib/formato';
-import { ayudaDelCelular, ejemploDelCelular } from '@/lib/paises';
+import { ayudaDelCelular } from '@/lib/paises';
 
 export interface DatosClienteNuevo {
   nombre: string;
@@ -193,7 +193,7 @@ export function ElegirCliente({
                 type="tel"
                 inputMode="tel"
                 autoComplete="off"
-                placeholder={ejemploDelCelular(datos.pais)}
+                placeholder="Número de celular"
                 className="h-10"
                 value={datos.telefono}
                 onChange={(e) => cambiar('telefono', e.target.value)}
