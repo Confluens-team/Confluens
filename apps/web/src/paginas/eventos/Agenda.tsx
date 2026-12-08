@@ -26,6 +26,7 @@ import { ComandaEvento } from './ComandaEvento';
 import { DetalleEvento } from './DetalleEvento';
 import type { DiaEnLaAgenda } from './dia-en-la-agenda';
 import { ESTADOS, ESTADOS_DEL_FILTRO } from './estado-evento';
+import { ordenarParaLaLista } from './orden-de-la-lista';
 import { TarjetaResumenEvento } from './TarjetaResumenEvento';
 
 export type VistaAgenda = 'calendario' | 'lista';
@@ -71,19 +72,40 @@ function ListaDeEventos({
   seleccionadoId: number | null;
   onSeleccionar: (id: number, ancla: HTMLElement) => void;
 }) {
-  const porMes = new Map<string, EventoAgenda[]>();
-  for (const evento of eventos) {
-    const mes = fechaLocal(evento.fecha).toLocaleDateString('es-AR', {
-      month: 'long',
-      year: 'numeric',
-    });
-    porMes.set(mes, [...(porMes.get(mes) ?? []), evento]);
-  }
+  // Pruebas manuales (08/12/2026): arriba el próximo evento y hacia abajo los más lejanos; los que
+  // ya pasaron, al final y del más reciente al más viejo.
+  const { proximos, pasados } = ordenarParaLaLista(eventos, hoyISO());
+  const porMes = (lista: EventoAgenda[]) => {
+    const meses = new Map<string, EventoAgenda[]>();
+    for (const evento of lista) {
+      const mes = fechaLocal(evento.fecha).toLocaleDateString('es-AR', {
+        month: 'long',
+        year: 'numeric',
+      });
+      meses.set(mes, [...(meses.get(mes) ?? []), evento]);
+    }
+    return [...meses];
+  };
+  const grupos = [
+    ...porMes(proximos).map(([mes, delMes]) => ({ clave: `proximo-${mes}`, mes, delMes })),
+    ...porMes(pasados).map(([mes, delMes]) => ({ clave: `pasado-${mes}`, mes, delMes })),
+  ];
+  const primerPasado = grupos.findIndex((grupo) => grupo.clave.startsWith('pasado-'));
 
   return (
     <div className="space-y-6">
-      {[...porMes].map(([mes, delMes]) => (
-        <section key={mes}>
+      {proximos.length === 0 && pasados.length > 0 && (
+        <p className="rounded-xl bg-card px-5 py-4 text-sm text-muted-foreground ring-1 ring-border">
+          No hay eventos próximos con estos filtros.
+        </p>
+      )}
+      {grupos.map(({ clave, mes, delMes }, i) => (
+        <section key={clave}>
+          {i === primerPasado && (
+            <h2 className="mb-4 border-t border-border pt-6 font-serif text-lg font-semibold text-muted-foreground">
+              Eventos pasados
+            </h2>
+          )}
           <h3 className="mb-3 text-xs font-semibold tracking-[0.2em] text-dorado-texto uppercase first-letter:uppercase">
             {mes}
           </h3>
