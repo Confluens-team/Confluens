@@ -156,12 +156,21 @@ describe('contraseña nueva — largo', () => {
     );
   });
 
-  it('el login no impone política: una cuenta con una contraseña vieja, corta o larga, tiene que poder entrar', () => {
-    for (const contrasena of ['123', 'a'.repeat(200)]) {
-      expect(esquemaCredenciales.safeParse({ email: 'ana@empresa.com', contrasena }).success).toBe(
-        true,
-      );
-    }
+  it('el login no impone la política: una cuenta con una contraseña vieja y corta tiene que poder entrar', () => {
+    expect(
+      esquemaCredenciales.safeParse({ email: 'ana@empresa.com', contrasena: '123' }).success,
+    ).toBe(true);
+  });
+
+  it('el login tiene el mismo tope de 72 bytes que el alta (pruebas manuales, 08/12/2026)', () => {
+    const login = (contrasena: string) =>
+      esquemaCredenciales.safeParse({ email: 'ana@empresa.com', contrasena });
+    expect(login(contrasenaDe(72)).success).toBe(true);
+    expect(login(contrasenaDe(73)).success).toBe(false);
+    expect(login(contrasenaDe(73)).error?.issues[0]?.message).toContain('72');
+    expect(
+      esquemaCambiarMiContrasena.safeParse({ actual: 'a'.repeat(73), nueva: 'x' }).success,
+    ).toBe(false);
   });
 });
 
