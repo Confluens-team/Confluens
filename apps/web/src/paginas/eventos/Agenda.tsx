@@ -61,6 +61,18 @@ function Chip({
   );
 }
 
+// El día de la lista: el número grande y el día de la semana abajo.
+function DiaDeLaLista({ fecha }: { fecha: Date }) {
+  return (
+    <div className="w-12 text-center">
+      <p className="font-serif text-2xl leading-none font-semibold text-bordo">{fecha.getDate()}</p>
+      <p className="text-[0.65rem] text-muted-foreground uppercase">
+        {fecha.toLocaleDateString('es-AR', { weekday: 'short' })}
+      </p>
+    </div>
+  );
+}
+
 // La lista de siempre: los eventos agrupados por mes, con el detalle a un clic. Convive con el
 // calendario porque para "¿qué hay en noviembre?" se lee de un tirón, sin pasar de día en día.
 function ListaDeEventos({
@@ -128,13 +140,18 @@ function ListaDeEventos({
                       seleccionadoId === evento.id && 'bg-muted/60',
                     )}
                   >
-                    <div className="w-12 shrink-0 text-center">
-                      <p className="font-serif text-2xl leading-none font-semibold text-bordo">
-                        {fecha.getDate()}
-                      </p>
-                      <p className="text-[0.65rem] text-muted-foreground uppercase">
-                        {fecha.toLocaleDateString('es-AR', { weekday: 'short' })}
-                      </p>
+                    {/* Pruebas manuales (08/12/2026): un evento de varios días muestra el primero y
+                        el último, «9 MIÉ – 12 SÁB», y no solo el día en que empieza. */}
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <DiaDeLaLista fecha={fecha} />
+                      {resumen.dias > 1 && (
+                        <>
+                          <span className="text-muted-foreground" aria-hidden>
+                            –
+                          </span>
+                          <DiaDeLaLista fecha={fechaLocal(evento.fechaFin)} />
+                        </>
+                      )}
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-medium">
