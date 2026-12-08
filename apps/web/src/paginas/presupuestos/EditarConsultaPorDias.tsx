@@ -131,6 +131,11 @@ interface DiaEditable {
   // La distribución de cada salón del día: id del salón → id de la distribución ('' sin elegir).
   distribuciones: Record<number, string>;
   lineas: LineaEditable[];
+  // La fecha con la que este día está guardado; sin día guardado (uno nuevo de la franja o una
+  // copia), undefined. Contra lo guardado de esa fecha se comparan los precios al mover la franja
+  // (pruebas manuales, 08/12/2026): buscarlo por la fecha nueva no encontraba nada y el aviso de
+  // precios recalculados no salía.
+  fechaGuardada?: string;
 }
 
 const OTRO = 'otro';
@@ -174,6 +179,8 @@ const copiaDeDia = (dia: DiaEditable): DiaEditable => ({
   distribuciones: { ...dia.distribuciones },
   // Cada línea copiada es una nueva: su clave no puede repetir la del día de origen.
   lineas: dia.lineas.map((l, i) => ({ ...l, clave: `copia-${Date.now()}-${i}` })),
+  // La copia no está guardada: no tiene precios anteriores contra los que compararse.
+  fechaGuardada: undefined,
 });
 
 // El horario de un día al abrir la consulta: lo agendado o, si no, lo que pidió el cliente (el del día,
@@ -209,6 +216,7 @@ function diaEditableDe(consulta: ConsultaDetallada, fecha: string): DiaEditable 
   if (!dia) return diaVacio();
   const delDia = consulta.lineas.filter((l) => l.diaId === dia.id);
   return {
+    fechaGuardada: fecha,
     personas: String(dia.cantidadPersonas),
     jornada: dia.tipoJornada ?? consulta.tipoJornada,
     ...horasIniciales(consulta, dia),
@@ -253,7 +261,11 @@ function firmaDeLaConsulta(
     tipo,
     tipoSocial,
     detalleOtro,
-    dias.map((d) => ({ ...d, lineas: d.lineas.map(({ clave: _clave, ...linea }) => linea) })),
+    // La fecha guardada no es algo que se edite: queda afuera de la firma.
+    dias.map(({ fechaGuardada: _fechaGuardada, ...d }) => ({
+      ...d,
+      lineas: d.lineas.map(({ clave: _clave, ...linea }) => linea),
+    })),
   ]);
 }
 
@@ -420,10 +432,14 @@ export function EditarConsultaPorDias({
       ? servicio.precio
       : proyector.servicio(servicio, servicio.precio, referencia);
 
-  // Lo guardado de cada día, por su fecha: a eso vuelven los precios si se vuelve a la referencia
-  // original, y contra eso se muestra qué cambió.
-  const originalesDelDia = (fecha: string) => {
-    const guardadoDelDia = guardado.dias.find((d) => d.fecha === fecha);
+  // Lo guardado de cada día, por la fecha con la que se guardó (no la que tiene ahora en pantalla):
+  // a eso vuelven los precios si se vuelve a la referencia original, y contra eso se muestra qué
+  // cambió. Un día sin guardar no tiene nada.
+  const originalesDelDia = (fechaGuardada: string | undefined) => {
+    const guardadoDelDia =
+      fechaGuardada === undefined
+        ? undefined
+        : guardado.dias.find((d) => d.fecha === fechaGuardada);
     const lineasGuardadas = guardado.lineas.filter((l) => l.diaId === guardadoDelDia?.id);
     return {
       jornada: guardadoDelDia?.tipoJornada ?? guardado.tipoJornada,
@@ -442,8 +458,8 @@ export function EditarConsultaPorDias({
 
   // Un día con los precios de la referencia nueva (HU-54): el salón y los servicios propios toman el
   // vigente proyectado; si se vuelve a la referencia original, cada línea recupera lo guardado.
-  function conPreciosPara(d: DiaEditable, fecha: string, nuevaReferencia: string): DiaEditable {
-    const originales = originalesDelDia(fecha);
+  function conPreciosPara(d: DiaEditable, nuevaReferencia: string): DiaEditable {
+    const originales = originalesDelDia(d.fechaGuardada);
     const recalculado = preciosParaFecha(nuevaReferencia, d.salonesSel, d.lineas, {
       originalesSalon: originales.salon,
       originalesLinea: originales.linea,
@@ -475,16 +491,17 @@ export function EditarConsultaPorDias({
       corrimiento !== null &&
       nuevas[nuevas.length - 1] === sumarDias(fechas[fechas.length - 1]!, corrimiento / 86_400_000);
     const porFecha = new Map(fechas.map((f, i) => [f, dias[i]!]));
-    const siguientes = nuevas.map((f, i) => (corrida ? dias[i]! : (porFecha.get(f) ?? diaVacio())));
+    // Pasada a fechas que no comparten ningún día con las de antes (pruebas manuales, 08/12/2026):
+    // cada día va a su lugar, como en una corrida, en vez de quedar todos vacíos.
+    const sinDiasEnComun = !nuevas.some((f) => porFecha.has(f));
+    const siguientes = nuevas.map((f, i) =>
+      corrida || sinDiasEnComun ? (dias[i] ?? diaVacio()) : (porFecha.get(f) ?? diaVacio()),
+    );
     const nuevaReferencia = nuevas[nuevas.length - 1]!;
     const recalcular = nuevaReferencia !== referencia;
     setInicio(nuevoInicio);
     setFin(nuevoFin);
-    setDias(
-      recalcular
-        ? siguientes.map((d, i) => conPreciosPara(d, nuevas[i]!, nuevaReferencia))
-        : siguientes,
-    );
+    setDias(recalcular ? siguientes.map((d) => conPreciosPara(d, nuevaReferencia)) : siguientes);
     setActivo((anterior) => Math.min(anterior, nuevas.length - 1));
   }
 
@@ -701,7 +718,7 @@ export function EditarConsultaPorDias({
   const referenciaCambiada = !!referencia && referencia !== guardado.evento.fechaFin;
   const cambiosPorFecha: CambioDePrecio[] = referenciaCambiada
     ? dias.flatMap((d, i) => {
-        const originales = originalesDelDia(fechas[i] ?? '');
+        const originales = originalesDelDia(d.fechaGuardada);
         return cambiosDePrecio(
           d.salonesSel,
           d.lineas,
@@ -1077,6 +1094,7 @@ export function EditarConsultaPorDias({
                 inicio={inicio}
                 fin={fin}
                 onChange={cambiarFranja}
+                avisarAlTerminar
                 className={referenciaCambiada ? claseCambiado : undefined}
               />
             </div>
@@ -1334,6 +1352,21 @@ export function EditarConsultaPorDias({
                   {formatearPesos(importes.total)}
                 </p>
               </div>
+            )}
+            {/* Pruebas manuales (08/12/2026): sin aviso, mover la fecha parecía no hacer nada. Con
+                el incremento en 0% (o sin meses de diferencia) los precios no cambian, y se dice. */}
+            {referenciaCambiada && cambiosPorFecha.length === 0 && !quedaSinArmar && (
+              <p
+                role="status"
+                className="mt-4 flex items-start gap-2 rounded-xl bg-muted px-4 py-3 text-sm text-muted-foreground"
+              >
+                <RefreshCw className="mt-0.5 size-4 shrink-0" />
+                <span>
+                  El último día pasó del {formatearFechaNumerica(guardado.evento.fechaFin)} al{' '}
+                  {formatearFechaNumerica(referencia)} y los precios siguen igual (incremento
+                  mensual: {textoDelIncremento(tramos)}).
+                </span>
+              </p>
             )}
 
             <div className="mt-4 overflow-x-auto">
