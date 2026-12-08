@@ -187,7 +187,7 @@ export function VerificarCelular({ onSalir }: { onSalir: () => void }) {
   return (
     <TarjetaAcceso
       titulo="Verificá tu celular"
-      descripcion="Para seguir, confirmá que el celular es tuyo. Es por única vez."
+      descripcion="Para seguir, confirmá que el celular es tuyo."
       onVolver={onSalir}
       textoVolver="Salir"
     >
