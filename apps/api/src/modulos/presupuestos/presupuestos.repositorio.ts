@@ -91,16 +91,27 @@ export async function buscarDistribucionesPorIds(
 /**
  * Fija la distribución de cada salón de un día (pruebas manuales, 08/12/2026): en una consulta se
  * guarda día por día, sin pasar por agendar. Va después de `reemplazarSalonesDelEvento`, así el
- * renglón del salón ya existe.
+ * renglón del salón ya existe. Se audita como los salones, un campo del evento con la distribución
+ * entre paréntesis; si no cambió nada, no queda registro.
  */
 export async function fijarDistribucionesDelDia(
+  eventoId: number,
   diaId: number,
   distribuciones: Map<number, number>,
   tx: Prisma.TransactionClient = prisma,
 ) {
-  for (const [salonId, distribucionId] of distribuciones) {
-    await tx.eventoSalon.updateMany({ where: { diaId, salonId }, data: { distribucionId } });
-  }
+  await enTransaccion(tx, async (t) => {
+    const antes = await salonesDelEvento(eventoId, t);
+    for (const [salonId, distribucionId] of distribuciones) {
+      await t.eventoSalon.updateMany({ where: { diaId, salonId }, data: { distribucionId } });
+    }
+    await registrarAuditoria(t, {
+      entidad: 'Evento',
+      entidadId: eventoId,
+      anterior: { salones: antes },
+      nuevo: { salones: await salonesDelEvento(eventoId, t) },
+    });
+  });
 }
 
 /**

@@ -565,6 +565,7 @@ describe('modificarPresupuesto con varios días (HU-50)', () => {
 
       expect(repo.fijarDistribucionesDelDia).toHaveBeenCalledTimes(1);
       expect(repo.fijarDistribucionesDelDia).toHaveBeenCalledWith(
+        expect.any(Number),
         700,
         new Map([[5, 31]]),
         undefined,

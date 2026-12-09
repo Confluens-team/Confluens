@@ -1611,7 +1611,7 @@ async function modificarPorDias(
       );
       const diaId = diaIds.get(dia.fecha);
       if (distribuciones.size > 0 && diaId !== undefined) {
-        await repo.fijarDistribucionesDelDia(diaId, distribuciones, tx);
+        await repo.fijarDistribucionesDelDia(presupuesto.eventoId, diaId, distribuciones, tx);
       }
     }
     await repo.actualizarEvento(
