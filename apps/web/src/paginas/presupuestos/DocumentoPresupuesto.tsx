@@ -285,7 +285,7 @@ export function DocumentoPresupuesto({
               Vencidos los {DIAS_VIGENCIA_PRESUPUESTO} días sin seña, el presupuesto se recalcula
               con los precios vigentes.
             </li>
-            <li>Cancelación hasta 48 horas corridas antes del evento. La seña no se reintegra.</li>
+            <li>Cancelación hasta 48 horas hábiles antes del evento. La seña no se reintegra.</li>
           </ul>
         </footer>
       )}
