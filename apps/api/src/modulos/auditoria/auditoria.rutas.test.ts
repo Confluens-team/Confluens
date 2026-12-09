@@ -4,7 +4,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { crearApp } from '../../app.js';
 import { firmarToken, NOMBRE_COOKIE_SESION } from '../../lib/jwt.js';
-import { filtroDeTipo, filtroPendiente, filtroSensible } from './auditoria.servicio.js';
+import {
+  exportarAuditoria,
+  filtroDeTipo,
+  filtroPendiente,
+  filtroSensible,
+} from './auditoria.servicio.js';
 
 // Se mockea el repositorio, no la base: el CI no levanta Postgres (ADR 0003).
 vi.mock('./auditoria.repositorio.js', () => ({
@@ -400,19 +405,52 @@ describe('POST /api/auditoria/:id/revision', () => {
 describe('GET /api/auditoria/exportar', () => {
   const app = crearApp();
 
-  it('descarga los cambios filtrados en CSV', async () => {
+  it('descarga los cambios filtrados en Excel', async () => {
     vi.mocked(repo.listarTodos).mockResolvedValue([fila] as never);
 
     const respuesta = await request(app)
       .get('/api/auditoria/exportar?entidad=Servicio')
-      .set('Cookie', [cookieDe('GERENTE_GENERAL')]);
+      .set('Cookie', [cookieDe('GERENTE_GENERAL')])
+      .buffer(true)
+      .parse((res, listo) => {
+        const partes: Buffer[] = [];
+        res.on('data', (parte: Buffer) => partes.push(parte));
+        res.on('end', () => listo(null, Buffer.concat(partes)));
+      });
 
     expect(respuesta.status).toBe(200);
-    expect(respuesta.headers['content-type']).toContain('text/csv');
-    expect(respuesta.headers['content-disposition']).toContain('auditoria.csv');
-    const [encabezado, linea] = respuesta.text.replace(/^\uFEFF/, '').split('\n');
-    expect(encabezado).toContain('fecha,usuario,rol,accion');
-    expect(linea).toContain('rf@confluens.test,RESPONSABLE_FINANZAS,modificacion,Servicio,4');
+    expect(respuesta.headers['content-type']).toContain('spreadsheetml.sheet');
+    expect(respuesta.headers['content-disposition']).toContain('auditoria.xlsx');
+    expect((respuesta.body as Buffer).subarray(0, 2).toString()).toBe('PK');
     expect(repo.listarTodos).toHaveBeenCalledWith({ entidad: 'Servicio' }, 5000);
+  });
+
+  it('arma una fila por cambio con la fecha en hora de Córdoba', async () => {
+    vi.mocked(repo.listarTodos).mockResolvedValue([fila] as never);
+
+    const tabla = await exportarAuditoria({ entidad: 'Servicio' });
+
+    expect(tabla.columnas.map((columna) => columna.titulo)).toEqual([
+      'Fecha',
+      'Usuario',
+      'Rol',
+      'Acción',
+      'Entidad',
+      'ID',
+      'Campos',
+      'Valor anterior',
+      'Valor nuevo',
+      'Sensible',
+      'Revisado por',
+      'Revisado el',
+    ]);
+    expect(tabla.filas[0]?.slice(1, 6)).toEqual([
+      'rf@confluens.test',
+      'RESPONSABLE_FINANZAS',
+      'modificacion',
+      'Servicio',
+      '4',
+    ]);
+    expect(tabla.filas[0]?.[0]).toMatch(/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/);
   });
 });

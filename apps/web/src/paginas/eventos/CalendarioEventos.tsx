@@ -16,37 +16,70 @@ import { ESTADOS } from './estado-evento';
 // `inicio` y `fin` son instantes y viajan en UTC: el calendario los pasa a hora local solo. `fecha`,
 // en cambio, es una fecha de calendario que llega como medianoche UTC, y tomarla tal cual dejaba al
 // evento un día antes en Argentina: por eso pasa por fechaLocal().
-function comoEventoDelCalendario(evento: EventoAgenda): EventInput {
+//
+// Pruebas manuales (08/12/2026): un evento de varios días se dibujaba como un solo bloque del primer
+// inicio al último fin, que en la vista de día o de semana tapaba también las noches. Ahora cada día
+// es un bloque propio, con su horario, sus salones y sus personas; todos llevan al mismo evento.
+function comoEventosDelCalendario(evento: EventoAgenda): EventInput[] {
   const { color } = ESTADOS[evento.estado];
-  const salon = `${evento.salones.length > 1 ? 'Salones' : 'Salón'} ${nombresDeSalones(evento.salones, 'a definir')}`;
-  return {
-    id: String(evento.id),
-    title: salon,
-    start: evento.inicio ?? fechaLocal(evento.fecha),
-    end: evento.fin ?? undefined,
-    allDay: !evento.inicio,
+  const textoDeSalones = (salones: { nombre: string }[]) =>
+    `${salones.length > 1 ? 'Salones' : 'Salón'} ${nombresDeSalones(salones, 'a definir')}`;
+  // Con etiqueta, primero la etiqueta: en un casillero chico es lo que identifica a la empresa.
+  const cliente = evento.cliente.etiqueta
+    ? `${evento.cliente.etiqueta.nombre} · ${nombreCompleto(evento.cliente)}`
+    : nombreCompleto(evento.cliente);
+  const comun = {
     backgroundColor: color,
     borderColor: color,
     textColor: '#f6f1ea', // crema
-    extendedProps: {
-      salon,
-      // Con etiqueta, primero la etiqueta: en un casillero chico es lo que identifica a la empresa.
-      cliente: evento.cliente.etiqueta
-        ? `${evento.cliente.etiqueta.nombre} · ${nombreCompleto(evento.cliente)}`
-        : nombreCompleto(evento.cliente),
-      // HU-50: con varios días, el rango de personas.
-      personas: resumenDelEvento(evento).personas,
-    },
   };
+  if (evento.dias.length <= 1) {
+    const salon = textoDeSalones(evento.salones);
+    return [
+      {
+        ...comun,
+        id: String(evento.id),
+        title: salon,
+        start: evento.inicio ?? fechaLocal(evento.fecha),
+        end: evento.fin ?? undefined,
+        allDay: !evento.inicio,
+        extendedProps: {
+          eventoId: evento.id,
+          salon,
+          cliente,
+          personas: resumenDelEvento(evento).personas,
+        },
+      },
+    ];
+  }
+  return evento.dias.map((dia, i) => {
+    const salon = textoDeSalones(dia.salones.length > 0 ? dia.salones : evento.salones);
+    return {
+      ...comun,
+      id: `${evento.id}-${dia.id}`,
+      title: salon,
+      start: dia.inicio ?? fechaLocal(dia.fecha),
+      end: dia.fin ?? undefined,
+      allDay: !dia.inicio,
+      extendedProps: {
+        eventoId: evento.id,
+        salon,
+        cliente,
+        personas: `${dia.cantidadPersonas} personas`,
+        dia: `Día ${i + 1} de ${evento.dias.length}`,
+      },
+    };
+  });
 }
 
 // El título por defecto es una sola línea: se reemplaza para que cada evento muestre el horario, el
 // salón, el cliente y la cantidad de personas, que es lo que pide el criterio 1.
 function ContenidoEvento(arg: EventContentArg) {
-  const { salon, cliente, personas } = arg.event.extendedProps as {
+  const { salon, cliente, personas, dia } = arg.event.extendedProps as {
     salon: string;
     cliente: string;
     personas: string;
+    dia?: string;
   };
   return (
     <div className="overflow-hidden px-0.5 leading-tight">
@@ -55,6 +88,7 @@ function ContenidoEvento(arg: EventContentArg) {
         {salon}
       </p>
       <p className="truncate text-[0.65rem] opacity-90">
+        {dia && <span className="font-semibold">{dia} · </span>}
         {cliente} · {personas}
       </p>
     </div>
@@ -102,19 +136,20 @@ export function CalendarioEventos({
         // Por defecto omite los minutos en punto y muestra "18" en lugar de "18:00".
         eventTimeFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}
         slotLabelFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}
-        events={eventos.map(comoEventoDelCalendario)}
+        events={eventos.flatMap(comoEventosDelCalendario)}
         // Sin esto la vista mensual dibuja los eventos con horario como un punto de color y texto
         // suelto, y el color del estado —que es lo que los distingue— casi no se ve.
         eventDisplay="block"
         eventContent={ContenidoEvento}
         // El evento con la tarjeta abierta se marca con un filete dorado: la tarjeta tapa parte de
         // la grilla y sin esto se pierde de vista cuál se está mirando.
+        // Los días de un mismo evento se marcan juntos y abren el mismo evento.
         eventClassNames={({ event }) =>
-          Number(event.id) === seleccionadoId ? ['evento-seleccionado'] : []
+          event.extendedProps['eventoId'] === seleccionadoId ? ['evento-seleccionado'] : []
         }
         eventClick={(click) => {
           click.jsEvent.preventDefault();
-          onSeleccionar(Number(click.event.id), click.el);
+          onSeleccionar(Number(click.event.extendedProps['eventoId']), click.el);
         }}
         // activeEnd es exclusivo y la API toma `hasta` inclusive: se pide un día menos.
         datesSet={({ view }) => {

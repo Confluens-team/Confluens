@@ -27,6 +27,18 @@ describe('auditoría: formato de los valores', () => {
     ).toMatch(/^2 × Coffee break \(.*10\.000\) · 1 × Pantalla LED \(a cotizar\)$/);
   });
 
+  it('un id de otro registro se lee con su nombre, o como número de registro', () => {
+    const nombres = { medioPagoId: new Map([['2', 'Transferencia']]) };
+    expect(formatearValor('medioPagoId', 2, nombres)).toBe('Transferencia');
+    expect(formatearValor('clienteId', 45, nombres)).toBe('#45');
+  });
+
+  it('los valores de enum se leen como en la agenda', () => {
+    expect(formatearValor('estado', 'Reservado')).toBe('Confirmado');
+    expect(formatearValor('tipoJornada', 'media')).toBe('Media jornada');
+    expect(formatearValor('tipoSocial', 'Cumpleanos')).toBe('Cumpleaños');
+  });
+
   it('un campo sin nombre propio se lee separado en palabras', () => {
     expect(nombreDeCampo('precioBase')).toBe('Precio base');
     expect(nombreDeCampo('estado')).toBe('Estado');

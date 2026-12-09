@@ -1781,7 +1781,13 @@ export function CotizarEvento({
                   </p>
                   {total > 0 && (
                     <p className="mt-4 rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
-                      Validez de {DIAS_VIGENCIA_PRESUPUESTO} días. Para reservar se abona
+                      {/* Pruebas manuales (08/12/2026): que quede claro antes de enviar que el
+                          importe no es definitivo. */}
+                      <span className="font-medium text-foreground">
+                        Es un presupuesto estimado y está sujeto a cambios
+                      </span>{' '}
+                      hasta que un responsable de eventos lo confirme. Validez de{' '}
+                      {DIAS_VIGENCIA_PRESUPUESTO} días. Para reservar se abona
                       {variosDias ? ' una sola seña' : ' una seña'} del {PORCENTAJE_SENA}% dentro de
                       ese plazo, calculada sobre el total con IVA.
                     </p>

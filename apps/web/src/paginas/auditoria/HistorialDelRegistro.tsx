@@ -1,27 +1,56 @@
 import type { RegistroAuditoria } from '@confluens/shared';
 import { ArrowRight } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
 import { Cargando } from '@/components/PantallaDeCarga';
 import { useHistorialDeEvento } from '@/hooks/use-auditoria';
+import { useEvento } from '@/hooks/use-eventos';
+import { useListadoMediosPago } from '@/hooks/use-pagos';
+import { useSalones } from '@/hooks/use-salones';
 import {
   cantidadDeCampos,
   etiquetaDeRegistro,
   formatearFechaHora,
   formatearValor,
   nombreDeCampo,
+  type NombresDeReferencias,
   resumenDelCambio,
 } from '@/lib/auditoria';
+import { nombreCompleto } from '@/lib/formato';
 import { versionDe } from '@/lib/historial-auditoria';
 import { cn } from '@/lib/utils';
 import { BotonRevisado, ChipSensible, Inicial } from './piezas';
 
+/**
+ * Los nombres de lo que el historial de un evento guarda por id (pruebas manuales, 08/12/2026: se
+ * leía «Cliente: 1», «Medio de pago: 2»): el cliente y el número del evento, los medios de pago
+ * (también los dados de baja) y los salones. Mientras cargan, se ve el número.
+ */
+function useNombresDelEvento(eventoId: number): NombresDeReferencias {
+  const { data: evento } = useEvento(eventoId);
+  const { data: medios } = useListadoMediosPago();
+  const { data: salones } = useSalones();
+  return useMemo(
+    () => ({
+      clienteId: new Map(
+        evento ? [[String(evento.cliente.id), nombreCompleto(evento.cliente)]] : [],
+      ),
+      eventoId: new Map([[String(eventoId), `Este evento (#${eventoId})`]]),
+      medioPagoId: new Map((medios ?? []).map((m) => [String(m.id), m.nombre])),
+      salonId: new Map((salones ?? []).map((s) => [String(s.id), s.nombre])),
+    }),
+    [evento, eventoId, medios, salones],
+  );
+}
+
 function VersionElegida({
   registro,
   historial,
+  nombres,
 }: {
   registro: RegistroAuditoria;
   historial: RegistroAuditoria[];
+  nombres: NombresDeReferencias;
 }) {
   const [soloLoQueCambio, setSoloLoQueCambio] = useState(false);
   const version = versionDe(historial, registro.id);
@@ -76,7 +105,7 @@ function VersionElegida({
               {cambio && registro.tipo !== 'alta' && (
                 <>
                   <span className="rounded-md bg-estado-expirado-fondo px-2 py-0.5 text-estado-expirado-texto line-through">
-                    {formatearValor(campo, antes)}
+                    {formatearValor(campo, antes, nombres)}
                   </span>
                   <ArrowRight className="size-4 text-muted-foreground" aria-hidden />
                 </>
@@ -89,7 +118,7 @@ function VersionElegida({
                     'font-semibold text-estado-confirmado-texto',
                 )}
               >
-                {formatearValor(campo, despues)}
+                {formatearValor(campo, despues, nombres)}
               </span>
             </dd>
           </div>
@@ -106,7 +135,17 @@ function VersionElegida({
  */
 export function HistorialDelRegistro({ eventoId }: { eventoId: number }) {
   const { data: historial, isLoading, isError } = useHistorialDeEvento(eventoId);
+  const nombres = useNombresDelEvento(eventoId);
   const [elegido, setElegido] = useState<number | null>(null);
+  const versionRef = useRef<HTMLDivElement>(null);
+
+  // Elegir una versión de más abajo dejaba el detalle fuera de la pantalla, arriba: se lo trae a la
+  // vista solo si no se ve.
+  function elegir(id: number) {
+    setElegido(id);
+    const arriba = versionRef.current?.getBoundingClientRect().top ?? 0;
+    if (arriba < 0) versionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 
   if (isLoading) return <Cargando texto="Cargando el historial…" />;
   if (isError || !historial) {
@@ -125,10 +164,19 @@ export function HistorialDelRegistro({ eventoId }: { eventoId: number }) {
 
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
-      <VersionElegida key={seleccionado.id} registro={seleccionado} historial={historial} />
+      <div ref={versionRef} className="min-w-0 scroll-mt-4">
+        <VersionElegida
+          key={seleccionado.id}
+          registro={seleccionado}
+          historial={historial}
+          nombres={nombres}
+        />
+      </div>
+      {/* Pruebas manuales (08/12/2026): la lista se estiraba con cada versión y había que bajar
+          toda la página. Ahora queda fija al costado y se desplaza sola. */}
       <aside
         aria-label="Versiones"
-        className="space-y-1.5 rounded-xl bg-card p-3 ring-1 ring-border"
+        className="space-y-1.5 rounded-xl bg-card p-3 ring-1 ring-border lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto"
       >
         <h3 className="px-2 pt-1 pb-1.5 font-semibold">Versiones</h3>
         {historial.map((registro) => {
@@ -138,7 +186,7 @@ export function HistorialDelRegistro({ eventoId }: { eventoId: number }) {
               key={registro.id}
               type="button"
               aria-pressed={esElegido}
-              onClick={() => setElegido(registro.id)}
+              onClick={() => elegir(registro.id)}
               className={cn(
                 'flex w-full items-start gap-3 rounded-lg border p-2.5 text-left transition-colors',
                 esElegido

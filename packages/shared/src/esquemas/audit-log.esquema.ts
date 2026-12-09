@@ -23,6 +23,7 @@ export const ENTIDADES_AUDITADAS = [
   'Salon',
   'Distribucion',
   'Servicio',
+  'FormatoArmado',
   'ConfiguracionPrecios',
   'MedioPago',
   'Cliente',

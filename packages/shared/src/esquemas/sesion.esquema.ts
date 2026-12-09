@@ -50,6 +50,9 @@ const esquemaNombreDePersona = (faltante: string) =>
 // que ya tienen una más corta.
 const MINIMO_CONTRASENA = 8;
 const MAXIMO_BYTES_CONTRASENA = 72;
+const entraEnBcrypt = (valor: string) =>
+  new TextEncoder().encode(valor).length <= MAXIMO_BYTES_CONTRASENA;
+const MENSAJE_CONTRASENA_LARGA = `La contraseña es demasiado larga: usá hasta ${MAXIMO_BYTES_CONTRASENA} caracteres (las tildes y los símbolos cuentan doble)`;
 
 // Se compara sin tildes ni mayúsculas, así `Contraseña` y `CONTRASENA` caen en la misma entrada.
 const CONTRASENAS_COMUNES = new Set([
@@ -103,9 +106,7 @@ const esquemaContrasenaNueva = z
   .refine((valor) => !CONTRASENAS_COMUNES.has(comoSeCompara(valor)), {
     error: 'Esa contraseña es demasiado común. Elegí otra',
   })
-  .refine((valor) => new TextEncoder().encode(valor).length <= MAXIMO_BYTES_CONTRASENA, {
-    error: `La contraseña es demasiado larga: usá hasta ${MAXIMO_BYTES_CONTRASENA} caracteres (las tildes y los símbolos cuentan doble)`,
-  });
+  .refine(entraEnBcrypt, { error: MENSAJE_CONTRASENA_LARGA });
 
 // Credenciales que viajan en el body de POST /auth/login (HU-27).
 // Sin política de longitud/complejidad de contraseña acá: esa regla es de alta de
@@ -122,7 +123,12 @@ const esquemaContrasenaNueva = z
 // login es la primera pantalla que cualquier persona ve.
 export const esquemaCredenciales = z.object({
   email: esquemaEmailDeCuenta,
-  contrasena: z.string().min(1, { error: 'Ingresá tu contraseña' }),
+  // El mismo tope de 72 bytes que al crearla (pruebas manuales, 08/12/2026): una más larga no puede
+  // ser la de nadie, y sin el tope bcrypt la compararía solo hasta el byte 72.
+  contrasena: z
+    .string()
+    .min(1, { error: 'Ingresá tu contraseña' })
+    .refine(entraEnBcrypt, { error: MENSAJE_CONTRASENA_LARGA }),
 });
 export type Credenciales = z.infer<typeof esquemaCredenciales>;
 
@@ -207,7 +213,10 @@ export type CambiarContrasenaUsuario = z.infer<typeof esquemaCambiarContrasenaUs
 // Body de POST /auth/contrasena: cada usuario cambia la suya desde Mi cuenta, con la actual (HU-30
 // del backlog; PO, 06/11/2026).
 export const esquemaCambiarMiContrasena = z.object({
-  actual: z.string().min(1, { error: 'Ingresá tu contraseña actual' }),
+  actual: z
+    .string()
+    .min(1, { error: 'Ingresá tu contraseña actual' })
+    .refine(entraEnBcrypt, { error: MENSAJE_CONTRASENA_LARGA }),
   nueva: esquemaContrasenaNueva,
 });
 export type CambiarMiContrasena = z.infer<typeof esquemaCambiarMiContrasena>;

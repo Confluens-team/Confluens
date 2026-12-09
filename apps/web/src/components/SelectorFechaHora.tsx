@@ -475,6 +475,11 @@ interface SelectorRangoFechasProps {
   // día», al pasar el mouse se pintan los días entre el inicio y el puntero. Sin esto, el selector
   // funciona como siempre (el panel del personal).
   conModo?: boolean;
+  // Avisa el cambio recién cuando termina la elección: el segundo clic, o cerrar el calendario con
+  // un solo día elegido. Sin esto, el primer clic ya avisa un evento de un día. Lo usa el editor de
+  // consultas (pruebas manuales, 08/12/2026): ese aviso intermedio vaciaba los días al mover una
+  // franja de varios días a otras fechas.
+  avisarAlTerminar?: boolean;
 }
 
 const OPCIONES_DE_MODO: { valor: ModoDeRango; texto: string }[] = [
@@ -498,6 +503,7 @@ export function SelectorRangoFechas({
   className,
   'aria-invalid': ariaInvalid,
   conModo = false,
+  avisarAlTerminar = false,
 }: SelectorRangoFechasProps) {
   const [abierto, setAbierto] = useState(false);
   const [estado, setEstado] = useState<EstadoDeRango>(() => estadoInicialDeRango(inicio, fin));
@@ -506,6 +512,8 @@ export function SelectorRangoFechas({
   const [diaBajoMouse, setDiaBajoMouse] = useState<string | null>(null);
 
   function abrir(abrir: boolean) {
+    // Se cerró con un solo clic: queda un evento de un día, que todavía no se había avisado.
+    if (!abrir && avisarAlTerminar && estado.esperandoFin) onChange(estado.inicio, estado.fin);
     if (abrir) {
       setEstado(estadoInicialDeRango(inicio, fin));
       setMesVisible(mesDe(inicio || diaMinimo || diaISO(new Date())));
@@ -526,7 +534,7 @@ export function SelectorRangoFechas({
     const siguiente = conModo ? elegirDiaEnModo(estado, dia, modo) : elegirDia(estado, dia);
     setEstado(siguiente);
     // El primer clic ya deja un evento de un día; el segundo completa la franja y cierra.
-    onChange(siguiente.inicio, siguiente.fin);
+    if (!avisarAlTerminar || !siguiente.esperandoFin) onChange(siguiente.inicio, siguiente.fin);
     if (!siguiente.esperandoFin) setAbierto(false);
   }
 

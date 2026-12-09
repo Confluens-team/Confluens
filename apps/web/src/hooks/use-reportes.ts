@@ -22,7 +22,7 @@ export function useReporteIngresos(filtros: FiltrosReporteIngresos, habilitado: 
   });
 }
 
-// La dirección del CSV del período (la descarga la hace el navegador, como en la auditoría).
+// La dirección del Excel del período (la descarga la hace el navegador, como en la auditoría).
 export function urlDeExportacionIngresos(filtros: FiltrosReporteIngresos): string {
   return `${import.meta.env.VITE_API_URL ?? ''}/api/reportes/ingresos/exportar?${queryDelPeriodo(filtros)}`;
 }

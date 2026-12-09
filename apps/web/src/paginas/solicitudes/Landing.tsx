@@ -24,7 +24,8 @@ import {
 import { ConfluensMarca } from '@/components/ConfluensMarca';
 import { Logo } from '@/components/Logo';
 import { Button } from '@/components/ui/button';
-import { FOTOS } from '@/lib/fotos';
+import { useFormatosArmado } from '@/hooks/use-formatos-armado';
+import { FOTOS, fotoOptimizada } from '@/lib/fotos';
 import { SalonesPublicos } from '@/paginas/salones/SalonesPublicos';
 import { ServiciosPublicos } from '@/paginas/servicios/ServiciosPublicos';
 import {
@@ -135,6 +136,12 @@ function TituloSeccion({
 // distintos en lugar de una acción repetida. Se quitaron el de esta sección y el de cada ficha de
 // salón (ver SalonesPublicos, que documenta el criterio de HU-07 que eso deja sin cumplir).
 export function Landing({ onCotizar }: { onCotizar: (salonId?: number) => void }) {
+  // Los formatos con su foto salen de la API; si no responde, los del tarifario sin foto, para que
+  // la sección no quede vacía.
+  const { data: formatosDeLaApi } = useFormatosArmado();
+  const formatosDeArmado =
+    formatosDeLaApi ?? FORMATOS_DE_ARMADO.map((nombre) => ({ nombre, fotoUrl: null }));
+
   return (
     <main className="fondo-papel text-foreground">
       {/* Portada */}
@@ -277,13 +284,26 @@ export function Landing({ onCotizar }: { onCotizar: (salonId?: number) => void }
           bajada="Elegí el formato de armado; lo que ves abajo viene incluido con el salón."
         />
         <ol className="mt-12 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-          {FORMATOS_DE_ARMADO.map((formato, indice) => (
+          {formatosDeArmado.map((formato, indice) => (
             <li
-              key={formato}
-              className="rounded-xl bg-card p-6 text-center shadow-sm ring-1 ring-border"
+              key={formato.nombre}
+              className="overflow-hidden rounded-xl bg-card text-center shadow-sm ring-1 ring-border"
             >
-              <span className="font-serif text-2xl text-dorado-texto">{NUMERALES[indice]}</span>
-              <p className="mt-2 font-medium text-bordo">{formato}</p>
+              {formato.fotoUrl ? (
+                <img
+                  src={fotoOptimizada(formato.fotoUrl, 480)}
+                  alt={`Salón armado en formato ${formato.nombre}`}
+                  className="h-32 w-full object-cover"
+                  loading="lazy"
+                />
+              ) : (
+                // Mientras no se suba la foto desde Landing y fotos, el número del formato, del
+                // mismo alto que la foto para que las tarjetas no queden desparejas.
+                <span className="flex h-32 items-center justify-center bg-muted/40 font-serif text-3xl text-dorado-texto">
+                  {NUMERALES[indice]}
+                </span>
+              )}
+              <p className="p-4 font-medium text-bordo">{formato.nombre}</p>
             </li>
           ))}
         </ol>

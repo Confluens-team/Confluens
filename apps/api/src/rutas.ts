@@ -6,6 +6,7 @@ import { rutasClientes } from './modulos/clientes/clientes.rutas.js';
 import { rutasConfiguracionPrecios } from './modulos/configuracion-precios/configuracion-precios.rutas.js';
 import { rutasEtiquetas } from './modulos/etiquetas/etiquetas.rutas.js';
 import { rutasEventos } from './modulos/eventos/eventos.rutas.js';
+import { rutasFormatosArmado } from './modulos/formatos-armado/formatos-armado.rutas.js';
 import { rutasFotos } from './modulos/fotos/fotos.rutas.js';
 import { rutasMediosPago, rutasPagos } from './modulos/pagos/pagos.rutas.js';
 import { rutasPresupuestos } from './modulos/presupuestos/presupuestos.rutas.js';
@@ -27,6 +28,7 @@ rutasApi.use('/eventos', rutasEventos);
 // Los pagos son un recurso anidado del evento (/eventos/:id/pagos), pero son un módulo aparte: se
 // monta un segundo router bajo el mismo prefijo y Express lo prueba cuando rutasEventos no matchea.
 rutasApi.use('/eventos', rutasPagos);
+rutasApi.use('/formatos-armado', rutasFormatosArmado);
 rutasApi.use('/fotos', rutasFotos);
 rutasApi.use('/medios-pago', rutasMediosPago);
 rutasApi.use('/presupuestos', rutasPresupuestos);

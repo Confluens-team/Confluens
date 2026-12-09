@@ -1505,6 +1505,29 @@ async function modificarPorDias(
   for (const salonId of salonIds) {
     if (!salones.has(salonId)) throw ErrorApi.noEncontrado(`No existe el salón ${salonId}`);
   }
+  // La distribución de cada salón, día por día: tiene que ser de ese salón.
+  const idsDistribuciones = [
+    ...new Set(
+      dias.flatMap((dia) =>
+        dia.salones.flatMap((s) => (s.distribucionId ? [s.distribucionId] : [])),
+      ),
+    ),
+  ];
+  if (idsDistribuciones.length > 0) {
+    const distribuciones = new Map(
+      (await repo.buscarDistribucionesPorIds(idsDistribuciones)).map((d) => [d.id, d]),
+    );
+    for (const dia of dias) {
+      for (const { salonId, distribucionId } of dia.salones) {
+        if (distribucionId === undefined) continue;
+        if (distribuciones.get(distribucionId)?.salonId !== salonId) {
+          throw ErrorApi.reglaNegocio(
+            `La distribución elegida el ${textoDelDia(dia.fecha)} no es del salón ${salones.get(salonId)!.nombre}`,
+          );
+        }
+      }
+    }
+  }
   const idsServicios = [...new Set(dias.flatMap((dia) => dia.servicios.map((s) => s.servicioId)))];
   const catalogo = new Map(
     (idsServicios.length > 0 ? await repo.buscarServiciosPorIds(idsServicios) : []).map((s) => [
@@ -1560,15 +1583,16 @@ async function modificarPorDias(
     // después los salones de cada día y por último los datos del evento y del presupuesto.
     const diaIds = await repo.reemplazarDiasYLineas(
       id,
-      dias.map((dia, i) => {
-        // El horario editado se guarda en un día que ya lo tenía (una consulta agendada); a uno sin
-        // horario se lo da el agendar, junto con la distribución.
-        const delPedido = horarioDelPedido(dia);
+      dias.map((dia) => {
+        // El horario editado se guarda siempre, día por día (pruebas manuales, 08/12/2026). Antes un
+        // día sin horario lo recibía recién al agendar, y agendar pide todos los días completos: en
+        // una consulta de varios días, cambiar la hora de uno no se guardaba. Una consulta no ocupa
+        // el salón, así que esto no choca con nadie: el control de solapamiento es al reservar.
         return {
           fecha: new Date(dia.fecha),
           cantidadPersonas: dia.cantidadPersonas,
           tipoJornada: dia.tipoJornada,
-          ...(delPedido && diaDeOrigen(i)?.inicio ? delPedido : {}),
+          ...horarioDelPedido(dia),
         };
       }),
       lineas,
@@ -1582,6 +1606,13 @@ async function modificarPorDias(
         new Map(),
         diaIds.get(dia.fecha),
       );
+      const distribuciones = new Map(
+        dia.salones.flatMap((s) => (s.distribucionId ? [[s.salonId, s.distribucionId]] : [])),
+      );
+      const diaId = diaIds.get(dia.fecha);
+      if (distribuciones.size > 0 && diaId !== undefined) {
+        await repo.fijarDistribucionesDelDia(presupuesto.eventoId, diaId, distribuciones, tx);
+      }
     }
     await repo.actualizarEvento(
       presupuesto.eventoId,

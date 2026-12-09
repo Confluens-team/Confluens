@@ -197,7 +197,7 @@ export function ReporteIngresos() {
         </div>
         <a
           href={validacion.success ? urlDeExportacionIngresos(periodo) : undefined}
-          download={`ingresos-${periodo.desde}-a-${periodo.hasta}.csv`}
+          download={`ingresos-${periodo.desde}-a-${periodo.hasta}.xlsx`}
           aria-disabled={!validacion.success || reporte?.cantidadPagos === 0}
           className={cn(
             buttonVariants({ variant: 'outline' }),
@@ -205,7 +205,7 @@ export function ReporteIngresos() {
               'pointer-events-none opacity-50',
           )}
         >
-          <Download /> Exportar CSV
+          <Download /> Exportar a Excel
         </a>
       </section>
 

@@ -110,18 +110,23 @@ describe('GET /api/reportes/ingresos (HU-21 del backlog)', () => {
 });
 
 describe('GET /api/reportes/ingresos/exportar (HU-21 del backlog)', () => {
-  it('descarga el CSV con BOM y el período en el nombre del archivo', async () => {
+  it('descarga el Excel con el período en el nombre del archivo', async () => {
     const respuesta = await request(app)
       .get(`/api/reportes/ingresos/exportar${PERIODO}`)
-      .set('Cookie', [cookieDe('GERENTE_GENERAL')]);
+      .set('Cookie', [cookieDe('GERENTE_GENERAL')])
+      .buffer(true)
+      .parse((res, listo) => {
+        const partes: Buffer[] = [];
+        res.on('data', (parte: Buffer) => partes.push(parte));
+        res.on('end', () => listo(null, Buffer.concat(partes)));
+      });
 
     expect(respuesta.status).toBe(200);
-    expect(respuesta.headers['content-type']).toContain('text/csv');
+    expect(respuesta.headers['content-type']).toContain('spreadsheetml.sheet');
     expect(respuesta.headers['content-disposition']).toContain(
-      'ingresos-2026-11-01-a-2026-11-30.csv',
+      'ingresos-2026-11-01-a-2026-11-30.xlsx',
     );
-    expect(respuesta.text.startsWith('\uFEFFfecha,evento,cliente')).toBe(true);
-    expect(respuesta.text).toContain('2026-11-10,20,Agustina Herrera,Corporativo,Salón Pucará');
+    expect((respuesta.body as Buffer).subarray(0, 2).toString()).toBe('PK');
   });
 
   it('el RE y el RF no pueden exportar: 403', async () => {

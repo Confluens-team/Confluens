@@ -13,6 +13,7 @@ import { z } from 'zod';
 
 import { registroOpenApi } from '../../docs/openapi.js';
 import { asincrono } from '../../lib/asincrono.js';
+import { TIPO_XLSX } from '../../lib/excel.js';
 import { autenticar } from '../../middlewares/autenticar.js';
 import { autorizar } from '../../middlewares/autorizar.js';
 import { validar } from '../../middlewares/validar.js';
@@ -118,10 +119,13 @@ registroOpenApi.registerPath({
   method: 'get',
   path: '/auditoria/exportar',
   tags: ['Auditoría'],
-  summary: 'Los cambios con los filtros del registro, en CSV (hasta 5000)',
+  summary: 'Los cambios con los filtros del registro, en Excel (hasta 5000)',
   request: { query: esquemaFiltrosAuditoria },
   responses: {
-    200: { description: 'Archivo CSV', content: { 'text/csv': { schema: z.string() } } },
+    200: {
+      description: 'Archivo .xlsx',
+      content: { [TIPO_XLSX]: { schema: z.string() } },
+    },
     400: { description: 'Filtros inválidos' },
     ...sinPermiso,
   },

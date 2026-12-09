@@ -153,6 +153,9 @@ export type ConsultaDetallada = z.infer<typeof esquemaConsultaDetallada>;
 export const esquemaSalonModificado = z.object({
   salonId: esquemaId,
   precioUnitario: esquemaImporte.optional(),
+  // La distribución del salón ese día (pruebas manuales, 08/12/2026): en una consulta se guarda día
+  // por día, sin esperar a que estén las de todos los días. Sin el campo se mantiene la que tenía.
+  distribucionId: esquemaId.optional(),
 });
 export type SalonModificado = z.infer<typeof esquemaSalonModificado>;
 
@@ -211,8 +214,8 @@ export const esquemaDiaModificado = z.object({
   adicionales: z.array(esquemaAdicional).default([]),
   // El horario que se está editando para el día (19/11/2026): opcional, y los dos juntos. La hora de
   // cada servicio se controla contra este y no contra el guardado, así que se puede ampliar el horario
-  // y agregar un servicio en la hora nueva en el mismo guardado. Se guarda en un día que ya tenía
-  // horario (o en un evento reservado); a uno sin horario se lo da el agendar.
+  // y agregar un servicio en la hora nueva en el mismo guardado. Se guarda siempre, día por día
+  // (pruebas manuales, 08/12/2026): antes un día sin horario esperaba a que se agendaran todos.
   inicio: esquemaFechaHora.optional(),
   fin: esquemaFechaHora.optional(),
 });

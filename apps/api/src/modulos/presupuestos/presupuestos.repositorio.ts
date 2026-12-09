@@ -78,6 +78,42 @@ export async function buscarSalonesPorIds(ids: number[], tx: Prisma.TransactionC
   return tx.salon.findMany({ where: { id: { in: ids } } });
 }
 
+export async function buscarDistribucionesPorIds(
+  ids: number[],
+  tx: Prisma.TransactionClient = prisma,
+) {
+  return tx.distribucion.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, salonId: true, nombre: true },
+  });
+}
+
+/**
+ * Fija la distribución de cada salón de un día (pruebas manuales, 08/12/2026): en una consulta se
+ * guarda día por día, sin pasar por agendar. Va después de `reemplazarSalonesDelEvento`, así el
+ * renglón del salón ya existe. Se audita como los salones, un campo del evento con la distribución
+ * entre paréntesis; si no cambió nada, no queda registro.
+ */
+export async function fijarDistribucionesDelDia(
+  eventoId: number,
+  diaId: number,
+  distribuciones: Map<number, number>,
+  tx: Prisma.TransactionClient = prisma,
+) {
+  await enTransaccion(tx, async (t) => {
+    const antes = await salonesDelEvento(eventoId, t);
+    for (const [salonId, distribucionId] of distribuciones) {
+      await t.eventoSalon.updateMany({ where: { diaId, salonId }, data: { distribucionId } });
+    }
+    await registrarAuditoria(t, {
+      entidad: 'Evento',
+      entidadId: eventoId,
+      anterior: { salones: antes },
+      nuevo: { salones: await salonesDelEvento(eventoId, t) },
+    });
+  });
+}
+
 /**
  * Saca del evento los salones que no están en `salonIds`. Al modificar un evento confirmado va antes
  * de cambiarle el horario: el trigger lleva el horario nuevo a todos sus renglones, y si el salón
@@ -1087,6 +1123,8 @@ export type PresupuestosRepositorio = {
   buscarSalonesPorIds: typeof buscarSalonesPorIds;
   quitarSalonesDelEvento: typeof quitarSalonesDelEvento;
   reemplazarSalonesDelEvento: typeof reemplazarSalonesDelEvento;
+  buscarDistribucionesPorIds: typeof buscarDistribucionesPorIds;
+  fijarDistribucionesDelDia: typeof fijarDistribucionesDelDia;
   crearSalonesDeLosDias: typeof crearSalonesDeLosDias;
   crearDiasDelEvento: typeof crearDiasDelEvento;
   buscarServiciosPorIds: typeof buscarServiciosPorIds;

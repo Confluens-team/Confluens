@@ -8,6 +8,7 @@ import type {
 } from '@confluens/shared';
 import type { Request, Response } from 'express';
 
+import { libroExcel, TIPO_XLSX } from '../../lib/excel.js';
 import {
   exportarAuditoria,
   historialDeEvento,
@@ -54,11 +55,6 @@ export async function revisar(req: Request, res: Response): Promise<void> {
 
 export async function exportar(req: Request, res: Response): Promise<void> {
   const filtros = req.query as unknown as FiltrosAuditoria;
-  const csv = await exportarAuditoria(filtros);
-  res
-    .status(200)
-    .type('text/csv; charset=utf-8')
-    .attachment('auditoria.csv')
-    // BOM: así Excel abre los acentos bien.
-    .send(`\uFEFF${csv}`);
+  const archivo = await libroExcel(await exportarAuditoria(filtros));
+  res.status(200).type(TIPO_XLSX).attachment('auditoria.xlsx').send(archivo);
 }
