@@ -73,20 +73,38 @@ function DiaDeLaLista({ fecha }: { fecha: Date }) {
   );
 }
 
+// El filtro de la pestaña Eventos por fecha (Franco, 08/12/2026): los que vienen, los que ya
+// pasaron o todos. Por defecto todos, como estaba.
+type Momento = 'todos' | 'proximos' | 'pasados';
+
+const OPCIONES_DE_MOMENTO: { valor: Momento; texto: string; ayuda: string }[] = [
+  { valor: 'todos', texto: 'Todos', ayuda: 'Los próximos arriba y los pasados al final' },
+  { valor: 'proximos', texto: 'Próximos', ayuda: 'Desde hoy, del más cercano al más lejano' },
+  {
+    valor: 'pasados',
+    texto: 'Pasados',
+    ayuda: 'Los que ya terminaron, del más reciente al más viejo',
+  },
+];
+
 // La lista de siempre: los eventos agrupados por mes, con el detalle a un clic. Convive con el
 // calendario porque para "¿qué hay en noviembre?" se lee de un tirón, sin pasar de día en día.
 function ListaDeEventos({
   eventos,
+  momento,
   seleccionadoId,
   onSeleccionar,
 }: {
   eventos: EventoAgenda[];
+  momento: Momento;
   seleccionadoId: number | null;
   onSeleccionar: (id: number, ancla: HTMLElement) => void;
 }) {
   // Pruebas manuales (08/12/2026): arriba el próximo evento y hacia abajo los más lejanos; los que
   // ya pasaron, al final y del más reciente al más viejo.
-  const { proximos, pasados } = ordenarParaLaLista(eventos, hoyISO());
+  const ordenados = ordenarParaLaLista(eventos, hoyISO());
+  const proximos = momento === 'pasados' ? [] : ordenados.proximos;
+  const pasados = momento === 'proximos' ? [] : ordenados.pasados;
   const porMes = (lista: EventoAgenda[]) => {
     const meses = new Map<string, EventoAgenda[]>();
     for (const evento of lista) {
@@ -106,14 +124,19 @@ function ListaDeEventos({
 
   return (
     <div className="space-y-6">
-      {proximos.length === 0 && pasados.length > 0 && (
+      {proximos.length === 0 && (momento === 'proximos' || pasados.length > 0) && (
         <p className="rounded-xl bg-card px-5 py-4 text-sm text-muted-foreground ring-1 ring-border">
           No hay eventos próximos con estos filtros.
         </p>
       )}
+      {momento === 'pasados' && pasados.length === 0 && (
+        <p className="rounded-xl bg-card px-5 py-4 text-sm text-muted-foreground ring-1 ring-border">
+          No hay eventos pasados con estos filtros.
+        </p>
+      )}
       {grupos.map(({ clave, mes, delMes }, i) => (
         <section key={clave}>
-          {i === primerPasado && (
+          {i === primerPasado && momento === 'todos' && (
             <h2 className="mb-4 border-t border-border pt-6 font-serif text-lg font-semibold text-muted-foreground">
               Eventos pasados
             </h2>
@@ -260,6 +283,7 @@ export function Agenda({
   diaInicial?: DiaEnLaAgenda | null;
 }) {
   const [salonId, setSalonId] = useState<number[]>([]);
+  const [momento, setMomento] = useState<Momento>('todos');
   const [estado, setEstado] = useState<EstadoEvento[]>(() =>
     diaInicial?.estado && !ESTADOS_QUE_OCUPAN_SALON.includes(diaInicial.estado)
       ? [...ESTADOS_QUE_OCUPAN_SALON, diaInicial.estado]
@@ -448,6 +472,28 @@ export function Agenda({
             ))}
           </div>
         </div>
+        {vista === 'lista' && (
+          <div>
+            <p className="mb-2 text-xs font-semibold tracking-[0.15em] text-dorado-texto uppercase">
+              Fecha
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {OPCIONES_DE_MOMENTO.map((opcion) => (
+                <Chip
+                  key={opcion.valor}
+                  activo={momento === opcion.valor}
+                  onClick={() => {
+                    setResumen(null);
+                    setMomento(opcion.valor);
+                  }}
+                  title={opcion.ayuda}
+                >
+                  {opcion.texto}
+                </Chip>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {agenda.isError && (
@@ -480,6 +526,7 @@ export function Agenda({
       ) : (
         <ListaDeEventos
           eventos={eventos}
+          momento={momento}
           seleccionadoId={eventoDelResumen?.id ?? null}
           onSeleccionar={(id, ancla) => setResumen({ id, ancla, origen: 'lista' })}
         />
