@@ -19,6 +19,8 @@ const registro = {
   email: 'ana@empresa.com',
   telefono: '+5493515551234',
   contrasena: 'secreta123',
+  aceptaPrivacidad: true,
+  mayorDeEdad: true,
 };
 
 const nombreDe = (nombre: string) => esquemaRegistroCliente.safeParse({ ...registro, nombre });
@@ -82,6 +84,34 @@ const contrasenaDe = (largo: number) => 'abcdefghij'.repeat(Math.ceil(largo / 10
 // Contraseña nueva (HU-30 del Sprint 4 y registro del cliente). De 8 caracteres a 72 bytes: bcrypt
 // lee solo los primeros 72, así que dos contraseñas largas iguales hasta ahí tendrían el mismo hash
 // (PO, 07/11/2026). Rige donde se crea o se cambia una contraseña, no en el login.
+// Ley 25.326: el alta de la cuenta exige el consentimiento expreso con la política de privacidad
+// y la declaración de mayoría de edad (equipo, 09/12/2026). La API rechaza el registro sin ellas.
+describe('esquemaRegistroCliente — privacidad y mayoría de edad', () => {
+  it('rechaza el registro sin aceptar la política de privacidad', () => {
+    for (const aceptaPrivacidad of [undefined, false]) {
+      const resultado = esquemaRegistroCliente.safeParse({ ...registro, aceptaPrivacidad });
+      expect(resultado.error?.issues[0]?.path).toEqual(['aceptaPrivacidad']);
+      expect(resultado.error?.issues[0]?.message).toBe(
+        'Aceptá la política de privacidad para crear tu cuenta',
+      );
+    }
+  });
+
+  it('rechaza el registro sin declarar la mayoría de edad', () => {
+    for (const mayorDeEdad of [undefined, false]) {
+      const resultado = esquemaRegistroCliente.safeParse({ ...registro, mayorDeEdad });
+      expect(resultado.error?.issues[0]?.path).toEqual(['mayorDeEdad']);
+      expect(resultado.error?.issues[0]?.message).toBe(
+        'Para crear una cuenta tenés que ser mayor de 18 años',
+      );
+    }
+  });
+
+  it('acepta el registro con las dos casillas marcadas', () => {
+    expect(esquemaRegistroCliente.safeParse(registro).success).toBe(true);
+  });
+});
+
 describe('contraseña nueva — largo', () => {
   const alta = { email: 'nuevo@confluens.test', rol: 'RESPONSABLE_EVENTOS' as const };
   const contrasenaDeAlta = (contrasena: unknown) =>
