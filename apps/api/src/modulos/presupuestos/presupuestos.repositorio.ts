@@ -97,13 +97,14 @@ export async function buscarDistribucionesPorIds(
 export async function fijarDistribucionesDelDia(
   eventoId: number,
   diaId: number,
-  distribuciones: Map<number, number>,
+  // Por salón, su distribución o «Otro» (distribucionId null y el armado escrito a mano).
+  distribuciones: Map<number, { distribucionId: number | null; distribucionOtra: string | null }>,
   tx: Prisma.TransactionClient = prisma,
 ) {
   await enTransaccion(tx, async (t) => {
     const antes = await salonesDelEvento(eventoId, t);
-    for (const [salonId, distribucionId] of distribuciones) {
-      await t.eventoSalon.updateMany({ where: { diaId, salonId }, data: { distribucionId } });
+    for (const [salonId, armado] of distribuciones) {
+      await t.eventoSalon.updateMany({ where: { diaId, salonId }, data: armado });
     }
     await registrarAuditoria(t, {
       entidad: 'Evento',
@@ -223,12 +224,17 @@ export async function crearSalonesDeLosDias(
 export async function salonesDelEvento(eventoId: number, tx: Prisma.TransactionClient) {
   const filas = await tx.eventoSalon.findMany({
     where: { eventoId },
-    select: { salon: { select: { nombre: true } }, distribucion: { select: { nombre: true } } },
+    select: {
+      salon: { select: { nombre: true } },
+      distribucion: { select: { nombre: true } },
+      distribucionOtra: true,
+    },
     orderBy: { salonId: 'asc' },
   });
-  return filas.map((fila) =>
-    fila.distribucion ? `${fila.salon.nombre} (${fila.distribucion.nombre})` : fila.salon.nombre,
-  );
+  return filas.map((fila) => {
+    const armado = fila.distribucion?.nombre ?? fila.distribucionOtra;
+    return armado ? `${fila.salon.nombre} (${armado})` : fila.salon.nombre;
+  });
 }
 
 // No filtra por `activo`: el servicio necesita distinguir "no existe" (404) de "existe pero no

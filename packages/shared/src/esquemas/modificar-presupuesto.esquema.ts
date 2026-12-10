@@ -8,6 +8,7 @@ import {
   esquemaId,
   esquemaImporte,
 } from './comunes.esquema.js';
+import { esquemaArmado, esquemaDistribucionOtra } from './distribucion.esquema.js';
 import { esquemaEtiqueta } from './etiqueta.esquema.js';
 import { esquemaEstadoEvento } from './evento.esquema.js';
 import { exigirDiasSeguidos } from './crear-presupuesto.esquema.js';
@@ -117,7 +118,7 @@ export const esquemaConsultaDetallada = z.object({
             id: esquemaId,
             nombre: z.string(),
             capacidadMaxima: z.number().int(),
-            distribucion: z.object({ id: esquemaId, nombre: z.string() }).nullable(),
+            distribucion: esquemaArmado.nullable(),
           }),
         ),
       }),
@@ -131,7 +132,7 @@ export const esquemaConsultaDetallada = z.object({
       nombre: z.string(),
       capacidadMaxima: z.number().int(),
       // La que tiene armada en este evento; null hasta que se agenda.
-      distribucion: z.object({ id: esquemaId, nombre: z.string() }).nullable(),
+      distribucion: esquemaArmado.nullable(),
     }),
   ),
   lineas: z.array(
@@ -150,13 +151,21 @@ export type ConsultaDetallada = z.infer<typeof esquemaConsultaDetallada>;
 // Un salón del evento. Como en los servicios, sin `precioUnitario` conserva el precio congelado
 // si el salón ya estaba, o toma el vigente según la jornada si es nuevo; con él es un ajuste
 // comercial (RN-03). Reemplaza al par salonId + precioSalon de cuando el evento tenía un salón.
-export const esquemaSalonModificado = z.object({
-  salonId: esquemaId,
-  precioUnitario: esquemaImporte.optional(),
-  // La distribución del salón ese día (pruebas manuales, 08/12/2026): en una consulta se guarda día
-  // por día, sin esperar a que estén las de todos los días. Sin el campo se mantiene la que tenía.
-  distribucionId: esquemaId.optional(),
-});
+export const esquemaSalonModificado = z
+  .object({
+    salonId: esquemaId,
+    precioUnitario: esquemaImporte.optional(),
+    // La distribución del salón ese día (pruebas manuales, 08/12/2026): en una consulta se guarda día
+    // por día, sin esperar a que estén las de todos los días. Sin el campo se mantiene la que tenía.
+    distribucionId: esquemaId.optional(),
+    // «Otro» (Franco, 10/12/2026): un armado escrito a mano en lugar de una distribución del salón.
+    // Reemplaza a la que tenía; con `distribucionId` a la vez no se acepta.
+    distribucionOtra: esquemaDistribucionOtra.optional(),
+  })
+  .refine((s) => s.distribucionId === undefined || s.distribucionOtra === undefined, {
+    path: ['distribucionOtra'],
+    message: 'Elegí una distribución del salón o escribí otra, no las dos',
+  });
 export type SalonModificado = z.infer<typeof esquemaSalonModificado>;
 
 // Un servicio del presupuesto modificado. Sin `precioUnitario` conserva el precio congelado si ya

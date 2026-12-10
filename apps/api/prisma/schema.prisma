@@ -324,18 +324,21 @@ model EventoDia {
 // día que se agregue uno nuevo. **No escribir estas tres columnas a mano.**
 model EventoSalon {
   // Lo deriva el trigger del día (diaId): nunca puede discrepar con él.
-  eventoId       Int
-  evento         Evento        @relation(fields: [eventoId], references: [id], onDelete: Cascade)
-  diaId          Int
-  dia            EventoDia     @relation(fields: [diaId], references: [id], onDelete: Cascade)
-  salonId        Int
-  salon          Salon         @relation(fields: [salonId], references: [id], onDelete: Restrict)
-  distribucionId Int?
-  distribucion   Distribucion? @relation(fields: [distribucionId], references: [id])
-  inicio         DateTime? // copia de Evento, la escribe el trigger
-  fin            DateTime? // copia de Evento, la escribe el trigger
-  estado         EstadoEvento  @default(EnConsulta) // copia de Evento, la escribe el trigger
-  creadoEn       DateTime      @default(now())
+  eventoId         Int
+  evento           Evento        @relation(fields: [eventoId], references: [id], onDelete: Cascade)
+  diaId            Int
+  dia              EventoDia     @relation(fields: [diaId], references: [id], onDelete: Cascade)
+  salonId          Int
+  salon            Salon         @relation(fields: [salonId], references: [id], onDelete: Restrict)
+  distribucionId   Int?
+  distribucion     Distribucion? @relation(fields: [distribucionId], references: [id])
+  // «Otro» (Franco, 10/12/2026): un armado que no está entre las distribuciones del salón, escrito a
+  // mano. Va con distribucionId en null; las dos juntas no (CHECK evento_salon_una_distribucion).
+  distribucionOtra String?       @db.VarChar(40)
+  inicio           DateTime? // copia de Evento, la escribe el trigger
+  fin              DateTime? // copia de Evento, la escribe el trigger
+  estado           EstadoEvento  @default(EnConsulta) // copia de Evento, la escribe el trigger
+  creadoEn         DateTime      @default(now())
 
   @@id([diaId, salonId])
   @@index([salonId])

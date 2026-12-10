@@ -59,6 +59,7 @@ import { agruparPorCategoria } from '@/lib/catalogo';
 import { nombreDeJornada } from '@/lib/dias-del-evento';
 import { formatearFechaNumerica, formatearPesos, nombreCompleto } from '@/lib/formato';
 import {
+  DISTRIBUCION_OTRA,
   type DiaParaAgendar,
   diaListoParaAgendar,
   horaFueraDelHorario,
@@ -128,8 +129,10 @@ interface DiaEditable {
   inicio: string;
   fin: string;
   salonesSel: SalonEditable[];
-  // La distribución de cada salón del día: id del salón → id de la distribución ('' sin elegir).
+  // La distribución de cada salón del día: id del salón → id de la distribución ('' sin elegir,
+  // DISTRIBUCION_OTRA para «Otro»). El texto de «Otro», aparte, por salón (Franco, 10/12/2026).
   distribuciones: Record<number, string>;
+  distribucionesOtras: Record<number, string>;
   lineas: LineaEditable[];
   // La fecha con la que este día está guardado; sin día guardado (uno nuevo de la franja o una
   // copia), undefined. Contra lo guardado de esa fecha se comparan los precios al mover la franja
@@ -170,6 +173,7 @@ const diaVacio = (): DiaEditable => ({
   fin: '',
   salonesSel: [],
   distribuciones: {},
+  distribucionesOtras: {},
   lineas: [],
 });
 
@@ -177,6 +181,7 @@ const copiaDeDia = (dia: DiaEditable): DiaEditable => ({
   ...dia,
   salonesSel: dia.salonesSel.map((s) => ({ ...s })),
   distribuciones: { ...dia.distribuciones },
+  distribucionesOtras: { ...dia.distribucionesOtras },
   // Cada línea copiada es una nueva: su clave no puede repetir la del día de origen.
   lineas: dia.lineas.map((l, i) => ({ ...l, clave: `copia-${Date.now()}-${i}` })),
   // La copia no está guardada: no tiene precios anteriores contra los que compararse.
@@ -220,9 +225,24 @@ function diaEditableDe(consulta: ConsultaDetallada, fecha: string): DiaEditable 
     personas: String(dia.cantidadPersonas),
     jornada: dia.tipoJornada ?? consulta.tipoJornada,
     ...horasIniciales(consulta, dia),
+    // «Otro» llega con id null y el texto como nombre.
     distribuciones: Object.fromEntries(
       dia.salones.flatMap((salon) =>
-        salon.distribucion ? [[salon.id, String(salon.distribucion.id)]] : [],
+        salon.distribucion
+          ? [
+              [
+                salon.id,
+                salon.distribucion.id === null ? DISTRIBUCION_OTRA : String(salon.distribucion.id),
+              ],
+            ]
+          : [],
+      ),
+    ),
+    distribucionesOtras: Object.fromEntries(
+      dia.salones.flatMap((salon) =>
+        salon.distribucion && salon.distribucion.id === null
+          ? [[salon.id, salon.distribucion.nombre]]
+          : [],
       ),
     ),
     salonesSel: delDia
@@ -576,6 +596,10 @@ export function EditarConsultaPorDias({
     cambiarDia((d) => ({ distribuciones: { ...d.distribuciones, [salonId]: distribucionId } }));
   }
 
+  function escribirDistribucionOtra(salonId: number, texto: string) {
+    cambiarDia((d) => ({ distribucionesOtras: { ...d.distribucionesOtras, [salonId]: texto } }));
+  }
+
   // El día como lo pide agendar: cada salón con su distribución y la capacidad de esa distribución.
   const paraAgendar = (d: DiaEditable, fecha: string): DiaParaAgendar => ({
     fecha,
@@ -587,7 +611,12 @@ export function EditarConsultaPorDias({
       const distribucion = salonDe(salonId)?.distribuciones.find(
         (opcion) => String(opcion.id) === distribucionId,
       );
-      return { salonId, distribucionId, capacidad: distribucion?.capacidad ?? null };
+      return {
+        salonId,
+        distribucionId,
+        distribucionOtra: d.distribucionesOtras[salonId],
+        capacidad: distribucion?.capacidad ?? null,
+      };
     }),
   });
 
@@ -775,9 +804,14 @@ export function EditarConsultaPorDias({
             precioUnitario: aImporte(s.precio),
             // La distribución se guarda día por día (pruebas manuales, 08/12/2026), sin esperar a
             // que estén las de todos los días.
-            ...(d.distribuciones[s.salonId] && {
-              distribucionId: Number(d.distribuciones[s.salonId]),
-            }),
+            ...(d.distribuciones[s.salonId] === DISTRIBUCION_OTRA
+              ? // «Otro» se guarda solo con su texto escrito.
+                d.distribucionesOtras[s.salonId]?.trim() && {
+                  distribucionOtra: d.distribucionesOtras[s.salonId]!.trim(),
+                }
+              : d.distribuciones[s.salonId] && {
+                  distribucionId: Number(d.distribuciones[s.salonId]),
+                }),
           })),
           servicios: d.lineas
             .filter((l) => l.servicioId !== null)
@@ -828,6 +862,7 @@ export function EditarConsultaPorDias({
                   inicio: cargado.inicio,
                   fin: cargado.fin,
                   distribuciones: cargado.distribuciones,
+                  distribucionesOtras: cargado.distribucionesOtras,
                 }
               : nuevo;
           });
@@ -1310,7 +1345,19 @@ export function EditarConsultaPorDias({
                               {opcion.nombre} · hasta {opcion.capacidad} personas
                             </option>
                           ))}
+                          <option value={DISTRIBUCION_OTRA}>Otro…</option>
                         </select>
+                        {/* «Otro» (Franco, 10/12/2026): un armado que no está entre los del salón. */}
+                        {elegida === DISTRIBUCION_OTRA && (
+                          <Input
+                            aria-label={`Otra distribución${dia.salonesSel.length > 1 ? ` de ${salon?.nombre ?? ''}` : ''}`}
+                            placeholder="Escribí la distribución"
+                            maxLength={40}
+                            value={dia.distribucionesOtras[salonId] ?? ''}
+                            onChange={(e) => escribirDistribucionOtra(salonId, e.target.value)}
+                            autoFocus
+                          />
+                        )}
                       </div>
                     );
                   })}

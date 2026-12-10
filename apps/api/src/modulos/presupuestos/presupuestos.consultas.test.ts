@@ -133,6 +133,7 @@ function consulta(datos: Record<string, unknown> = {}, evento: Record<string, un
           eventoId: 20,
           salonId: salonParana.id,
           distribucionId: null as number | null,
+          distribucionOtra: null as string | null,
           inicio: null as Date | null,
           fin: null as Date | null,
           estado: 'EnConsulta' as const,

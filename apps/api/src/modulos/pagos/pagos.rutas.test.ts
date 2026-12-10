@@ -212,6 +212,7 @@ function eventoFixtureBase() {
         diaId: 1,
         salonId: salonFixture.id,
         distribucionId: distribucionFixture.id as number | null,
+        distribucionOtra: null as string | null,
         inicio: null as Date | null,
         fin: null as Date | null,
         estado: 'EnConsulta' as EstadoEventoFixture,

@@ -567,7 +567,34 @@ describe('modificarPresupuesto con varios días (HU-50)', () => {
       expect(repo.fijarDistribucionesDelDia).toHaveBeenCalledWith(
         expect.any(Number),
         700,
-        new Map([[5, 31]]),
+        new Map([[5, { distribucionId: 31, distribucionOtra: null }]]),
+        undefined,
+      );
+    });
+
+    it('guarda «Otro» con el armado escrito a mano, sin buscar distribuciones', async () => {
+      const repo = {
+        ...repoParaModificar(presupuestoConDias(['2040-04-30', '2040-05-01'])),
+        buscarDistribucionesPorIds: vi.fn(() => Promise.resolve([])),
+        fijarDistribucionesDelDia: vi.fn(() => Promise.resolve()),
+      };
+
+      await modificarPresupuesto(
+        77,
+        {
+          dias: [
+            dia('2040-04-30', { salones: [{ salonId: 5, distribucionOtra: 'Herradura' }] }),
+            dia('2040-05-01'),
+          ],
+        } as never,
+        comoRepo(repo),
+      );
+
+      expect(repo.buscarDistribucionesPorIds).not.toHaveBeenCalled();
+      expect(repo.fijarDistribucionesDelDia).toHaveBeenCalledWith(
+        expect.any(Number),
+        700,
+        new Map([[5, { distribucionId: null, distribucionOtra: 'Herradura' }]]),
         undefined,
       );
     });

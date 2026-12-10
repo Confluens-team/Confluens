@@ -34,6 +34,7 @@ import {
 } from '@confluens/shared';
 
 import { Prisma } from '../../generated/prisma/client.js';
+import { armadoDe } from '../../lib/armado.js';
 import { avisoDeChoques, textoDelDia } from '../../lib/aviso-de-choques.js';
 import { alcanza, calcularBaseDeCobro, PORCENTAJE_TOTAL } from '../../lib/base-de-cobro.js';
 import { correspondenciaDeDias } from '../../lib/correspondencia-de-dias.js';
@@ -845,20 +846,20 @@ function mapearConsulta(
       fin: dia.fin?.toISOString() ?? null,
       horaInicioEstimada: dia.horaInicioEstimada,
       horaFinEstimada: dia.horaFinEstimada,
-      salones: dia.salones.map(({ salon, distribucion }) => ({
-        id: salon.id,
-        nombre: salon.nombre,
-        capacidadMaxima: salon.capacidadMaxima,
-        distribucion: distribucion ? { id: distribucion.id, nombre: distribucion.nombre } : null,
+      salones: dia.salones.map((fila) => ({
+        id: fila.salon.id,
+        nombre: fila.salon.nombre,
+        capacidadMaxima: fila.salon.capacidadMaxima,
+        distribucion: armadoDe(fila),
       })),
     })),
     // Los de todo el evento, con la distribución que tiene armada cada uno (ADR 0011). Un salón que
     // se usa varios días cuenta una sola vez.
-    salones: salonesUnicos(evento.salones).map(({ salon, distribucion }) => ({
-      id: salon.id,
-      nombre: salon.nombre,
-      capacidadMaxima: salon.capacidadMaxima,
-      distribucion: distribucion ? { id: distribucion.id, nombre: distribucion.nombre } : null,
+    salones: salonesUnicos(evento.salones).map((fila) => ({
+      id: fila.salon.id,
+      nombre: fila.salon.nombre,
+      capacidadMaxima: fila.salon.capacidadMaxima,
+      distribucion: armadoDe(fila),
     })),
     lineas: presupuesto.lineas.map(({ servicio, ...linea }) => ({
       id: linea.id,
@@ -1606,9 +1607,17 @@ async function modificarPorDias(
         new Map(),
         diaIds.get(dia.fecha),
       );
-      const distribuciones = new Map(
-        dia.salones.flatMap((s) => (s.distribucionId ? [[s.salonId, s.distribucionId]] : [])),
-      );
+      // Una distribución del salón o «Otro», el armado escrito a mano (Franco, 10/12/2026).
+      const distribuciones = new Map<
+        number,
+        { distribucionId: number | null; distribucionOtra: string | null }
+      >();
+      for (const { salonId, distribucionId, distribucionOtra } of dia.salones) {
+        if (distribucionId) distribuciones.set(salonId, { distribucionId, distribucionOtra: null });
+        else if (distribucionOtra) {
+          distribuciones.set(salonId, { distribucionId: null, distribucionOtra });
+        }
+      }
       const diaId = diaIds.get(dia.fecha);
       if (distribuciones.size > 0 && diaId !== undefined) {
         await repo.fijarDistribucionesDelDia(presupuesto.eventoId, diaId, distribuciones, tx);
