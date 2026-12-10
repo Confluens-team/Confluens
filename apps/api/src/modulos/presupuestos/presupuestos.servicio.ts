@@ -1275,6 +1275,7 @@ export async function modificarPresupuesto(
   for (const id of salonIds) {
     if (!encontrados.has(id)) throw ErrorApi.noEncontrado(`No existe el salón ${id}`);
   }
+  await exigirDistribucionesDeSusSalones([datos], encontrados, repo);
 
   const ids = datos.servicios.map((s) => s.servicioId);
   const catalogo = new Map(
@@ -1338,6 +1339,13 @@ export async function modificarPresupuesto(
         tx,
       );
       await repo.reemplazarSalonesDelEvento(presupuesto.eventoId, salonIds, tx, heredados);
+      // La distribución elegida en el editor se guarda también en un evento de un solo día: hasta
+      // acá se perdía al guardar y quedaba la que se eligió al agendar (Franco, 10/12/2026).
+      const armados = armadosDelPedido(datos.salones);
+      const diaId = presupuesto.evento.dias[0]?.id;
+      if (armados.size > 0 && diaId !== undefined) {
+        await repo.fijarDistribucionesDelDia(presupuesto.eventoId, diaId, armados, tx);
+      }
       await repo.reemplazarLineas(id, lineas, tx);
       await repo.actualizarPresupuesto(
         id,
