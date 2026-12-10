@@ -4,6 +4,7 @@ import type {
   CrearConsultaManual,
   CrearConsultaSocial,
   CrearPresupuesto,
+  DecisionDePrecios,
   FiltrosPresupuestos,
   ModificarPresupuesto,
   PresupuestoDetallado,
@@ -16,6 +17,7 @@ import type { Request, Response } from 'express';
 import {
   crearPresupuestoDeEvento,
   darDeBajaPresupuesto,
+  decidirPrecios,
   generarPresupuesto,
   listarPresupuestos,
   modificarPresupuesto,
@@ -120,6 +122,14 @@ export async function darDeBaja(req: Request, res: Response): Promise<void> {
 export async function ocultar(req: Request, res: Response): Promise<void> {
   await ocultarPresupuesto(Number(req.params.id));
   res.status(204).end();
+}
+
+// req.body ya validado por validar({ body: esquemaDecisionDePrecios }).
+export async function precios(req: Request, res: Response): Promise<void> {
+  const cuerpo: RespuestaExito<ConsultaDetallada> = {
+    data: await decidirPrecios(Number(req.params.id), req.body as DecisionDePrecios),
+  };
+  res.status(200).json(cuerpo);
 }
 
 // req.body ya validado por validar({ body: esquemaSeguimientoConsulta }).

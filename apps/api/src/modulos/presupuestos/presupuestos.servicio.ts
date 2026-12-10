@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import {
   aModificacionDeUnDia,
   aplicarModalidad,
@@ -21,6 +23,7 @@ import {
   type CrearConsultaManual,
   type CrearConsultaSocial,
   type CrearPresupuesto,
+  type DecisionDePrecios,
   type DiaCotizado,
   type DiaModificado,
   type EventoReutilizado,
@@ -29,6 +32,7 @@ import {
   type ModificarPresupuesto,
   type PresupuestoListado,
   type ReutilizarEvento,
+  type SalonModificado,
   type SeguimientoConsulta,
   type TipoJornada,
 } from '@confluens/shared';
@@ -757,6 +761,11 @@ export async function listarPresupuestos(
     avisoRecepcionEn: presupuesto.avisoRecepcionEn?.toISOString() ?? null,
     envioFormalEn: presupuesto.envioFormalEn?.toISOString() ?? null,
     cambioTrasEnvioEn: presupuesto.cambioTrasEnvioEn?.toISOString() ?? null,
+    // Con la seña los precios no cambian: un Confirmado no muestra el aviso aunque le quede la marca.
+    preciosDesactualizadosEn:
+      presupuesto.estado === 'Estimado' && evento.estado === 'EnConsulta'
+        ? (presupuesto.preciosDesactualizadosEn?.toISOString() ?? null)
+        : null,
   }));
 }
 
@@ -790,6 +799,7 @@ export function lineasQueCambiaron(
 function mapearConsulta(
   presupuesto: PresupuestoDetalladoRepo,
   enviado: { total: string; lineas: LineaEnviada[] } | null = null,
+  preciosDesactualizados: ConsultaDetallada['preciosDesactualizados'] = null,
 ): ConsultaDetallada {
   const { evento } = presupuesto;
   const lineaSalon = lineaDelSalon(presupuesto.lineas);
@@ -811,6 +821,7 @@ function mapearConsulta(
           lineas: enviado ? lineasQueCambiaron(enviado.lineas, presupuesto.lineas) : [],
         }
       : null,
+    preciosDesactualizados,
     evento: {
       id: evento.id,
       estado: evento.estado,
@@ -932,6 +943,56 @@ function reubicarHorario(
 }
 
 /**
+ * La distribución elegida para cada salón, día por día, tiene que ser de ese salón. «Otro» no se
+ * controla: es un texto escrito a mano.
+ */
+async function exigirDistribucionesDeSusSalones(
+  dias: readonly { fecha: string; salones: readonly SalonModificado[] }[],
+  salones: ReadonlyMap<number, { nombre: string }>,
+  repo: PresupuestosRepositorio,
+): Promise<void> {
+  const ids = [
+    ...new Set(
+      dias.flatMap((dia) =>
+        dia.salones.flatMap((s) => (s.distribucionId ? [s.distribucionId] : [])),
+      ),
+    ),
+  ];
+  if (ids.length === 0) return;
+  const distribuciones = new Map(
+    (await repo.buscarDistribucionesPorIds(ids)).map((d) => [d.id, d]),
+  );
+  for (const dia of dias) {
+    for (const { salonId, distribucionId } of dia.salones) {
+      if (distribucionId === undefined) continue;
+      if (distribuciones.get(distribucionId)?.salonId !== salonId) {
+        throw ErrorApi.reglaNegocio(
+          `La distribución elegida el ${textoDelDia(dia.fecha)} no es del salón ${salones.get(salonId)!.nombre}`,
+        );
+      }
+    }
+  }
+}
+
+/**
+ * Lo que el pedido fija como armado de cada salón: una distribución del salón o «Otro», el armado
+ * escrito a mano (Franco, 10/12/2026). Un salón sin ninguno de los dos conserva el que tenía.
+ */
+function armadosDelPedido(
+  salones: readonly SalonModificado[],
+): Map<number, { distribucionId: number | null; distribucionOtra: string | null }> {
+  const armados = new Map<
+    number,
+    { distribucionId: number | null; distribucionOtra: string | null }
+  >();
+  for (const { salonId, distribucionId, distribucionOtra } of salones) {
+    if (distribucionId) armados.set(salonId, { distribucionId, distribucionOtra: null });
+    else if (distribucionOtra) armados.set(salonId, { distribucionId: null, distribucionOtra });
+  }
+  return armados;
+}
+
+/**
  * Un salón que entra a un evento ya armado hereda el armado del mismo nombre, si lo tiene:
  * cambiar Paraná por Pucará en un evento con Banquete deja a Pucará también en Banquete. Sin esto
  * un evento confirmado quedaría con un salón sin distribución. Se toma el armado del primer salón
@@ -1001,7 +1062,12 @@ export async function obtenerConsulta(
     presupuesto.cambioTrasEnvioEn && presupuesto.envioFormalEn
       ? await repo.presupuestoAlEnviarElPdf(id, presupuesto.envioFormalEn)
       : null;
-  return mapearConsulta(presupuesto, enviado);
+  // Cambió el catálogo y el presupuesto quedó con los precios anteriores (Franco, 10/12/2026): el
+  // comparativo solo se arma si tiene la marca.
+  const preciosDesactualizados = presupuesto.preciosDesactualizadosEn
+    ? await preciosDesactualizadosDe(id, repo)
+    : null;
+  return mapearConsulta(presupuesto, enviado, preciosDesactualizados);
 }
 
 // ADR 0008: el tipo que queda después de modificar. Sin `tipo` en el pedido se mantiene el del
@@ -1286,6 +1352,8 @@ export async function modificarPresupuesto(
               fechaEmision,
               venceEn: lineas.length > 0 ? calcularVencimiento(fechaEmision) : null,
               total: total.toFixed(2),
+              // Con otra fecha los precios ya son los de esa fecha: no queda nada que decidir.
+              ...(cambioFecha && sinAvisoDePrecios),
             },
         tx,
       );
@@ -1506,29 +1574,7 @@ async function modificarPorDias(
   for (const salonId of salonIds) {
     if (!salones.has(salonId)) throw ErrorApi.noEncontrado(`No existe el salón ${salonId}`);
   }
-  // La distribución de cada salón, día por día: tiene que ser de ese salón.
-  const idsDistribuciones = [
-    ...new Set(
-      dias.flatMap((dia) =>
-        dia.salones.flatMap((s) => (s.distribucionId ? [s.distribucionId] : [])),
-      ),
-    ),
-  ];
-  if (idsDistribuciones.length > 0) {
-    const distribuciones = new Map(
-      (await repo.buscarDistribucionesPorIds(idsDistribuciones)).map((d) => [d.id, d]),
-    );
-    for (const dia of dias) {
-      for (const { salonId, distribucionId } of dia.salones) {
-        if (distribucionId === undefined) continue;
-        if (distribuciones.get(distribucionId)?.salonId !== salonId) {
-          throw ErrorApi.reglaNegocio(
-            `La distribución elegida el ${textoDelDia(dia.fecha)} no es del salón ${salones.get(salonId)!.nombre}`,
-          );
-        }
-      }
-    }
-  }
+  await exigirDistribucionesDeSusSalones(dias, salones, repo);
   const idsServicios = [...new Set(dias.flatMap((dia) => dia.servicios.map((s) => s.servicioId)))];
   const catalogo = new Map(
     (idsServicios.length > 0 ? await repo.buscarServiciosPorIds(idsServicios) : []).map((s) => [
@@ -1607,17 +1653,7 @@ async function modificarPorDias(
         new Map(),
         diaIds.get(dia.fecha),
       );
-      // Una distribución del salón o «Otro», el armado escrito a mano (Franco, 10/12/2026).
-      const distribuciones = new Map<
-        number,
-        { distribucionId: number | null; distribucionOtra: string | null }
-      >();
-      for (const { salonId, distribucionId, distribucionOtra } of dia.salones) {
-        if (distribucionId) distribuciones.set(salonId, { distribucionId, distribucionOtra: null });
-        else if (distribucionOtra) {
-          distribuciones.set(salonId, { distribucionId: null, distribucionOtra });
-        }
-      }
+      const distribuciones = armadosDelPedido(dia.salones);
       const diaId = diaIds.get(dia.fecha);
       if (distribuciones.size > 0 && diaId !== undefined) {
         await repo.fijarDistribucionesDelDia(presupuesto.eventoId, diaId, distribuciones, tx);
@@ -1640,6 +1676,8 @@ async function modificarPorDias(
         fechaEmision,
         venceEn: lineas.length > 0 ? calcularVencimiento(fechaEmision) : null,
         total: total.toFixed(2),
+        // Con otro último día los precios ya son los de esa fecha: no queda nada que decidir.
+        ...(cambioFecha && sinAvisoDePrecios),
       },
       tx,
     );
@@ -2121,17 +2159,6 @@ export function recalcularLineas(
   return { lineas: nuevas, total: sumarLineas(nuevas) };
 }
 
-/**
- * HU-54 (`dominio.md`, «Recálculo automático»): al cambiar el porcentaje de incremento se recalculan
- * solo los presupuestos `Estimado` de eventos `EnConsulta`, con el porcentaje nuevo y proyectados a
- * la fecha de cada evento. **No reinicia la vigencia**: la emisión y el vencimiento no cambian, es un
- * recálculo masivo que nadie le comunica al cliente. Corre dentro de la transacción del que cambia
- * el porcentaje (`tx`). Devuelve cuántos presupuestos recalculó.
- *
- * En la auditoría (HU-25 del backlog) el recálculo queda a nombre del Sistema (`null`): el cambio
- * de porcentaje sí queda a nombre de quien lo hizo. Se guarda todo junto con guardarRecalculo, que
- * no vuelve a leer lo que ya se leyó acá y no escribe los presupuestos que no cambian.
- */
 // Qué cambios del catálogo recalculan los Estimado de eventos EnConsulta (HU-54 con HU-34; Franco,
 // 01/12/2026): en un servicio, el precio de lista, el porcentaje propio o pasar a tercerizado o
 // dejar de serlo; en un salón, el precio de cualquiera de sus jornadas. Los demás datos (nombre,
@@ -2160,29 +2187,190 @@ export function cambioDeSalonRecalcula(
   );
 }
 
-export async function recalcularEstimadosEnConsulta(
+type PresupuestoParaRecalcular = NonNullable<
+  Awaited<ReturnType<PresupuestosRepositorio['buscarParaRecalcular']>>
+>;
+
+// La firma de las líneas de un presupuesto: lo que hace a su precio, día por día (Franco,
+// 10/12/2026). Dice si un recálculo cambiaría algo y reconoce el que el Responsable de Eventos ya
+// descartó. Es un sha-256 para que entre en una columna corta.
+export function firmaDeLineas(
+  lineas: readonly {
+    diaId?: number;
+    descripcion: string;
+    cantidad: number;
+    modalidad: string;
+    precioUnitario: Prisma.Decimal | string;
+    subtotal: Prisma.Decimal | string;
+  }[],
+): string {
+  const texto = JSON.stringify(
+    lineas.map((linea) => [
+      linea.diaId ?? null,
+      linea.descripcion,
+      linea.cantidad,
+      linea.modalidad,
+      new Prisma.Decimal(linea.precioUnitario).toFixed(2),
+      new Prisma.Decimal(linea.subtotal).toFixed(2),
+    ]),
+  );
+  return createHash('sha256').update(texto).digest('hex');
+}
+
+// El presupuesto con los precios de hoy (HU-54): proyectados a su último día, que es la referencia
+// de RN-13 (HU-50), con el porcentaje de cada tramo y el propio de cada servicio (HU-34).
+function recalculoDe(presupuesto: PresupuestoParaRecalcular, tramos: readonly TramoDeIncremento[]) {
+  const proyeccion = proyeccionCon(
+    tramos,
+    (presupuesto.evento.fechaFin ?? presupuesto.evento.fecha).toISOString().slice(0, 10),
+  );
+  const { lineas, total } = recalcularLineas(presupuesto.lineas, proyeccion);
+  const firma = firmaDeLineas(lineas);
+  return { lineas, total, firma, cambia: firma !== firmaDeLineas(presupuesto.lineas) };
+}
+
+// Al cambiar la fecha la consulta toma los precios de la fecha nueva (HU-54): el aviso de precios
+// anteriores y el recálculo descartado dejan de tener sentido.
+const sinAvisoDePrecios = { preciosDesactualizadosEn: null, recalculoDescartado: null } as const;
+
+// Con la seña los precios no cambian (RN-06): el aviso es solo de un Estimado de un evento EnConsulta.
+const admiteRecalculo = (presupuesto: { estado: string; evento: { estado: string } }) =>
+  presupuesto.estado === 'Estimado' && presupuesto.evento.estado === 'EnConsulta';
+
+/**
+ * Franco, 10/12/2026 (reemplaza al recálculo automático de HU-54): al cambiar el precio de un servicio
+ * o de un salón, los tramos o el porcentaje propio, o con el aumento del día 1, los presupuestos ya
+ * no se recalculan solos. Se marcan los `Estimado` de eventos `EnConsulta` cuyos precios cambiarían,
+ * para que el Responsable de Eventos los recalcule o mantenga los anteriores según el cliente. Los
+ * `Confirmado` (con seña) y los `Expirado` no se tocan.
+ *
+ * - Con `afectados` (el servicio o el salón que cambió) solo se miran los presupuestos que lo usan:
+ *   uno con un precio ajustado a mano (RN-03) no se marca por el cambio de otro servicio.
+ * - No se vuelve a marcar uno cuyo recálculo es el mismo que el Responsable de Eventos ya descartó.
+ * - Se desmarca el que volvió a coincidir con el catálogo (un precio que vuelve al de antes).
+ *
+ * No escribe líneas ni totales: corre dentro de la transacción del cambio (`tx`) y devuelve cuántos
+ * presupuestos marcó.
+ */
+export async function marcarPreciosDesactualizados(
   tramos: readonly TramoDeIncremento[],
   tx: Prisma.TransactionClient,
+  afectados: { servicioId?: number; salonId?: number } = {},
   repo: PresupuestosRepositorio = presupuestosRepositorioReal,
 ): Promise<number> {
-  const presupuestos = await repo.listarEstimadosParaRecalcular(tx);
-  const recalculados = presupuestos.map((presupuesto) => {
-    // HU-50: la referencia de los precios es el último día del evento (RN-13). HU-34: cada mes con
-    // el porcentaje de su tramo, y cada servicio con el suyo propio si tiene.
-    const proyeccion = proyeccionCon(
-      tramos,
-      (presupuesto.evento.fechaFin ?? presupuesto.evento.fecha).toISOString().slice(0, 10),
+  const presupuestos = (await repo.listarEstimadosParaRecalcular(tx)).filter((presupuesto) =>
+    presupuesto.lineas.some(
+      (linea) =>
+        (afectados.servicioId === undefined || linea.servicioId === afectados.servicioId) &&
+        (afectados.salonId === undefined || linea.salonId === afectados.salonId),
+    ),
+  );
+  const marcar: number[] = [];
+  const desmarcar: number[] = [];
+  for (const presupuesto of presupuestos) {
+    const recalculo = recalculoDe(presupuesto, tramos);
+    if (!recalculo.cambia) desmarcar.push(presupuesto.id);
+    else if (recalculo.firma !== presupuesto.recalculoDescartado) marcar.push(presupuesto.id);
+  }
+  await repo.marcarPreciosDesactualizados({ marcar, desmarcar }, tx);
+  return marcar.length;
+}
+
+// El comparativo de la consulta (Franco, 10/12/2026): el total de ahora, el de hoy y cada línea que
+// cambiaría. recalcularLineas devuelve una línea por cada una del presupuesto, en el mismo orden.
+function comparativoDePrecios(
+  presupuesto: PresupuestoParaRecalcular,
+  recalculo: ReturnType<typeof recalculoDe>,
+): NonNullable<ConsultaDetallada['preciosDesactualizados']> {
+  return {
+    desde: presupuesto.preciosDesactualizadosEn!.toISOString(),
+    totalActual: presupuesto.total.toFixed(2),
+    totalNuevo: recalculo.total.toFixed(2),
+    lineas: presupuesto.lineas.flatMap((anterior, i) => {
+      const nueva = recalculo.lineas[i]!;
+      const precioAnterior = anterior.precioUnitario.toFixed(2);
+      const subtotalAnterior = anterior.subtotal.toFixed(2);
+      if (precioAnterior === nueva.precioUnitario && subtotalAnterior === nueva.subtotal) return [];
+      return [
+        {
+          diaId: anterior.diaId,
+          descripcion: anterior.descripcion,
+          cantidad: anterior.cantidad,
+          precioAnterior,
+          precioNuevo: nueva.precioUnitario,
+          subtotalAnterior,
+          subtotalNuevo: nueva.subtotal,
+        },
+      ];
+    }),
+  };
+}
+
+// El aviso de la consulta, o null si no hay nada que decidir: sin marca, con seña, o porque los
+// precios ya coinciden con los de hoy.
+async function preciosDesactualizadosDe(
+  id: number,
+  repo: PresupuestosRepositorio,
+): Promise<ConsultaDetallada['preciosDesactualizados']> {
+  const presupuesto = await repo.buscarParaRecalcular(id);
+  if (!presupuesto?.preciosDesactualizadosEn || !admiteRecalculo(presupuesto)) return null;
+  const recalculo = recalculoDe(presupuesto, await repo.obtenerTramosIncremento());
+  return recalculo.cambia ? comparativoDePrecios(presupuesto, recalculo) : null;
+}
+
+/**
+ * Lo que decide el Responsable de Eventos con un presupuesto que quedó con los precios anteriores
+ * (Franco, 10/12/2026). Depende del cambio y del cliente si aplica el aumento:
+ *
+ * - `recalcular`: toma los precios de hoy, igual que el recálculo de HU-54 (un precio ajustado a mano
+ *   en una línea del catálogo vuelve al del catálogo). Es una modificación: reinicia la vigencia de
+ *   10 días (RN-08). Si el PDF ya se había mandado y el total cambió, la consulta pide reenviarlo.
+ * - `mantener`: conserva los precios y saca el aviso. Ese mismo recálculo no lo vuelve a marcar; un
+ *   cambio distinto del catálogo, sí.
+ *
+ * Solo en un Estimado de un evento EnConsulta: con la seña los precios ya no cambian.
+ */
+export async function decidirPrecios(
+  id: number,
+  decision: DecisionDePrecios,
+  repo: PresupuestosRepositorio = presupuestosRepositorioReal,
+): Promise<ConsultaDetallada> {
+  const presupuesto = await repo.buscarParaRecalcular(id);
+  if (!presupuesto) throw ErrorApi.noEncontrado(`No existe el presupuesto ${id}`);
+  if (!admiteRecalculo(presupuesto)) {
+    throw ErrorApi.reglaNegocio(
+      'Solo se recalculan los presupuestos en consulta: con la seña los precios ya no cambian',
     );
-    const { lineas, total } = recalcularLineas(presupuesto.lineas, proyeccion);
-    return {
-      id: presupuesto.id,
-      envioFormalEn: presupuesto.envioFormalEn,
-      totalAnterior: presupuesto.total,
-      lineasAnteriores: presupuesto.lineas,
-      lineas,
-      total: total.toFixed(2),
-    };
+  }
+  const recalculo = recalculoDe(presupuesto, await repo.obtenerTramosIncremento());
+  await repo.crearEnTransaccion(async (tx) => {
+    if (decision.accion === 'mantener' || !recalculo.cambia) {
+      await repo.actualizarPresupuesto(
+        id,
+        {
+          preciosDesactualizadosEn: null,
+          ...(recalculo.cambia && { recalculoDescartado: recalculo.firma }),
+        },
+        tx,
+      );
+      return;
+    }
+    const fechaEmision = new Date();
+    await repo.reemplazarLineas(id, recalculo.lineas, tx);
+    await repo.actualizarPresupuesto(
+      id,
+      {
+        total: recalculo.total.toFixed(2),
+        fechaEmision,
+        venceEn: calcularVencimiento(fechaEmision),
+        preciosDesactualizadosEn: null,
+        recalculoDescartado: null,
+        // El cliente tiene el PDF con el total anterior (Franco, 01/12/2026).
+        ...(presupuesto.envioFormalEn &&
+          !presupuesto.total.equals(recalculo.total) && { cambioTrasEnvioEn: fechaEmision }),
+      },
+      tx,
+    );
   });
-  await repo.guardarRecalculo(recalculados, tx);
-  return presupuestos.length;
+  return obtenerConsulta(id, repo);
 }

@@ -85,6 +85,7 @@ import { type CambioDePrecio, cambiosDePrecio, preciosParaFecha } from './recalc
 import { ComentariosDelCliente } from './ComentariosDelCliente';
 import { CopiarDiaCargado, type OpcionDeCopia } from './cotizador/CopiarDiaCargado';
 import { EncabezadoDeConsulta, type PestaniaDeConsulta } from './EncabezadoDeConsulta';
+import { AvisoPreciosDesactualizados } from './AvisoPreciosDesactualizados';
 import { SeguimientoConsulta } from './SeguimientoConsulta';
 import { DisposicionConPagos } from '@/paginas/eventos/DisposicionConPagos';
 import { HistorialDelRegistro } from '@/paginas/auditoria/HistorialDelRegistro';
@@ -916,25 +917,31 @@ export function EditarConsultaPorDias({
   // Descartar lo que no se guardó: vuelve a lo último guardado (la consulta que trae la pantalla,
   // ya actualizada después de guardar y agendar) y, en un confirmado, a los datos fijos.
   function descartar() {
-    const diasGuardados = fechasDeLaFranja(consulta.evento.fecha, consulta.evento.fechaFin).map(
-      (fecha) => diaEditableDe(consulta, fecha),
+    cargarConsulta(consulta);
+  }
+
+  // La pantalla con una consulta tal como quedó guardada: al descartar, o después de recalcular los
+  // precios (Franco, 10/12/2026), que cambia las líneas desde afuera del formulario.
+  function cargarConsulta(cargada: ConsultaDetallada) {
+    const diasGuardados = fechasDeLaFranja(cargada.evento.fecha, cargada.evento.fechaFin).map(
+      (fecha) => diaEditableDe(cargada, fecha),
     );
-    setGuardado(consulta);
-    setInicio(consulta.evento.fecha);
-    setFin(consulta.evento.fechaFin);
+    setGuardado(cargada);
+    setInicio(cargada.evento.fecha);
+    setFin(cargada.evento.fechaFin);
     setDias(diasGuardados);
-    setTipo(consulta.evento.tipo);
-    setTipoSocial(consulta.evento.tipoSocial ?? '');
-    setDetalleOtro(consulta.evento.tipoSocialDetalle ?? '');
+    setTipo(cargada.evento.tipo);
+    setTipoSocial(cargada.evento.tipoSocial ?? '');
+    setDetalleOtro(cargada.evento.tipoSocialDetalle ?? '');
     setAgregar('');
     setOtro(OTRO_VACIO);
     setFirmaGuardada(
       firmaDeLaConsulta(
-        consulta.evento.fecha,
-        consulta.evento.fechaFin,
-        consulta.evento.tipo,
-        consulta.evento.tipoSocial ?? '',
-        consulta.evento.tipoSocialDetalle ?? '',
+        cargada.evento.fecha,
+        cargada.evento.fechaFin,
+        cargada.evento.tipo,
+        cargada.evento.tipoSocial ?? '',
+        cargada.evento.tipoSocialDetalle ?? '',
         diasGuardados,
       ),
     );
@@ -1081,6 +1088,11 @@ export function EditarConsultaPorDias({
   );
   const formulario = (
     <form onSubmit={guardar} className="space-y-6">
+      <AvisoPreciosDesactualizados
+        consulta={consulta}
+        sinGuardar={sinGuardar}
+        onRecalculada={cargarConsulta}
+      />
       {expirado && enCurso && (
         <p className="flex items-center gap-2 rounded-xl bg-estado-expirado-fondo px-4 py-3 text-sm font-medium text-estado-expirado-texto ring-1 ring-estado-expirado/30">
           <AlertTriangle className="size-4 shrink-0" />

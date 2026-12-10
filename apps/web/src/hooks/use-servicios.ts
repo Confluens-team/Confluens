@@ -58,8 +58,8 @@ export function useCrearServicio() {
 }
 
 // HU-32 del Sprint 4: modificar un servicio. Invalida el catálogo (y por la clave anidada, la
-// landing). Un cambio de precio, de porcentaje propio o de tercerizado recalcula los presupuestos en
-// consulta (Franco, 01/12/2026): se invalidan también las consultas y los eventos.
+// landing). Un cambio de precio, de porcentaje propio o de tercerizado avisa a las consultas que
+// quedaron con el precio anterior (Franco, 10/12/2026): se invalidan también las consultas y los eventos.
 export function useModificarServicio() {
   const queryClient = useQueryClient();
 

@@ -52,7 +52,7 @@ export function IncrementoMensual() {
         abierto={abierto}
         onCambiarAbierto={setAbierto}
         titulo="Incremento mensual de precios"
-        descripcion="Los precios del salón y de los servicios propios se proyectan a la fecha del evento: el día 1 de cada mes se suma el porcentaje del tramo vigente ese día. Los tercerizados no se proyectan y un servicio con porcentaje propio usa el suyo. Al guardar, se recalculan los presupuestos en consulta todavía sin seña; los confirmados y los vencidos no cambian. Si a alguno ya le mandaste el PDF, la consulta te avisa que lo reenvíes."
+        descripcion="Los precios del salón y de los servicios propios se proyectan a la fecha del evento: el día 1 de cada mes se suma el porcentaje del tramo vigente ese día. Los tercerizados no se proyectan y un servicio con porcentaje propio usa el suyo. Al guardar, los presupuestos en consulta todavía sin seña cuyo precio cambia quedan con los precios anteriores y avisados: en cada consulta elegís si los recalculás o los mantenés. Los confirmados y los vencidos no cambian."
       >
         {/* La key reinicia el formulario con lo guardado cada vez que se abre la ventana. */}
         <Formulario key={String(abierto)} guardados={tramos} onGuardado={() => setAbierto(false)} />

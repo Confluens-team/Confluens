@@ -45,6 +45,19 @@ export const esquemaLineaCambiada = z.object({
 });
 export type LineaCambiada = z.infer<typeof esquemaLineaCambiada>;
 
+// Una línea del comparativo de precios (Franco, 10/12/2026): el precio con el que quedó el
+// presupuesto y el de hoy. `precio*` es el unitario, con el recargo de la modalidad (RN-11).
+export const esquemaLineaARecalcular = z.object({
+  diaId: esquemaId,
+  descripcion: z.string(),
+  cantidad: z.number().int(),
+  precioAnterior: esquemaImporte,
+  precioNuevo: esquemaImporte,
+  subtotalAnterior: esquemaImporte,
+  subtotalNuevo: esquemaImporte,
+});
+export type LineaARecalcular = z.infer<typeof esquemaLineaARecalcular>;
+
 export const esquemaConsultaDetallada = z.object({
   id: esquemaId,
   estado: esquemaEstadoPresupuesto,
@@ -65,6 +78,18 @@ export const esquemaConsultaDetallada = z.object({
       en: esquemaFechaHora,
       totalEnviado: esquemaImporte.nullable(),
       lineas: z.array(esquemaLineaCambiada),
+    })
+    .nullable(),
+  // Un cambio del catálogo dejó el presupuesto con los precios anteriores (Franco, 10/12/2026):
+  // desde cuándo, el total sin IVA de ahora y el que tendría con los precios de hoy, y cada línea
+  // que cambiaría. Solo en un Estimado de un evento EnConsulta: con la seña los precios no cambian.
+  // Null: los precios están al día o el Responsable de Eventos decidió mantenerlos.
+  preciosDesactualizados: z
+    .object({
+      desde: esquemaFechaHora,
+      totalActual: esquemaImporte,
+      totalNuevo: esquemaImporte,
+      lineas: z.array(esquemaLineaARecalcular),
     })
     .nullable(),
   evento: z.object({

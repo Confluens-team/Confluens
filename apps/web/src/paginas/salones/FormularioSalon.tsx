@@ -77,9 +77,9 @@ export function FormularioSalon({
       </div>
 
       <p className="text-xs text-muted-foreground">
-        Un cambio de precio recalcula los presupuestos en consulta todavía sin seña; los confirmados
-        y los vencidos conservan el suyo. Si a alguno ya le mandaste el PDF, la consulta te avisa
-        que lo reenvíes.
+        Si cambiás un precio, las consultas todavía sin seña con este salón quedan con el precio
+        anterior y avisadas: en cada una elegís si recalculás o mantenés. Los confirmados y los
+        vencidos conservan el suyo.
       </p>
 
       {modificarSalon.isError && (

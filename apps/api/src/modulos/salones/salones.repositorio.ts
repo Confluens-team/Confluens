@@ -10,7 +10,7 @@ import { prisma } from '../../lib/prisma.js';
 import { obtenerTramosIncremento } from '../presupuestos/presupuestos.repositorio.js';
 import {
   cambioDeSalonRecalcula,
-  recalcularEstimadosEnConsulta,
+  marcarPreciosDesactualizados,
 } from '../presupuestos/presupuestos.servicio.js';
 
 // Orden por capacidad descendente: así el primer elemento de la lista es siempre "la mayor
@@ -95,9 +95,9 @@ export async function crearDistribucion(salonId: number, datos: CrearDistribucio
   });
 }
 
-// HU-26 (Sprint 4): modifica los precios. Si cambian, en la misma transacción se recalculan los
-// presupuestos Estimado de eventos EnConsulta (HU-54; Franco, 01/12/2026); los Confirmado y los
-// Expirado conservan su precio congelado (RN-03, RN-10). Devuelve el salón con sus distribuciones,
+// HU-26 (Sprint 4): modifica los precios. Si cambian, en la misma transacción se marcan los
+// presupuestos Estimado de eventos EnConsulta que usan el salón y quedaron con el precio anterior
+// (Franco, 10/12/2026); los Confirmado y los Expirado no se tocan (RN-03, RN-10). Devuelve el salón con sus distribuciones,
 // igual que el listado, para que la web no tenga que pedirlo de nuevo.
 export async function modificarSalon(id: number, datos: ModificarSalon) {
   return prisma.$transaction(
@@ -110,7 +110,7 @@ export async function modificarSalon(id: number, datos: ModificarSalon) {
       });
       await registrarAuditoria(tx, { entidad: 'Salon', entidadId: id, anterior, nuevo: salon });
       if (cambioDeSalonRecalcula(anterior, salon)) {
-        await recalcularEstimadosEnConsulta(await obtenerTramosIncremento(tx), tx);
+        await marcarPreciosDesactualizados(await obtenerTramosIncremento(tx), tx, { salonId: id });
       }
       return salon;
     },

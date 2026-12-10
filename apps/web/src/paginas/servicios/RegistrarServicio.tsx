@@ -346,7 +346,7 @@ export function RegistrarServicio() {
         abierto={enEdicion !== null}
         onCambiarAbierto={(abiertoEdicion) => !abiertoEdicion && setEnEdicion(null)}
         titulo="Modificar servicio"
-        descripcion="Si cambiás el precio o el porcentaje propio, se recalculan los presupuestos en consulta todavía sin seña; los confirmados y los vencidos no cambian. Si a alguno ya le mandaste el PDF, la consulta te avisa que lo reenvíes."
+        descripcion="Si cambiás el precio o el porcentaje propio, las consultas todavía sin seña que tienen este servicio quedan con el precio anterior y avisadas: en cada una elegís si recalculás o mantenés. Los confirmados y los vencidos no cambian."
       >
         {/* Se desmonta al cerrar: cada apertura arranca con los datos guardados del servicio. */}
         {enEdicion && (

@@ -62,30 +62,41 @@ aunque el presupuesto esté vencido, sin recalcularlo. Construido con HU-55 (Spr
 | Estado | Significado |
 |---|---|
 | `Estimado` | Recién generado. Editable. Vigente durante 10 días desde su emisión o su última modificación (RN-08). |
-| `Confirmado` | Se abonó la seña, esté vigente o vencido el presupuesto (RN-06). **La seña congela el presupuesto**: sus precios ya no cambian aunque suba el tarifario o cambie el porcentaje de incremento. Solo los mueve un cambio de fecha del evento (ver «Recálculo automático»). Bloqueado para edición por el cliente. |
+| `Confirmado` | Se abonó la seña, esté vigente o vencido el presupuesto (RN-06). **La seña congela el presupuesto**: sus precios ya no cambian aunque suba el tarifario o cambie el porcentaje de incremento. Solo los mueve un cambio de fecha del evento (ver «Recálculo»). Bloqueado para edición por el cliente. |
 | `Cancelado` | Dado de baja sin confirmarse. Solo manual. |
 | `Expirado` | Pasaron 10 días sin seña. **No se borra ni cancela nada**: el presupuesto queda visible, marcado con un aviso de que está vencido. Se puede modificar (vuelve a `Estimado`), confirmar con la seña o dar de baja. |
 
-**Recálculo automático** (reunión 05/11/2026). **No hay botón Recalcular: el sistema recalcula
-solo**, siempre sobre **ese mismo** presupuesto, en dos casos:
-- **Cambia la fecha del evento** (la cambie el cliente o el Responsable de Eventos): se toman los
-  precios de la fecha nueva, proyectados con RN-13. Por ejemplo, de enero a febrero se aplica el
-  porcentaje de febrero. Vale **en cualquier estado**, también con el presupuesto `Confirmado`: con
-  otra fecha no tiene sentido que los precios queden congelados. **Reinicia la vigencia** de 10 días
-  como cualquier modificación (RN-08), así que un `Expirado` vuelve a `Estimado` y su aviso
-  desaparece.
-- **Cambia el porcentaje de incremento** (o un tramo, RN-10), **o un precio de lista** (el de un
-  servicio, si es tercerizado o no, o el de una jornada de un salón; Franco, 01/12/2026): se
-  recalculan **solo los presupuestos `Estimado` de eventos `EnConsulta`**. Los `Confirmado` quedan congelados y los `Expirado` esperan a
-  que se les cambie la fecha, para no calcular de más. **No reinicia la vigencia**: es un recálculo
-  masivo que nadie le comunica al cliente. Por eso, **si el PDF ya se había mandado y el total
-  cambió**, la consulta queda marcada: el listado dice «Cambió el precio: reenviar PDF» y el detalle
-  muestra el total que tiene el cliente y el de ahora, con **cada línea que cambió** desde el PDF
-  aunque hayan sido varios cambios. La marca se borra al descargar el PDF de nuevo o con «Ya lo
-  reenvié», y la fecha del envío pasa a ser la de ese reenvío (Franco, 01/12/2026).
-- **Llega el día 1 del mes** (RN-10, S-10): el tarifario sube solo y se recalculan los mismos
-  presupuestos. Como la proyección de RN-13 cuenta un mes menos y el precio de lista ya lo trae, el
-  total en general no cambia; sí cambia el de una consulta armada con precios del mes anterior.
+**Recálculo** (reunión 05/11/2026; cambiado por Franco el 10/12/2026). Siempre sobre **ese mismo**
+presupuesto. Hay dos casos:
+- **Cambia la fecha del evento** (la cambie el cliente o el Responsable de Eventos): el sistema
+  recalcula solo con los precios de la fecha nueva, proyectados con RN-13. Por ejemplo, de enero a
+  febrero se aplica el porcentaje de febrero. Vale **en cualquier estado**, también con el
+  presupuesto `Confirmado`: con otra fecha no tiene sentido que los precios queden congelados.
+  **Reinicia la vigencia** de 10 días como cualquier modificación (RN-08), así que un `Expirado`
+  vuelve a `Estimado` y su aviso desaparece. Si el presupuesto tenía el aviso de precios anteriores
+  (abajo), se va.
+- **Cambia el catálogo**: el porcentaje de incremento o un tramo (RN-10), un precio de lista (el de
+  un servicio, su porcentaje propio, si es tercerizado o no, o el de una jornada de un salón) o
+  **llega el día 1 del mes** (RN-10, S-10). **Desde el 10/12/2026 el sistema ya no recalcula solo**
+  (Franco): depende del cambio y del cliente si se aplica el aumento. Los presupuestos `Estimado` de
+  eventos `EnConsulta` cuyo total cambiaría quedan **con los precios anteriores y avisados**: el
+  listado dice «Precios anteriores: revisar» y la consulta muestra un cartel con un **comparativo**
+  (cada línea que cambia y el total sin IVA, antes y hoy). El Responsable de Eventos elige:
+  - **Recalcular con los de hoy**: toma los precios del catálogo de hoy (un precio ajustado a mano en
+    una línea del catálogo vuelve al del catálogo). Es una modificación: **reinicia la vigencia** de
+    10 días (RN-08). Si el PDF ya se había mandado y el total cambió, la consulta queda marcada: el
+    listado dice «Cambió el precio: reenviar PDF» y el detalle muestra el total que tiene el cliente
+    y el de ahora, con **cada línea que cambió** desde el PDF. La marca se borra al descargar el PDF
+    de nuevo o con «Ya lo reenvié», y la fecha del envío pasa a ser la de ese reenvío (Franco,
+    01/12/2026).
+  - **Mantener precios anteriores**: el presupuesto queda como está y el aviso se va. Ese mismo
+    cambio no lo vuelve a avisar; otro cambio del catálogo, sí.
+
+  Al cambiar un servicio o un salón solo se avisan las consultas que lo usan. Los `Confirmado` (con
+  seña) no cambian nunca por el catálogo, y los `Expirado` esperan a que se les cambie la fecha. El
+  día 1, como la proyección de RN-13 cuenta un mes menos y el precio de lista ya trae ese mes (con
+  el mismo redondeo mes a mes), el total no cambia y no se avisa nada; sí se avisa una consulta
+  armada con precios del mes anterior.
 
 Si el recálculo cambia el total de un evento con pagos, valen las reglas de siempre: si lo pagado
 no cubre el total nuevo, un `Cobrado` vuelve a `Reservado` (como al modificar, HU-12 del Sprint 2);
@@ -323,8 +334,8 @@ que migrar.
 
 **Presupuesto.** Valorización del evento, detallada línea por línea. Guarda los importes **sin
 IVA** y se presenta con **subtotal sin IVA, IVA 21% y total**. Al emitirse congela los precios de
-sus líneas, aunque después cambie el catálogo; solo los mueve el recálculo automático (ver
-«Recálculo automático» en Estados). Lleva la leyenda **"Este presupuesto tiene una validez de 10
+sus líneas, aunque después cambie el catálogo; solo los mueven el cambio de fecha y el recálculo que
+elige el Responsable de Eventos (ver «Recálculo» en Estados). Lleva la leyenda **"Este presupuesto tiene una validez de 10
 días"**.
 
 **Requiere factura.** Marca del presupuesto que define la **base de cobro** (ver RN-01). **Por
@@ -623,9 +634,9 @@ Cliente sigue sin acceso al panel. La matriz está en `packages/shared/src/domin
 | RN-05 | **Todos los importes se guardan sin IVA.** El presupuesto (en pantalla y en PDF) muestra tres renglones: **subtotal sin IVA**, **IVA 21%** calculado sobre ese subtotal, y **total** = subtotal + IVA. La tasa del 21% va en una constante, no desparramada por el código. |
 | RN-06 | La seña es lo que congela el presupuesto (`Confirmado`) y pasa el evento a `Reservado`. **Se puede cobrar aunque el presupuesto esté vencido** (`Expirado`), sin recalcularlo: la vigencia de 10 días es para el cliente (RN-08) y el personal lo resuelve desde el panel (reunión 05/11/2026). Si vencen los 10 días sin seña, **no se cancela nada automáticamente**. Lo abonado no es reembolsable, tampoco lo pagado por encima de la seña ni por encima del total (ver «Saldo»). Construido con HU-55 (Sprint 5). |
 | RN-07 | La cancelación por parte del cliente requiere un mínimo de **48 horas corridas** de anticipación. **Fines de semana y feriados cuentan** (hay eventos todos los días), así que no hace falta calendario de feriados. El plazo aplica a un evento **confirmado** (`Reservado`); una consulta sin seña (`EnConsulta`) se cancela en cualquier momento (decisión del PO, 16/10/2026). |
-| RN-08 | El presupuesto tiene una **vigencia de 10 días** desde su emisión; **cada modificación la reinicia** (decisión del PO, 05/10/2026), también el recálculo por cambio de fecha; el recálculo por cambio de porcentaje **no** la reinicia (ver «Recálculo automático»). **Es una regla para el cliente** (reunión 05/11/2026): ve la leyenda «Este presupuesto tiene una validez de 10 días» en el PDF, en el cotizador, en la landing y en la cláusula o) de las condiciones. En el panel interno **no bloquea nada**: de la vigencia de los precios se encarga el incremento (RN-10) y la seña los congela. Vencida, un control automático lo pasa a `Expirado` y el sistema **muestra un aviso** al Responsable de Eventos («presupuesto vencido»); si le cambia la fecha, se recalcula y el aviso desaparece. El presupuesto **no se borra ni se cancela solo**: solo se da de baja a mano, si el Responsable de Eventos lo decide. |
+| RN-08 | El presupuesto tiene una **vigencia de 10 días** desde su emisión; **cada modificación la reinicia** (decisión del PO, 05/10/2026), también el recálculo por cambio de fecha; recalcular con los precios de hoy después de un cambio del catálogo también (ver «Recálculo»). **Es una regla para el cliente** (reunión 05/11/2026): ve la leyenda «Este presupuesto tiene una validez de 10 días» en el PDF, en el cotizador, en la landing y en la cláusula o) de las condiciones. En el panel interno **no bloquea nada**: de la vigencia de los precios se encarga el incremento (RN-10) y la seña los congela. Vencida, un control automático lo pasa a `Expirado` y el sistema **muestra un aviso** al Responsable de Eventos («presupuesto vencido»); si le cambia la fecha, se recalcula y el aviso desaparece. El presupuesto **no se borra ni se cancela solo**: solo se da de baja a mano, si el Responsable de Eventos lo decide. |
 | RN-09 | **Modificaciones y plazo de 7 días.** El cliente puede modificar su consulta o evento hasta **7 días antes** de la fecha del evento; después, cualquier modificación del lado del cliente se **bloquea** (no solo se avisa). El Responsable de Eventos puede modificar **en todo momento**, sin límite de plazo. Esto reemplaza la condición del PDF sobre confirmar asistentes 7 días antes y sumar hasta 5 personas a 48 hs. |
-| RN-10 | **Incremento de precios.** El Responsable de Eventos define un **porcentaje de incremento mensual**, modificable en cualquier momento. Se aplica automáticamente al tarifario una vez por mes: el día 1, cada servicio propio sube con su porcentaje propio o con el general del tramo vigente, y los salones con el general; queda en la auditoría a nombre del Sistema. Si la API estuvo apagada el día 1, lo aplica al levantar, mes por mes (Franco, 01/12/2026). Además puede aplicar aumentos **a mitad de mes**, **a todo el catálogo** o **a servicios puntuales**. No afecta a los servicios tercerizados ni a los presupuestos `Confirmado`; los `Estimado` de eventos `EnConsulta` se recalculan solos (ver «Recálculo automático»). **Tramos y porcentaje por servicio** (reunión 05/11/2026): el porcentaje general se carga en **tramos** con fecha de inicio y de fin, con un botón «+» para sumar tramos. Los tramos son **consecutivos**: el inicio de cada uno es el día siguiente al fin del anterior, y el sistema lo completa solo; si se cambia el fin de un tramo, el inicio del siguiente se corre solo, y si el fin nuevo cae después del fin del siguiente, el cambio se rechaza hasta ajustar o borrar ese tramo. **El último tramo no tiene fin**, así nunca queda un período sin porcentaje. Un servicio puede tener **su propio porcentaje**, que **reemplaza** al general (no se suman); al cambiar el general, el sistema avisa qué servicios tienen porcentaje propio y deja elegir rápido, en cada uno, si lo conserva o pasa al general. **Construido con HU-34 del backlog**: el aumento de cada mes entra el día 1 con el porcentaje del tramo vigente ese día (S-10), y un día anterior al primer tramo va en 0%. Al cambiar los tramos, el porcentaje propio o el precio de lista de un servicio, o el precio de un salón, se recalculan los `Estimado` de eventos `EnConsulta` (HU-54), con aviso de reenvío si el PDF ya se había mandado, y los dos cambios son sensibles en la auditoría. |
+| RN-10 | **Incremento de precios.** El Responsable de Eventos define un **porcentaje de incremento mensual**, modificable en cualquier momento. Se aplica automáticamente al tarifario una vez por mes: el día 1, cada servicio propio sube con su porcentaje propio o con el general del tramo vigente, y los salones con el general; queda en la auditoría a nombre del Sistema. Si la API estuvo apagada el día 1, lo aplica al levantar, mes por mes (Franco, 01/12/2026). Además puede aplicar aumentos **a mitad de mes**, **a todo el catálogo** o **a servicios puntuales**. No afecta a los servicios tercerizados ni a los presupuestos `Confirmado`; los `Estimado` de eventos `EnConsulta` cuyo precio cambia quedan con los precios anteriores y avisados, y el Responsable de Eventos decide si los recalcula (ver «Recálculo»; Franco, 10/12/2026). **Tramos y porcentaje por servicio** (reunión 05/11/2026): el porcentaje general se carga en **tramos** con fecha de inicio y de fin, con un botón «+» para sumar tramos. Los tramos son **consecutivos**: el inicio de cada uno es el día siguiente al fin del anterior, y el sistema lo completa solo; si se cambia el fin de un tramo, el inicio del siguiente se corre solo, y si el fin nuevo cae después del fin del siguiente, el cambio se rechaza hasta ajustar o borrar ese tramo. **El último tramo no tiene fin**, así nunca queda un período sin porcentaje. Un servicio puede tener **su propio porcentaje**, que **reemplaza** al general (no se suman); al cambiar el general, el sistema avisa qué servicios tienen porcentaje propio y deja elegir rápido, en cada uno, si lo conserva o pasa al general. **Construido con HU-34 del backlog**: el aumento de cada mes entra el día 1 con el porcentaje del tramo vigente ese día (S-10), y un día anterior al primer tramo va en 0%. Al cambiar los tramos, el porcentaje propio o el precio de lista de un servicio, o el precio de un salón, se avisan los `Estimado` de eventos `EnConsulta` que quedaron con los precios anteriores (antes del 10/12/2026 se recalculaban solos, HU-54), y los dos cambios son sensibles en la auditoría. |
 | RN-11 | **Recargo por modalidad.** Continuo en salón: +20%. En mesas con mozo: +30%. Se aplica **sobre el precio base por persona** del servicio, **sin IVA**, y **por cada servicio** en que el cliente elija esa modalidad (si elige tres coffees y marca continuo en dos, el recargo va solo en esos dos). Es opcional: el cliente elige. |
 | RN-12 | **El que seña primero se queda con el salón.** Puede haber varias consultas para el mismo salón, fecha y horario. Cuando una pasa a `Reservado`, las demás `EnConsulta` que se superponen **no se cancelan**: el sistema las marca como "en conflicto" y el Responsable de Eventos gestiona con esos clientes mover la fecha, el horario o el salón. Registrar la seña de una consulta cuyo horario ya está reservado por otro evento se rechaza. En un evento de varios días, el solapamiento se controla **por día y por salón** (HU-50). |
 | RN-13 | **Precios proyectados a la fecha del evento.** Cuando el cliente arma un presupuesto para una fecha futura, los precios de los servicios propios y del salón se proyectan aplicando el porcentaje mensual vigente, **compuesto**, una vez por cada mes entre el mes actual y el mes del evento: `precio_actual × (1 + p)^meses`. Sigue siendo compuesta porque se admiten porcentajes con decimales. Con tramos (RN-10), cada mes que atraviesa usa el porcentaje de su tramo, y un servicio con porcentaje propio usa el suyo (reunión 05/11/2026, HU-34 del backlog). Los tercerizados no se proyectan. Casos particulares los arregla a mano el Responsable de Eventos (RN-03). |

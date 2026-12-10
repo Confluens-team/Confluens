@@ -97,6 +97,8 @@ function consulta(datos: Record<string, unknown> = {}, evento: Record<string, un
     avisoRecepcionEn: null as Date | null,
     envioFormalEn: null as Date | null,
     cambioTrasEnvioEn: null as Date | null,
+    preciosDesactualizadosEn: null as Date | null,
+    recalculoDescartado: null as string | null,
     creadoEn: new Date(),
     actualizadoEn: new Date(),
     evento: {

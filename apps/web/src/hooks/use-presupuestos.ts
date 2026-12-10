@@ -5,6 +5,7 @@ import type {
   CrearConsultaSocial,
   CrearPresupuesto,
   CrearSolicitud,
+  DecisionDePrecios,
   FiltrosPresupuestos,
   ModificarPresupuesto,
   PresupuestoDetallado,
@@ -206,6 +207,22 @@ export function useDarDeBajaConsulta(id: number) {
     const respuesta = await apiFetch<RespuestaExito<ConsultaDetallada>>(
       `/presupuestos/${id}/dar-de-baja`,
       { method: 'POST' },
+    );
+    return respuesta.data;
+  });
+}
+
+// Franco, 10/12/2026: qué hace el Responsable de Eventos con un presupuesto que quedó con los precios
+// anteriores: recalcularlo con los de hoy o mantenerlos.
+export function useDecidirPrecios(id: number) {
+  return useAccionSobreConsulta(async (decision: DecisionDePrecios) => {
+    const respuesta = await apiFetch<RespuestaExito<ConsultaDetallada>>(
+      `/presupuestos/${id}/precios`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(decision),
+      },
     );
     return respuesta.data;
   });

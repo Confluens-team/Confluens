@@ -26,7 +26,7 @@ vi.mock('../modulos/presupuestos/presupuestos.repositorio.js', () => ({
   obtenerTramosIncremento: tramos,
 }));
 vi.mock('../modulos/presupuestos/presupuestos.servicio.js', () => ({
-  recalcularEstimadosEnConsulta: recalcular,
+  marcarPreciosDesactualizados: recalcular,
 }));
 
 const { aplicarIncrementoMensual, mesesPendientes } =

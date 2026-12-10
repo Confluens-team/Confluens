@@ -5,7 +5,7 @@ import { prisma } from '../../lib/prisma.js';
 import { obtenerTramosIncremento } from '../presupuestos/presupuestos.repositorio.js';
 import {
   cambioDeServicioRecalcula,
-  recalcularEstimadosEnConsulta,
+  marcarPreciosDesactualizados,
 } from '../presupuestos/presupuestos.servicio.js';
 
 // Capa de acceso a datos del módulo. Separada del servicio para poder inyectar un fake en
@@ -95,9 +95,9 @@ export async function actualizarLanding(
 }
 
 // HU-32 (Sprint 4): modifica los datos del catálogo. Si cambia el precio, el porcentaje propio
-// (HU-34) o si es tercerizado, en la misma transacción se recalculan los presupuestos Estimado de
-// eventos EnConsulta, como al cambiar los tramos generales (HU-54; Franco, 01/12/2026). Los
-// Confirmado y los Expirado conservan su precio congelado (RN-03).
+// (HU-34) o si es tercerizado, en la misma transacción se marcan los presupuestos Estimado de eventos
+// EnConsulta que usan el servicio y quedaron con el precio anterior, para que el Responsable de
+// Eventos decida si los recalcula (Franco, 10/12/2026). Los Confirmado y los Expirado no se tocan.
 export async function modificar(id: number, datos: ModificarServicio) {
   return prisma.$transaction(
     async (tx) => {
@@ -110,7 +110,9 @@ export async function modificar(id: number, datos: ModificarServicio) {
         nuevo: servicio,
       });
       if (cambioDeServicioRecalcula(anterior, servicio)) {
-        await recalcularEstimadosEnConsulta(await obtenerTramosIncremento(tx), tx);
+        await marcarPreciosDesactualizados(await obtenerTramosIncremento(tx), tx, {
+          servicioId: id,
+        });
       }
       return servicio;
     },
