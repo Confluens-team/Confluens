@@ -184,6 +184,14 @@ export const esquemaRegistroCliente = z.object({
   // Celular para el contacto por WhatsApp; llega normalizado a E.164 (ver telefono.esquema.ts).
   telefono: esquemaCelular,
   contrasena: esquemaContrasenaNueva,
+  // Ley 25.326 (arts. 5, 6 y 12): consentimiento expreso con la política de privacidad, que incluye
+  // la transferencia a los proveedores de fuera del país. La constancia es el alta de la cuenta,
+  // que queda con su fecha en la auditoría (equipo, 09/12/2026).
+  aceptaPrivacidad: z.literal(true, {
+    error: 'Aceptá la política de privacidad para crear tu cuenta',
+  }),
+  // Para contratar hay que ser mayor de edad: se declara al crear la cuenta.
+  mayorDeEdad: z.literal(true, { error: 'Para crear una cuenta tenés que ser mayor de 18 años' }),
 });
 export type RegistroCliente = z.infer<typeof esquemaRegistroCliente>;
 

@@ -79,6 +79,8 @@ describe('esquemaRegistroCliente', () => {
     email: '  Ana.Paz@Mail.com ',
     telefono: '351 15 612-3456',
     contrasena: 'secreta1',
+    aceptaPrivacidad: true,
+    mayorDeEdad: true,
   };
 
   it('normaliza el email a minúsculas sin espacios y el celular a E.164', () => {

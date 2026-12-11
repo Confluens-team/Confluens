@@ -10,7 +10,7 @@ import {
 import { zodResolver } from '@hookform/resolvers/zod';
 import { X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
-import { useState } from 'react';
+import { forwardRef, useState } from 'react';
 import { type Resolver, useForm, useWatch } from 'react-hook-form';
 
 import { Logo } from '@/components/Logo';
@@ -24,6 +24,7 @@ import { ErrorApiCliente } from '@/lib/api';
 import { ayudaDelCelular, telefonoInternacional } from '@/lib/paises';
 import { FOTOS } from '@/lib/fotos';
 import { ariaDeCampo, idDeError } from '@/lib/campo-accesible';
+import { type DocumentoLegal, VentanaLegal } from '@/paginas/legales/VentanaLegal';
 import { cn } from '@/lib/utils';
 
 type Modo = 'registro' | 'ingreso';
@@ -53,6 +54,39 @@ function Campo({
     </div>
   );
 }
+
+// Casilla de aceptación con su texto al lado y el error debajo, accesible igual que Campo. Con
+// forwardRef porque register() de react-hook-form le pasa la ref del input.
+const Casilla = forwardRef<
+  HTMLInputElement,
+  { id: string; error?: string; children: React.ReactNode } & Omit<
+    React.ComponentProps<'input'>,
+    'type' | 'id' | 'children' | 'ref'
+  >
+>(function Casilla({ id, error, children, ...input }, ref) {
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-start gap-2">
+        <input
+          id={id}
+          ref={ref}
+          type="checkbox"
+          className="mt-0.5 size-4 shrink-0 accent-bordo"
+          {...ariaDeCampo(id, error)}
+          {...input}
+        />
+        <label htmlFor={id} className="leading-snug">
+          {children}
+        </label>
+      </div>
+      {error && (
+        <p id={idDeError(id)} role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+});
 
 function mensajeDeError(error: unknown, porDefecto: string) {
   return error instanceof ErrorApiCliente ? error.message : porDefecto;
@@ -93,6 +127,7 @@ function FormularioRegistro({
     defaultValues: { pais: PAIS_POR_DEFECTO },
   });
   const pais = useWatch({ control, name: 'pais' });
+  const [documentoLegal, setDocumentoLegal] = useState<DocumentoLegal | null>(null);
 
   const onSubmit = handleSubmit((datos) => registrar.mutate(datos, { onSuccess: onListo }));
   // 409: ya hay una cuenta con ese email o con ese celular. El mensaje concreto lo da la API; acá
@@ -162,6 +197,42 @@ function FormularioRegistro({
         />
       </Campo>
 
+      {/* Ley 25.326: consentimiento expreso y declaración de mayoría de edad. La API también los
+          exige (esquemaRegistroCliente). Los textos se abren en una ventana encima del registro,
+          así no se pierde lo cargado en el formulario. */}
+      <div className="flex flex-col gap-2 text-sm">
+        <Casilla
+          id="reg-privacidad"
+          error={errors.aceptaPrivacidad?.message}
+          {...register('aceptaPrivacidad')}
+        >
+          Leí y acepto los{' '}
+          <button
+            type="button"
+            onClick={() => setDocumentoLegal('terminos')}
+            className="font-medium text-bordo underline"
+          >
+            Términos y condiciones
+          </button>{' '}
+          y la{' '}
+          <button
+            type="button"
+            onClick={() => setDocumentoLegal('privacidad')}
+            className="font-medium text-bordo underline"
+          >
+            Política de privacidad
+          </button>
+          , incluida la transferencia de mis datos a los proveedores del sitio.
+        </Casilla>
+        <Casilla
+          id="reg-mayor-de-edad"
+          error={errors.mayorDeEdad?.message}
+          {...register('mayorDeEdad')}
+        >
+          Declaro ser mayor de 18 años.
+        </Casilla>
+      </div>
+
       {registrar.isError && (
         <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {mensajeDeError(registrar.error, 'No se pudo crear la cuenta.')}{' '}
@@ -176,6 +247,7 @@ function FormularioRegistro({
       <Button type="submit" size="lg" className="mt-1 h-11" disabled={registrar.isPending}>
         {registrar.isPending ? 'Creando cuenta…' : 'Crear cuenta y continuar'}
       </Button>
+      <VentanaLegal documento={documentoLegal} onCambiarDocumento={setDocumentoLegal} />
     </form>
   );
 }

@@ -153,7 +153,7 @@ registroOpenApi.registerPath({
     200: { description: 'Evento cancelado', content: respuestaEvento },
     404: { description: 'No existe el evento' },
     409: { description: 'El evento no admite cancelación (estado Cobrado o ya Cancelado)' },
-    422: { description: 'Faltan menos de 48 horas para el inicio del evento (RN-07)' },
+    422: { description: 'Faltan menos de 48 horas hábiles para el inicio del evento (RN-07)' },
     401: { description: 'Sin sesión activa' },
     403: { description: 'La sesión no es del personal' },
   },

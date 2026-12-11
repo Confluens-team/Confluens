@@ -728,8 +728,9 @@ describe('POST /api/eventos/:id/cancelar', () => {
     expect(cancelarMock).toHaveBeenCalledWith(20);
   });
 
-  it('cancela un evento Reservado con más de 48 horas de anticipación', async () => {
-    const inicio = new Date(Date.now() + 72 * 60 * 60 * 1000);
+  it('cancela un evento Reservado con más de 48 horas hábiles de anticipación', async () => {
+    // Una semana: cualquiera sea el día en que corra el test, quedan más de dos días hábiles.
+    const inicio = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
     buscarDetalladoMock.mockResolvedValue(eventoFixture({ estado: 'Reservado', inicio }));
 
     const respuesta = await request(app)
@@ -798,8 +799,8 @@ describe('POST /api/eventos/:id/cancelar', () => {
     expect(cancelarMock).toHaveBeenCalledWith(20);
   });
 
-  // RN-07: «hasta 48 horas corridas antes de su inicio». Con exactamente 48 horas todavía se puede;
-  // un segundo menos, no. Se congela solo Date para no trabar a supertest.
+  // RN-07: «hasta 48 horas hábiles antes de su inicio». Con exactamente 48 horas todavía se puede;
+  // un segundo menos, no. AHORA es un martes: las 48 horas no cruzan un fin de semana. Se congela solo Date para no trabar a supertest.
   describe('en el límite de las 48 horas de un evento Reservado (CP-23-05)', () => {
     const AHORA = new Date('2026-11-10T15:00:00.000Z');
 
@@ -839,9 +840,9 @@ describe('POST /api/eventos/:id/cancelar', () => {
       expect(cancelarMock).not.toHaveBeenCalled();
     });
 
-    // RN-07: fines de semana y feriados cuentan, no hay calendario de feriados. Un evento del
-    // sábado a las 15 se cancela hasta el jueves a las 15, contando las horas corridas.
-    it('cuenta las horas corridas aunque el evento caiga en fin de semana', async () => {
+    // RN-07 (equipo, 09/12/2026): sábados y domingos no cuentan. Un evento del sábado a las 15 se
+    // cancela hasta el jueves a las 15: dos días hábiles antes, a la misma hora.
+    it('un evento del sábado se cancela hasta el jueves a la misma hora', async () => {
       const sabado = new Date('2026-11-14T15:00:00.000Z');
       vi.setSystemTime(new Date('2026-11-12T15:00:00.000Z'));
       cookieAhora = cookiePersonalNueva();
@@ -852,6 +853,23 @@ describe('POST /api/eventos/:id/cancelar', () => {
         .set('Cookie', [cookieAhora]);
 
       expect(respuesta.status).toBe(200);
+    });
+
+    it('un evento del lunes no se cancela el viernes aunque falten más de 48 horas corridas', async () => {
+      // Lunes 16/11 a las 12 (15:00Z); el límite es el jueves 12/11 a las 12. El viernes faltan
+      // 71 horas corridas, pero solo cuenta el viernes como día hábil.
+      const lunes = new Date('2026-11-16T15:00:00.000Z');
+      vi.setSystemTime(new Date('2026-11-13T16:00:00.000Z'));
+      cookieAhora = cookiePersonalNueva();
+      buscarDetalladoMock.mockResolvedValue(eventoFixture({ estado: 'Reservado', inicio: lunes }));
+
+      const respuesta = await request(app)
+        .post('/api/eventos/20/cancelar')
+        .set('Cookie', [cookieAhora]);
+
+      expect(respuesta.status).toBe(422);
+      expect(respuesta.body.error.message).toMatch(/48 horas hábiles/);
+      expect(cancelarMock).not.toHaveBeenCalled();
     });
   });
 });

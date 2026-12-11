@@ -20,6 +20,7 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
+import { useState } from 'react';
 
 import { ConfluensMarca } from '@/components/ConfluensMarca';
 import { Logo } from '@/components/Logo';
@@ -27,9 +28,12 @@ import { Button } from '@/components/ui/button';
 import { useFormatosArmado } from '@/hooks/use-formatos-armado';
 import { FOTOS, fotoOptimizada } from '@/lib/fotos';
 import { SalonesPublicos } from '@/paginas/salones/SalonesPublicos';
+import { type DocumentoLegal, VentanaLegal } from '@/paginas/legales/VentanaLegal';
 import { ServiciosPublicos } from '@/paginas/servicios/ServiciosPublicos';
 import {
   CONDICIONES_DE_CONTRATACION,
+  CONTACTO,
+  EMPRESA,
   FORMATOS_DE_ARMADO,
   INCLUIDO_SIN_CARGO,
   INSTAGRAM,
@@ -139,6 +143,7 @@ export function Landing({ onCotizar }: { onCotizar: (salonId?: number) => void }
   // Los formatos con su foto salen de la API; si no responde, los del tarifario sin foto, para que
   // la sección no quede vacía.
   const { data: formatosDeLaApi } = useFormatosArmado();
+  const [documentoLegal, setDocumentoLegal] = useState<DocumentoLegal | null>(null);
   const formatosDeArmado =
     formatosDeLaApi ?? FORMATOS_DE_ARMADO.map((nombre) => ({ nombre, fotoUrl: null }));
 
@@ -446,11 +451,39 @@ export function Landing({ onCotizar }: { onCotizar: (salonId?: number) => void }
           </div>
         </div>
         <div className="border-t border-crema/10">
-          <div className="mx-auto max-w-6xl px-4 py-4 text-xs text-crema/50 sm:px-6">
-            © 2026 Los Abuelos Servicios Gastronómicos SRL
+          <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-4 text-xs text-crema/50 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <div className="flex flex-col gap-0.5">
+              <span>
+                © 2026 {EMPRESA.razonSocial} · CUIT {EMPRESA.cuit}
+              </span>
+              <span>{EMPRESA.domicilio}</span>
+              {CONTACTO.email && (
+                <a href={`mailto:${CONTACTO.email}`} className="hover:text-crema">
+                  {CONTACTO.email}
+                </a>
+              )}
+            </div>
+            {/* Los textos legales se leen en una ventana, sin salir de la landing. */}
+            <div className="flex gap-4">
+              <button
+                type="button"
+                onClick={() => setDocumentoLegal('terminos')}
+                className="underline hover:text-crema"
+              >
+                Términos y condiciones
+              </button>
+              <button
+                type="button"
+                onClick={() => setDocumentoLegal('privacidad')}
+                className="underline hover:text-crema"
+              >
+                Política de privacidad
+              </button>
+            </div>
           </div>
         </div>
       </footer>
+      <VentanaLegal documento={documentoLegal} onCambiarDocumento={setDocumentoLegal} />
     </main>
   );
 }
