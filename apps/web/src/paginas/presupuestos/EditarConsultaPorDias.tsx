@@ -1170,13 +1170,17 @@ export function EditarConsultaPorDias({
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="space-y-1.5 lg:col-span-2">
               <Label htmlFor="consulta-franja">Fechas</Label>
-              {/* Un clic es el primer día y otro el último: cambiar la franja suma o saca días en
-                  sus extremos. No se puede sacar un día del medio. */}
+              {/* «1 día» o «Más de 1 día», como en el cotizador (11/12/2026): un evento de un día abre
+                  en «1 día» y un clic cambia la fecha. En «Más de 1 día», un clic es el primer día y
+                  otro el último: cambiar la franja suma o saca días en sus extremos. No se puede
+                  sacar un día del medio. */}
               <SelectorRangoFechas
                 id="consulta-franja"
                 inicio={inicio}
                 fin={fin}
                 onChange={cambiarFranja}
+                conModo
+                paraElPersonal
                 avisarAlTerminar
                 className={referenciaCambiada ? claseCambiado : undefined}
               />
