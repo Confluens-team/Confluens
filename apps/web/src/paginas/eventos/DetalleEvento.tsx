@@ -1,9 +1,14 @@
 import { type EstadoEvento, veAuditoria } from '@confluens/shared';
-import { Check, FileText, History, Repeat2, Wallet, XCircle } from 'lucide-react';
+import { AlertTriangle, Check, FileText, History, Repeat2, Wallet, XCircle } from 'lucide-react';
 import { useState } from 'react';
 
 import { Cargando } from '@/components/PantallaDeCarga';
 import { formatearFechaNumerica } from '@/lib/formato';
+import {
+  cancelacionFueraDePlazo,
+  limiteDeCancelacion,
+  textoDelLimite,
+} from '@/lib/plazo-de-cancelacion';
 import { textoDeDias } from '@/lib/rango-de-fechas';
 import { BadgeTipoEvento } from '@/components/BadgeTipoEvento';
 import { BotonWhatsApp } from '@/components/BotonWhatsApp';
@@ -12,6 +17,7 @@ import { TarjetaCliente } from '@/components/TarjetaCliente';
 import { Button } from '@/components/ui/button';
 import { IconoEstado } from '@/components/IconoEstado';
 import { useCancelarEvento, useEvento } from '@/hooks/use-eventos';
+import { useFeriados } from '@/hooks/use-feriados';
 import { useArmarPresupuestoDeEvento, useConsulta } from '@/hooks/use-presupuestos';
 import { useSesion } from '@/hooks/use-sesion';
 import { ErrorApiCliente } from '@/lib/api';
@@ -21,6 +27,7 @@ import { EditorDelEvento } from './EditorDelEvento';
 import { DisposicionConPagos } from './DisposicionConPagos';
 import { ESTADOS } from './estado-evento';
 import { presupuestoVigenteDe } from './presupuesto-vigente';
+import { ConfirmarCancelacion } from './ConfirmarCancelacion';
 import { ReutilizarConfiguracion } from './ReutilizarConfiguracion';
 import { HistorialDelRegistro } from '@/paginas/auditoria/HistorialDelRegistro';
 import { PresupuestoFormal } from '@/paginas/presupuestos/PresupuestoFormal';
@@ -92,8 +99,10 @@ export function DetalleEvento({
 }: DetalleEventoProps) {
   const { data: evento, isLoading, isError } = useEvento(eventoId);
   const cancelarEvento = useCancelarEvento(eventoId);
+  const feriados = useFeriados();
   const armarPresupuesto = useArmarPresupuestoDeEvento(eventoId);
   const [repitiendo, setRepitiendo] = useState(false);
+  const [confirmandoCancelacion, setConfirmandoCancelacion] = useState(false);
   // Detalle, Pagos o Historial. El Historial (diseño D) lo ven solo los roles que ven la auditoría.
   const [pestania, setPestania] = useState<PestaniaDeEvento>('detalle');
   // Lo que se cambió en Detalle y no se guardó se descarta al ir a otra pestaña: si no, Pagos
@@ -148,13 +157,10 @@ export function DetalleEvento({
 
   // HU-23: la cancelación pide confirmación explícita. En un evento confirmado el aviso dice qué
   // implica: el salón queda libre y lo abonado no se reintegra (RN-06).
-  function manejarCancelacion() {
-    const aviso =
-      evento?.estado === 'Reservado'
-        ? '¿Cancelar este evento? El salón queda libre en ese horario y lo abonado no se reintegra. Esta acción no se puede deshacer.'
-        : '¿Cancelar esta consulta? Esta acción no se puede deshacer.';
-    if (!window.confirm(aviso)) return;
-    cancelarEvento.mutate();
+  // La confirmación se pide en una tarjeta (ConfirmarCancelacion), no con el confirm() del navegador.
+  function abrirCancelacion() {
+    cancelarEvento.reset();
+    setConfirmandoCancelacion(true);
   }
 
   // Las fechas pueden llegar con hora (medianoche UTC): se comparan como días de calendario.
@@ -165,6 +171,15 @@ export function DetalleEvento({
       ? `Del ${formatearFechaNumerica(primerDia)} al ${formatearFechaNumerica(ultimoDia)} · ${textoDeDias(primerDia, ultimoDia)}`
       : formatearFechaNumerica(primerDia);
   const sePuedeCancelar = evento.estado === 'EnConsulta' || evento.estado === 'Reservado';
+  // RN-07: el plazo de 48 horas hábiles (sin fines de semana ni feriados) es del cliente y solo
+  // cuenta con el evento Reservado. Si ya venció, el texto del límite («jueves 12/11 a las 10:00»);
+  // si no, null.
+  const limiteVencido =
+    evento.estado === 'Reservado' &&
+    evento.inicio &&
+    cancelacionFueraDePlazo(evento.inicio, feriados)
+      ? textoDelLimite(limiteDeCancelacion(new Date(evento.inicio), feriados))
+      : null;
 
   // Lo que se ofrece en Pagos cuando todavía no hay base de cobro. Armar el presupuesto solo tiene
   // sentido con el evento en consulta: el que se crea nace Estimado y la API rechaza un Estimado
@@ -193,24 +208,41 @@ export function DetalleEvento({
 
   // Cancelar va abajo a la izquierda del detalle, al nivel de «Guardar cambios» (15/11/2026).
   const cancelar = sePuedeCancelar && (
-    <div className="space-y-1">
+    <div className="w-full space-y-1">
+      {/* RN-07 (equipo, 11/12/2026): fuera de plazo no se bloquea, se advierte. Decide el
+          responsable de eventos. */}
+      {limiteVencido && (
+        <p className="flex items-center justify-center gap-1.5 text-center text-sm text-amber-700">
+          <AlertTriangle className="size-4 shrink-0" />
+          Fuera de plazo: el cliente podía cancelar hasta el {limiteVencido} (48 horas hábiles).
+        </p>
+      )}
       <Button
         type="button"
         variant="ghost"
         className="text-destructive"
         disabled={cancelarEvento.isPending}
-        onClick={manejarCancelacion}
+        onClick={abrirCancelacion}
       >
         <XCircle /> {evento.estado === 'Reservado' ? 'Cancelar evento' : 'Cancelar consulta'}
       </Button>
-      {/* El rechazo de la API (por ejemplo, RN-07 con menos de 48 horas). */}
-      {cancelarEvento.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {cancelarEvento.error instanceof ErrorApiCliente
-            ? cancelarEvento.error.message
-            : 'No se pudo cancelar el evento.'}
-        </p>
-      )}
+      <ConfirmarCancelacion
+        abierto={confirmandoCancelacion}
+        onCambiarAbierto={setConfirmandoCancelacion}
+        reservado={evento.estado === 'Reservado'}
+        limiteVencido={limiteVencido}
+        cancelando={cancelarEvento.isPending}
+        error={
+          !cancelarEvento.isError
+            ? null
+            : cancelarEvento.error instanceof ErrorApiCliente
+              ? cancelarEvento.error.message
+              : 'No se pudo cancelar el evento.'
+        }
+        onConfirmar={() =>
+          cancelarEvento.mutate(undefined, { onSuccess: () => setConfirmandoCancelacion(false) })
+        }
+      />
     </div>
   );
 

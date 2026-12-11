@@ -32,7 +32,7 @@ El Product Owner los valida con el cliente antes del sprint en que se aborda la 
 | — | Capacidades de los salones | Están en el tarifario vigente. Ver `../negocio/tarifario-2026.md`. | Tarifario |
 | — | Vigencia del presupuesto | **10 días** (no 30). Vencido, pasa a `Expirado` con aviso; no se da de baja solo (RN-08). Es una regla para el cliente: en el panel no bloquea nada (reunión 05/11/2026). | Entrevista 24/09; reunión 05/11 |
 | — | Plazo de la seña | ~~Dentro de la vigencia de 10 días.~~ **Se cobra aunque el presupuesto esté vencido** (reunión 05/11/2026, HU-55). **No hay cancelación automática** del evento (RN-06). | Entrevista 24/09; reunión 05/11 |
-| — | Plazo de cancelación | 48 horas **hábiles**, sin sábados ni domingos (RN-07); la API ya lo controla. Los feriados no se descuentan: si se quisiera, hace falta un calendario de feriados (decisión del equipo, 09/12: por ahora no). | Entrevista 24/09; equipo 09/12 |
+| — | Plazo de cancelación | 48 horas **hábiles**, sin fines de semana, feriados nacionales ni días puente (RN-07; feriados de ArgentinaDatos). Fuera de plazo no se bloquea: la web advierte al Responsable de Eventos y él decide (equipo, 11/12). Falta definir si los feriados provinciales de Córdoba tampoco cuentan. | Entrevista 24/09; equipo 09/12 |
 | — | Cambios de asistentes | El cliente no modifica nada a menos de 7 días del evento; el Responsable de Eventos sí, siempre (RN-09). | Entrevista 24/09 |
 | — | Media jornada | Hasta 4 horas **inclusive**. | Entrevista 24/09 |
 | — | Audiovisual | Tercerizado, con precio, seleccionable y suma al total. Sin incremento mensual; lo actualiza el Responsable de Eventos. | Entrevista 24/09 |
