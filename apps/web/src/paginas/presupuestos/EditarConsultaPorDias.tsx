@@ -794,12 +794,14 @@ export function EditarConsultaPorDias({
           tipoJornada: d.jornada,
           // El horario que se está editando (19/11/2026): la API controla la hora de cada servicio
           // contra este y no contra el guardado, y lo guarda en un día que ya lo tenía.
-          ...(d.inicio &&
-            d.fin &&
-            d.inicio !== d.fin && {
-              inicio: instanteDelDia(fechas[i]!, d.inicio, d.inicio),
-              fin: instanteDelDia(fechas[i]!, d.fin, d.inicio),
-            }),
+          ...(d.inicio && d.fin && d.inicio !== d.fin
+            ? {
+                inicio: instanteDelDia(fechas[i]!, d.inicio, d.inicio),
+                fin: instanteDelDia(fechas[i]!, d.fin, d.inicio),
+              }
+            : // Las dos horas vacías borran el horario guardado del día (Franco, 10/12/2026). Con una
+              // sola, el guardado se mantiene hasta completarlas.
+              !d.inicio && !d.fin && { inicio: null, fin: null }),
           salones: d.salonesSel.map((s) => ({
             salonId: s.salonId,
             precioUnitario: aImporte(s.precio),

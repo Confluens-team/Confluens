@@ -202,10 +202,32 @@ function exigirHorasDentroDelEvento(
 
 // El horario del día que trae el pedido (19/11/2026), si lo trae: el que se está editando.
 function horarioDelPedido(dia: {
-  inicio?: string;
-  fin?: string;
+  inicio?: string | null;
+  fin?: string | null;
 }): { inicio: Date; fin: Date } | null {
   return dia.inicio && dia.fin ? { inicio: new Date(dia.inicio), fin: new Date(dia.fin) } : null;
+}
+
+// El editor vació el horario del día: inicio y fin en null (Franco, 10/12/2026). Sin los campos, en
+// cambio, se mantiene el guardado.
+function borraHorario(dia: { inicio?: string | null; fin?: string | null }): boolean {
+  return dia.inicio === null && dia.fin === null;
+}
+
+// Lo que se guarda en un día de una consulta cuyo horario se borró.
+const SIN_HORARIO = { inicio: null, fin: null };
+
+// Un evento confirmado tiene el salón reservado en un horario: no se le puede borrar el de un día.
+function exigirHorarioSiEstaConfirmado(
+  dias: readonly { fecha: string; inicio?: string | null; fin?: string | null }[],
+  confirmado: boolean,
+): void {
+  const sinHorario = confirmado ? dias.find(borraHorario) : undefined;
+  if (sinHorario) {
+    throw ErrorApi.reglaNegocio(
+      `Un evento confirmado necesita el horario de cada día: falta el del ${textoDelDia(sinHorario.fecha)}`,
+    );
+  }
 }
 
 function descripcionSalon(nombre: string, jornada: TipoJornada): string {
@@ -1263,6 +1285,7 @@ export async function modificarPresupuesto(
   if (confirmado && datos.salones.length === 0) {
     throw ErrorApi.reglaNegocio('Un evento confirmado necesita salón');
   }
+  exigirHorarioSiEstaConfirmado([datos], confirmado);
   const tipo = resolverTipo(datos, presupuesto.evento, datos.salones.length > 0);
   // HU-54: con otra fecha, los precios congelados dejan de valer (dominio.md, «Recálculo
   // automático»). `fecha` viaja como YYYY-MM-DD y el evento la guarda a medianoche UTC.
@@ -1294,17 +1317,23 @@ export async function modificarPresupuesto(
   // horario y la hora de cada servicio se controla contra él. Si no viene, el guardado se corre con la
   // fecha, también en una consulta ya agendada: si no, la seña reservaría el salón en la fecha vieja
   // (16/11/2026). Sin horario no hay nada que correr.
+  // En una consulta, además, el del pedido se guarda aunque no tuviera horario, como en una de varios
+  // días (pruebas manuales, 08/12/2026), y null lo borra (Franco, 10/12/2026).
   const delPedido = horarioDelPedido(datos);
-  const horario =
-    delPedido && presupuesto.evento.inicio ? delPedido : reubicarHorario(presupuesto.evento, datos);
+  const borra = borraHorario(datos);
+  const horario: { inicio?: Date | null; fin?: Date | null } = borra
+    ? SIN_HORARIO
+    : delPedido && (presupuesto.evento.inicio || !confirmado)
+      ? delPedido
+      : reubicarHorario(presupuesto.evento, datos);
   const heredados = await armadosHeredados(presupuesto.evento, salonIds, repo);
   const fechaEmision = new Date();
   // Contra el horario que va a quedar: si cambió la fecha, reubicarHorario ya corrió inicio y fin
   // los mismos días.
   exigirHorasDentroDelEvento(
     lineas,
-    delPedido?.inicio ?? horario.inicio ?? presupuesto.evento.inicio,
-    delPedido?.fin ?? horario.fin ?? presupuesto.evento.fin,
+    borra ? null : (delPedido?.inicio ?? horario.inicio ?? presupuesto.evento.inicio),
+    borra ? null : (delPedido?.fin ?? horario.fin ?? presupuesto.evento.fin),
   );
 
   try {
@@ -1570,6 +1599,7 @@ async function modificarPorDias(
   if (confirmado && !haySalonCadaDia) {
     throw ErrorApi.reglaNegocio('Un evento confirmado necesita al menos un salón cada día');
   }
+  exigirHorarioSiEstaConfirmado(dias, confirmado);
   const tipo = resolverTipo(pedido, presupuesto.evento, haySalonCadaDia);
 
   const ultimoDia = dias[dias.length - 1]!;
@@ -1616,7 +1646,8 @@ async function modificarPorDias(
     return origen === null || origen === undefined ? undefined : presupuesto.evento.dias[origen];
   };
   dias.forEach((dia, i) => {
-    const control = horarioDelPedido(dia) ?? diaDeOrigen(i);
+    // Un día al que se le borra el horario queda sin él: no hay contra qué controlar.
+    const control = horarioDelPedido(dia) ?? (borraHorario(dia) ? null : diaDeOrigen(i));
     exigirHorasDentroDelEvento(
       lineas.filter((linea) => linea.fechaDia === dia.fecha),
       control?.inicio ?? null,
@@ -1647,7 +1678,8 @@ async function modificarPorDias(
           fecha: new Date(dia.fecha),
           cantidadPersonas: dia.cantidadPersonas,
           tipoJornada: dia.tipoJornada,
-          ...horarioDelPedido(dia),
+          // Null en los dos lo borra (Franco, 10/12/2026); sin los campos se mantiene.
+          ...(borraHorario(dia) ? SIN_HORARIO : horarioDelPedido(dia)),
         };
       }),
       lineas,

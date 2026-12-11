@@ -230,6 +230,12 @@ const MENSAJE_SERVICIO_REPETIDO = 'Un servicio no puede aparecer dos veces con l
 // Un día del presupuesto modificado (HU-50): el estado completo de ese día, con sus propios salones,
 // servicios y adicionales. Lo que cambia de un día a otro (salones, personas, jornada, servicios) se
 // carga acá; lo que es de todo el evento (tipo, horas estimadas) queda afuera.
+// Cómo viene un extremo del horario de un día: los dos tienen que venir igual.
+function formaDelHorario(valor: string | null | undefined): 'falta' | 'borra' | 'hora' {
+  if (valor === undefined) return 'falta';
+  return valor === null ? 'borra' : 'hora';
+}
+
 export const esquemaDiaModificado = z.object({
   fecha: esquemaFecha,
   cantidadPersonas: esquemaCantidadPersonas,
@@ -250,8 +256,10 @@ export const esquemaDiaModificado = z.object({
   // cada servicio se controla contra este y no contra el guardado, así que se puede ampliar el horario
   // y agregar un servicio en la hora nueva en el mismo guardado. Se guarda siempre, día por día
   // (pruebas manuales, 08/12/2026): antes un día sin horario esperaba a que se agendaran todos.
-  inicio: esquemaFechaHora.optional(),
-  fin: esquemaFechaHora.optional(),
+  // Sin los campos se mantiene el guardado; null en los dos lo borra (Franco, 10/12/2026), y solo en
+  // una consulta: un evento confirmado necesita el horario de cada día.
+  inicio: esquemaFechaHora.nullable().optional(),
+  fin: esquemaFechaHora.nullable().optional(),
 });
 export type DiaModificado = z.infer<typeof esquemaDiaModificado>;
 
@@ -317,10 +325,10 @@ export const esquemaModificarPresupuesto = z
       }
       exigirDiasSeguidos(datos.dias, ctx);
       datos.dias.forEach((dia, i) => {
-        if ((dia.inicio === undefined) !== (dia.fin === undefined)) {
+        if (formaDelHorario(dia.inicio) !== formaDelHorario(dia.fin)) {
           ctx.addIssue({
             code: 'custom',
-            path: ['dias', i, dia.inicio === undefined ? 'inicio' : 'fin'],
+            path: ['dias', i, typeof dia.inicio === 'string' ? 'fin' : 'inicio'],
             message: 'El horario del día va con el inicio y el fin',
           });
         } else if (dia.inicio && dia.fin && new Date(dia.fin) <= new Date(dia.inicio)) {

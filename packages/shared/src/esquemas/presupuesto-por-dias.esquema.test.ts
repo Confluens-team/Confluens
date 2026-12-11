@@ -196,6 +196,21 @@ describe('esquemaModificarPresupuesto', () => {
     expect(resultado.success).toBe(true);
   });
 
+  it('el horario de un día va completo: las dos horas, las dos en null para borrarlo o ninguna', () => {
+    const conHorario = (horario: object) =>
+      esquemaModificarPresupuesto.safeParse({
+        dias: [{ ...dia('2040-05-15'), ...horario }, dia('2040-05-16')],
+      }).success;
+    const inicio = '2040-05-15T12:00:00.000Z';
+    const fin = '2040-05-15T21:00:00.000Z';
+
+    expect(conHorario({ inicio, fin })).toBe(true);
+    expect(conHorario({ inicio: null, fin: null })).toBe(true);
+    expect(conHorario({})).toBe(true);
+    expect(conHorario({ inicio, fin: null })).toBe(false);
+    expect(conHorario({ inicio: null })).toBe(false);
+  });
+
   it('en la forma de un día falta fecha, personas o jornada: sigue fallando por campo', () => {
     const resultado = esquemaModificarPresupuesto.safeParse({ salones: [{ salonId: 1 }] });
     expect(resultado.success).toBe(false);
