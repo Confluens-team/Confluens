@@ -147,13 +147,12 @@ registroOpenApi.registerPath({
   path: '/eventos/{id}/cancelar',
   tags: ['Eventos'],
   summary:
-    'Cancela el evento y libera el salón (RN-07). Siempre manual: no hay cancelación automática',
+    'Cancela el evento y libera el salón. Siempre manual: no hay cancelación automática. El plazo de 48 horas hábiles (RN-07) no la bloquea: la web le advierte al personal',
   request: { params: esquemaIdParam },
   responses: {
     200: { description: 'Evento cancelado', content: respuestaEvento },
     404: { description: 'No existe el evento' },
     409: { description: 'El evento no admite cancelación (estado Cobrado o ya Cancelado)' },
-    422: { description: 'Faltan menos de 48 horas hábiles para el inicio del evento (RN-07)' },
     401: { description: 'Sin sesión activa' },
     403: { description: 'La sesión no es del personal' },
   },

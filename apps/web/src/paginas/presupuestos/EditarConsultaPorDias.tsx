@@ -1798,8 +1798,9 @@ export function EditarConsultaPorDias({
         <div className="flex flex-wrap items-center justify-between gap-3">
           {/* Abajo a la izquierda, al nivel de «Guardar cambios»: dar de baja la consulta
                     (o, en el evento, cancelarlo). Un evento confirmado se cancela desde el evento
-                    (RN-07). */}
-          <div className="flex flex-wrap items-center gap-2">
+                    (RN-07). Ocupa el ancho libre: el aviso de cancelación fuera de plazo va
+                    centrado. */}
+          <div className="flex flex-1 flex-wrap items-center gap-2">
             {accionIzquierda ??
               (bajaDisponible && (
                 <Button

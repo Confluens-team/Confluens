@@ -9,7 +9,6 @@ import { armadoDe } from '../../lib/armado.js';
 import { avisoDeChoques, textoDelDia } from '../../lib/aviso-de-choques.js';
 import { ErrorApi } from '../../lib/errores.js';
 import { esDeVariosDias } from '../../lib/evento-de-varios-dias.js';
-import { limiteDeCancelacion } from '../../lib/plazo-de-cancelacion.js';
 import { esViolacionDeSolapamiento, mensajeDeSolapamiento } from '../../lib/prisma-errores.js';
 import * as eventosRepositorioReal from './eventos.repositorio.js';
 import type { EventosRepositorio } from './eventos.repositorio.js';
@@ -338,11 +337,6 @@ export async function agendarEvento(
 }
 
 /**
- * RN-07: la cancelación requiere un mínimo de 48 horas hábiles de anticipación respecto del
- * horario de inicio del evento, sin contar sábados ni domingos (lib/plazo-de-cancelacion.ts). Solo aplica una vez Reservado (tiene inicio fijado); un evento
- * todavía EnConsulta no es un compromiso formal y se puede descartar sin esa restricción.
- */
-/**
  * Guarda las notas al pie de la comanda de cocina (menús especiales, alergias, a quién buscar).
  * Es texto libre del personal y no toca ninguna regla de negocio, así que el único control es que
  * el evento exista y no esté cancelado: una comanda de un evento dado de baja no se imprime.
@@ -394,6 +388,11 @@ export async function guardarObservacionesDelEvento(
   return releerDetalle(id, repo);
 }
 
+/**
+ * Cancela el evento y libera el salón. La cancelación la registra siempre el personal, nunca el
+ * cliente, así que el plazo de 48 horas hábiles de RN-07 no la bloquea: si el responsable de
+ * eventos cancela fuera de plazo, la web se lo advierte antes y él decide (equipo, 11/12/2026).
+ */
 export async function cancelarEvento(
   id: number,
   repo: EventosRepositorio = eventosRepositorioReal,
@@ -404,13 +403,6 @@ export async function cancelarEvento(
     throw ErrorApi.conflicto(
       `El evento ${id} no admite cancelación (estado actual: ${evento.estado})`,
     );
-  }
-  if (evento.estado === 'Reservado' && evento.inicio) {
-    if (new Date() > limiteDeCancelacion(evento.inicio)) {
-      throw ErrorApi.reglaNegocio(
-        'La cancelación requiere un mínimo de 48 horas hábiles de anticipación (no cuentan sábados ni domingos)',
-      );
-    }
   }
   await repo.cancelar(id);
   return releerDetalle(id, repo);

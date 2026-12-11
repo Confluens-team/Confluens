@@ -89,7 +89,7 @@ export const CONDICIONES_DE_CONTRATACION = [
   {
     condicion: 'Cancelación',
     detalle:
-      'Podés cancelar hasta 48 horas hábiles antes del evento: no se cuentan sábados ni domingos.',
+      'Podés cancelar hasta 48 horas hábiles antes del evento: no se cuentan fines de semana ni feriados.',
   },
   {
     condicion: 'Reintegro',
