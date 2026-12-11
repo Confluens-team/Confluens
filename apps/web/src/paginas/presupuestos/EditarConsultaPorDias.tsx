@@ -711,9 +711,10 @@ export function EditarConsultaPorDias({
 
   const tipoValido =
     tipo === 'Corporativo' || (!!tipoSocial && (tipoSocial !== 'Otro' || !!detalleOtro.trim()));
-  // El horario es opcional mientras es una consulta, pero va completo: las dos horas, distintas.
+  // El horario es opcional mientras es una consulta, pero va completo: las dos horas, distintas. Un
+  // evento confirmado lo necesita en cada día: el salón está reservado en ese horario (11/12/2026).
   const horarioValido = (d: DiaEditable) =>
-    !d.inicio === !d.fin && (!d.inicio || d.inicio !== d.fin);
+    !d.inicio === !d.fin && (!d.inicio || d.inicio !== d.fin) && (!confirmado || !!d.inicio);
   // Un día está completo cuando se puede guardar: personas, salón (en un corporativo) y líneas válidas.
   // La hora de un servicio tiene que caer dentro del horario del día que se está cargando: se compara
   // con lo del formulario, no con lo guardado (la API solo conoce el horario ya agendado).
@@ -1245,7 +1246,7 @@ export function EditarConsultaPorDias({
                   className="bg-card font-normal"
                   value={dia.inicio}
                   onChange={(valor) => cambiarHorario('inicio', valor)}
-                  opcional
+                  opcional={!confirmado}
                 />
               </DatoDelDia>
               <DatoDelDia
@@ -1262,7 +1263,7 @@ export function EditarConsultaPorDias({
                   value={dia.fin}
                   onChange={(valor) => cambiarHorario('fin', valor)}
                   horaSugerida={dia.inicio || undefined}
-                  opcional
+                  opcional={!confirmado}
                   aria-invalid={!horarioValido(dia)}
                 />
               </DatoDelDia>
@@ -1299,7 +1300,9 @@ export function EditarConsultaPorDias({
               <p className="mt-2 text-xs font-medium text-destructive">
                 {dia.inicio && dia.fin
                   ? 'La hora de fin tiene que ser distinta de la de inicio.'
-                  : 'Completá la hora de inicio y la de fin, o dejá las dos vacías.'}
+                  : confirmado
+                    ? 'El evento está confirmado: completá la hora de inicio y la de fin, porque el salón está reservado en ese horario.'
+                    : 'Completá la hora de inicio y la de fin, o dejá las dos vacías.'}
               </p>
             )}
 
