@@ -233,6 +233,8 @@ describe('POST /api/auth/registro', () => {
     email: 'ana@empresa.com',
     telefono: '351 555 1234',
     contrasena: 'secreta123',
+    aceptaPrivacidad: true,
+    mayorDeEdad: true,
   };
 
   // Ficha de cliente que ya tiene cuenta, para el caso del celular repetido.

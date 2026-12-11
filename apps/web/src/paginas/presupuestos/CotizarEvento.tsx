@@ -405,6 +405,10 @@ export function CotizarEvento({
   const servicios = useServicios();
   const configuracion = useConfiguracionPrecios();
   const solicitar = useSolicitarPresupuesto();
+  // El cliente acepta las condiciones de contratación antes de generar el presupuesto (Ley 24.240,
+  // deber de información; equipo, 09/12/2026). Solo en la web: el presupuesto es estimado y la
+  // constancia es su creación. El personal que cotiza por teléfono no la marca.
+  const [aceptaCondiciones, setAceptaCondiciones] = useState(false);
   const enviarSocial = useEnviarConsultaSocial();
   const crearManual = useCrearConsultaManual();
   const [clienteElegido, setClienteElegido] = useState<ClienteElegido | null>(null);
@@ -618,7 +622,7 @@ export function CotizarEvento({
             detalle:
               (s.porPersona
                 ? `${cantidad} × ${formatearPesos(precio)}`
-                : `Precio fijo · ${formatearPesos(precio)}`) +
+                : `Por día · ${formatearPesos(precio)}`) +
               conModalidad +
               aLas,
             subtotal: precio * cantidad,
@@ -1051,7 +1055,7 @@ export function CotizarEvento({
                 <strong className="text-foreground">{capacidadElegida} personas</strong> ·{' '}
               </>
             )}
-            precios por {nombreDeJornada(jornada).toLowerCase()}, sin IVA
+            precios por {nombreDeJornada(jornada).toLowerCase()}, con IVA
           </span>
         </div>
         {salones.isLoading && <Cargando texto="Cargando…" />}
@@ -1111,9 +1115,10 @@ export function CotizarEvento({
                   <span className="text-xs text-muted-foreground">
                     Hasta {salon.capacidadMaxima} personas · {salon.superficie} m²
                   </span>
-                  <strong className="mt-auto pt-1 text-sm tabular-nums">
-                    {formatearPesos(precioDeSalon(salon))}
-                  </strong>
+                  <PrecioConImpuestos
+                    sinImpuestos={precioDeSalon(salon)}
+                    className="mt-auto pt-1 text-sm"
+                  />
                   {superaCapacidad && salonIds.length <= 1 && (
                     <span className="text-[0.7rem] leading-snug text-amber-700">
                       Supera su capacidad: lo vemos con vos
@@ -1172,11 +1177,16 @@ export function CotizarEvento({
         <ul className="grid gap-3">
           {(grupos.find(([nombre]) => nombre === categoriaActiva)?.[1] ?? []).map((servicio) => {
             const marcado = elegidos.has(servicio.id);
+            // Res. SIC 4/2025: al consumidor se le muestra el precio con IVA, y el neto aparte.
+            const precioSinImpuestos =
+              servicio.precio === null ? null : precioDeListaDe(servicio, servicio.precio);
             const precio =
-              servicio.precio === null
+              precioSinImpuestos === null
                 ? 'A cotizar'
-                : formatearPesos(precioDeListaDe(servicio, servicio.precio));
-            const unidad = servicio.porPersona ? 'por persona' : 'precio fijo';
+                : formatearPesos(desglosarIva(precioSinImpuestos).total);
+            // «Precio fijo» daba a entender que el importe nunca cambia (equipo, 09/12/2026): un
+            // servicio que no es por persona se cobra una vez por cada día del evento.
+            const unidad = servicio.porPersona ? 'por persona' : 'por día';
             return (
               <li
                 key={servicio.id}
@@ -1220,11 +1230,17 @@ export function CotizarEvento({
                       <span className="font-sans text-[0.65rem] font-normal text-muted-foreground uppercase">
                         {unidad}
                       </span>
+                      {precioSinImpuestos !== null && (
+                        <LeyendaSinImpuestos sinImpuestos={precioSinImpuestos} />
+                      )}
                     </span>
                   </div>
                   <div className="hidden shrink-0 text-right sm:block">
                     <p className="font-serif text-lg font-semibold">{precio}</p>
                     <p className="text-[0.65rem] text-muted-foreground uppercase">{unidad}</p>
+                    {precioSinImpuestos !== null && (
+                      <LeyendaSinImpuestos sinImpuestos={precioSinImpuestos} />
+                    )}
                   </div>
                   <span
                     className={cn(
@@ -1286,8 +1302,10 @@ export function CotizarEvento({
                     {cantidadPersonas > 0 && servicio.precio !== null && (
                       <span className="ml-auto font-medium text-foreground tabular-nums">
                         {formatearPesos(
-                          (precioDeServicio(servicio) ?? 0) *
-                            cantidadDe(servicio.id, servicio.porPersona),
+                          desglosarIva(
+                            (precioDeServicio(servicio) ?? 0) *
+                              cantidadDe(servicio.id, servicio.porPersona),
+                          ).total,
                         )}
                       </span>
                     )}
@@ -1799,12 +1817,36 @@ export function CotizarEvento({
                     </p>
                   )}
 
+                  {!personal && (
+                    <label className="mt-6 flex items-start gap-2 text-sm leading-snug">
+                      <input
+                        type="checkbox"
+                        checked={aceptaCondiciones}
+                        onChange={(evento) => setAceptaCondiciones(evento.target.checked)}
+                        className="mt-0.5 size-4 shrink-0 accent-bordo"
+                      />
+                      <span>
+                        Acepto las{' '}
+                        <a
+                          href="/#condiciones"
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-medium text-bordo underline"
+                        >
+                          condiciones de contratación
+                        </a>
+                        .
+                      </span>
+                    </label>
+                  )}
+
                   <Button
                     size="lg"
-                    className="mt-6 h-12 w-full text-sm"
+                    className={cn('h-12 w-full text-sm', personal ? 'mt-6' : 'mt-4')}
                     disabled={
                       enviando ||
                       sinPerfil ||
+                      (!personal && !aceptaCondiciones) ||
                       (corporativo && !pasoDosHabilitado) ||
                       primerDiaIncompleto >= 0
                     }
@@ -1922,5 +1964,32 @@ function ResumenConsultaSocial({
         </Button>
       </div>
     </div>
+  );
+}
+
+// Res. SIC 4/2025 y Ley 27.743 (transparencia fiscal): al consumidor final se le muestra como
+// precio principal el final con IVA y, en letra más chica, el neto con la leyenda «Precio sin
+// impuestos nacionales». Los importes se siguen guardando y calculando sin IVA (RN-05): esto es
+// solo presentación.
+function PrecioConImpuestos({
+  sinImpuestos,
+  className,
+}: {
+  sinImpuestos: number | string;
+  className?: string;
+}) {
+  return (
+    <span className={cn('flex flex-col', className)}>
+      <strong className="tabular-nums">{formatearPesos(desglosarIva(sinImpuestos).total)}</strong>
+      <LeyendaSinImpuestos sinImpuestos={sinImpuestos} />
+    </span>
+  );
+}
+
+function LeyendaSinImpuestos({ sinImpuestos }: { sinImpuestos: number | string }) {
+  return (
+    <span className="block font-sans text-[0.6rem] font-normal text-muted-foreground tabular-nums">
+      Precio sin impuestos nacionales: {formatearPesos(sinImpuestos)}
+    </span>
   );
 }

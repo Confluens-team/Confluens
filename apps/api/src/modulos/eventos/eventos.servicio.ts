@@ -8,11 +8,10 @@ import {
 import { avisoDeChoques, textoDelDia } from '../../lib/aviso-de-choques.js';
 import { ErrorApi } from '../../lib/errores.js';
 import { esDeVariosDias } from '../../lib/evento-de-varios-dias.js';
+import { limiteDeCancelacion } from '../../lib/plazo-de-cancelacion.js';
 import { esViolacionDeSolapamiento, mensajeDeSolapamiento } from '../../lib/prisma-errores.js';
 import * as eventosRepositorioReal from './eventos.repositorio.js';
 import type { EventosRepositorio } from './eventos.repositorio.js';
-
-const CUARENTA_Y_OCHO_HORAS_EN_MS = 48 * 60 * 60 * 1000;
 
 // EventoSalon es la fila de la relación; afuera interesa el salón, con la distribución que tiene
 // armada en este evento (ADR 0011). Es la forma que esperan la agenda y el detalle del evento.
@@ -326,8 +325,8 @@ export async function agendarEvento(
 }
 
 /**
- * RN-07: la cancelación requiere un mínimo de 48 horas de anticipación respecto del
- * horario de inicio del evento. Solo aplica una vez Reservado (tiene inicio fijado); un evento
+ * RN-07: la cancelación requiere un mínimo de 48 horas hábiles de anticipación respecto del
+ * horario de inicio del evento, sin contar sábados ni domingos (lib/plazo-de-cancelacion.ts). Solo aplica una vez Reservado (tiene inicio fijado); un evento
  * todavía EnConsulta no es un compromiso formal y se puede descartar sin esa restricción.
  */
 /**
@@ -394,9 +393,10 @@ export async function cancelarEvento(
     );
   }
   if (evento.estado === 'Reservado' && evento.inicio) {
-    const limite = new Date(evento.inicio.getTime() - CUARENTA_Y_OCHO_HORAS_EN_MS);
-    if (new Date() > limite) {
-      throw ErrorApi.reglaNegocio('La cancelación requiere un mínimo de 48 horas de anticipación');
+    if (new Date() > limiteDeCancelacion(evento.inicio)) {
+      throw ErrorApi.reglaNegocio(
+        'La cancelación requiere un mínimo de 48 horas hábiles de anticipación (no cuentan sábados ni domingos)',
+      );
     }
   }
   await repo.cancelar(id);

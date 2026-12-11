@@ -16,7 +16,7 @@ const HOJAS: { continuacion?: string; items: string[] }[] = [
       'e) Si no se produjera el anticipo antes mencionado, en el plazo allí indicado, nuestro Hotel se libera de inmediato de toda responsabilidad por la reserva efectuada.',
       'f) Cancelación total del evento deberá realizarse 48.00 hs hábiles antes del mismo.',
       'g) Si el evento se cancelara, el monto de la reserva no será reintegrado. Tampoco podrá ser aplicado al pago de otros servicios Gastronómicos y/o del Hotel. e) Los valores mencionados incluyen IVA.',
-      'f) Los valores están sujetos a modificación según variación de los precios del mercado.',
+      'f) Los valores están sujetos a modificación según variación de los precios del mercado hasta el pago de la seña. Una vez abonada, los precios quedan congelados.',
     ],
   },
   {
