@@ -1121,7 +1121,7 @@ export function CotizarEvento({
                   />
                   {superaCapacidad && salonIds.length <= 1 && (
                     <span className="text-[0.7rem] leading-snug text-amber-700">
-                      Supera su capacidad: lo vemos con vos
+                      Excede la capacidad del salón. Lo revisaremos al confirmar la consulta.
                     </span>
                   )}
                 </span>
@@ -1133,7 +1133,8 @@ export function CotizarEvento({
             Es un dato, no un tope: la capacidad no bloquea la elección. */}
         {salonesElegidos.length > 1 && cantidadPersonas > capacidadElegida && (
           <p className="text-xs text-amber-700">
-            {cantidadPersonas} personas superan la capacidad sumada: lo vemos con vos.
+            Las {cantidadPersonas} personas exceden la capacidad combinada de los salones. Lo
+            revisaremos al confirmar la consulta.
           </p>
         )}
       </section>
