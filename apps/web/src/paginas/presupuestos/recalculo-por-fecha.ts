@@ -106,3 +106,30 @@ export function cambiosDePrecio(
       })),
   ];
 }
+
+// «Guardar con los precios anteriores» (11/12/2026): después de cambiar la fecha, el Responsable de
+// Eventos puede guardar sin el recálculo. El salón y los servicios propios del catálogo que ya
+// estaban vuelven a su precio guardado. Lo que no tiene precio guardado (un día, salón o servicio
+// agregado en esta edición) queda como está, y el salón de un día que cambió de jornada también: el
+// precio guardado es el de la otra jornada.
+export function conPreciosGuardados<S extends SalonConPrecio, L extends LineaConPrecio>(
+  salones: S[],
+  lineas: L[],
+  originalesSalon: Map<number, string>,
+  originalesLinea: Map<string, string>,
+  jornadaOriginalCoincide: boolean,
+): { salones: S[]; lineas: L[] } {
+  return {
+    salones: salones.map((salon) => {
+      const original = originalesSalon.get(salon.salonId);
+      return jornadaOriginalCoincide && original !== undefined
+        ? { ...salon, precio: original }
+        : salon;
+    }),
+    lineas: lineas.map((linea) => {
+      if (linea.servicioId === null || linea.tercerizado) return linea;
+      const original = originalesLinea.get(linea.clave);
+      return original === undefined ? linea : { ...linea, precio: original };
+    }),
+  };
+}

@@ -81,7 +81,12 @@ import {
 import { proyectorDePrecios, textoDelIncremento } from '@/lib/incremento';
 import { cn } from '@/lib/utils';
 import { ObservacionesDelEvento } from '@/paginas/eventos/ObservacionesDelEvento';
-import { type CambioDePrecio, cambiosDePrecio, preciosParaFecha } from './recalculo-por-fecha';
+import {
+  type CambioDePrecio,
+  cambiosDePrecio,
+  conPreciosGuardados,
+  preciosParaFecha,
+} from './recalculo-por-fecha';
 import { ComentariosDelCliente } from './ComentariosDelCliente';
 import { CopiarDiaCargado, type OpcionDeCopia } from './cotizador/CopiarDiaCargado';
 import { EncabezadoDeConsulta, type PestaniaDeConsulta } from './EncabezadoDeConsulta';
@@ -774,11 +779,26 @@ export function EditarConsultaPorDias({
     enviar();
   }
 
-  // Se mandan los precios que se ven: lo que se guarda es exactamente lo que está en pantalla.
-  function enviar() {
+  // Se mandan los precios que se ven: lo que se guarda es exactamente lo que está en pantalla. Con
+  // `preciosAnteriores` (11/12/2026), las líneas que recalculó el cambio de fecha vuelven a su precio
+  // guardado.
+  function enviar(preciosAnteriores = false) {
     setConfirmandoPrecios(false);
     setGuardada(null);
-    const conPreciosNuevos = cambiosPorFecha.length > 0;
+    const conPreciosNuevos = !preciosAnteriores && cambiosPorFecha.length > 0;
+    const diasAEnviar = preciosAnteriores
+      ? dias.map((d) => {
+          const originales = originalesDelDia(d.fechaGuardada);
+          const anteriores = conPreciosGuardados(
+            d.salonesSel,
+            d.lineas,
+            originales.salon,
+            originales.linea,
+            d.jornada === originales.jornada,
+          );
+          return { ...d, salonesSel: anteriores.salones, lineas: anteriores.lineas };
+        })
+      : dias;
     const aImporte = (valor: string) => Number(valor).toFixed(2);
     // Con el horario y la distribución de todos los días, se agenda después de guardar (agendar mira
     // los salones ya guardados). Siempre que estén completos: comparar contra lo guardado fallaba,
@@ -789,7 +809,7 @@ export function EditarConsultaPorDias({
     const pedido = pedidoDeAgenda(diasParaAgendar, evento.data?.modalidadSalonRestaurante ?? false);
     modificar.mutate(
       {
-        dias: dias.map((d, i) => ({
+        dias: diasAEnviar.map((d, i) => ({
           fecha: fechas[i]!,
           cantidadPersonas: Number(d.personas),
           tipoJornada: d.jornada,
@@ -1068,8 +1088,8 @@ export function EditarConsultaPorDias({
           <Dialog.Description className="mt-2 text-sm text-muted-foreground">
             Al pasar el último día del {formatearFechaNumerica(guardado.evento.fechaFin)} al{' '}
             {formatearFechaNumerica(referencia)} se recalcularon {cambiosPorFecha.length}{' '}
-            {cambiosPorFecha.length === 1 ? 'precio' : 'precios'} con el incremento mensual. El
-            presupuesto se va a guardar con estos precios.
+            {cambiosPorFecha.length === 1 ? 'precio' : 'precios'} con el incremento mensual. Elegí
+            si el presupuesto se guarda con estos precios o con los anteriores.
           </Dialog.Description>
           <div className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-950 ring-1 ring-amber-200">
             <ResumenCambios cambios={cambiosPorFecha} />
@@ -1081,7 +1101,15 @@ export function EditarConsultaPorDias({
             <Button type="button" variant="outline" onClick={() => setConfirmandoPrecios(false)}>
               Seguir editando
             </Button>
-            <Button type="button" disabled={modificar.isPending} onClick={enviar}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={modificar.isPending}
+              onClick={() => enviar(true)}
+            >
+              Guardar con los precios viejos
+            </Button>
+            <Button type="button" disabled={modificar.isPending} onClick={() => enviar()}>
               Guardar con los precios nuevos
             </Button>
           </div>

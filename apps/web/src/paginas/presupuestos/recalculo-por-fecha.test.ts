@@ -1,7 +1,12 @@
 import { mesesHastaEvento, proyectarPrecio } from '@confluens/shared';
 import { describe, expect, it } from 'vitest';
 
-import { cambiosDePrecio, type FuentesDePrecio, preciosParaFecha } from './recalculo-por-fecha';
+import {
+  cambiosDePrecio,
+  conPreciosGuardados,
+  type FuentesDePrecio,
+  preciosParaFecha,
+} from './recalculo-por-fecha';
 
 // Hoy noviembre de 2026, incremento del 10% mensual: un año después son 12 meses, ×1,10^12.
 const HOY = '2026-11-09';
@@ -117,5 +122,60 @@ describe('cambiosDePrecio', () => {
       { clave: 'salon-1', descripcion: 'Salón Paraná', antes: '1000.00', ahora: '3138.44' },
       { clave: 'linea-1', descripcion: 'Coffee', antes: '100.00', ahora: '313.86' },
     ]);
+  });
+});
+
+describe('conPreciosGuardados (guardar con los precios anteriores)', () => {
+  const originales = fuentes();
+  const recalculado = preciosParaFecha('2027-11-19', salones, lineas, originales);
+
+  it('el salón y los servicios propios vuelven al precio guardado', () => {
+    const resultado = conPreciosGuardados(
+      recalculado.salones,
+      recalculado.lineas,
+      originales.originalesSalon,
+      originales.originalesLinea,
+      true,
+    );
+
+    expect(resultado.salones[0]!.precio).toBe('1000.00');
+    expect(resultado.lineas.map((l) => l.precio)).toEqual(['100.00', '500.00', '80.00']);
+    expect(
+      cambiosDePrecio(
+        resultado.salones,
+        resultado.lineas,
+        originales.originalesSalon,
+        originales.originalesLinea,
+        () => 'Paraná',
+      ),
+    ).toEqual([]);
+  });
+
+  it('lo agregado en esta edición, sin precio guardado, queda con el de hoy', () => {
+    const nuevoSalon = { salonId: 2, precio: '2000.00' };
+    const nuevaLinea = { ...lineas[0]!, clave: 'nueva-1', precio: '313.86' };
+    const resultado = conPreciosGuardados(
+      [...recalculado.salones, nuevoSalon],
+      [...recalculado.lineas, nuevaLinea],
+      originales.originalesSalon,
+      originales.originalesLinea,
+      true,
+    );
+
+    expect(resultado.salones[1]!.precio).toBe('2000.00');
+    expect(resultado.lineas[3]!.precio).toBe('313.86');
+  });
+
+  it('si el día cambió de jornada, el salón queda con el precio nuevo', () => {
+    const resultado = conPreciosGuardados(
+      recalculado.salones,
+      recalculado.lineas,
+      originales.originalesSalon,
+      originales.originalesLinea,
+      false,
+    );
+
+    expect(resultado.salones[0]!.precio).toBe('3138.44');
+    expect(resultado.lineas[0]!.precio).toBe('100.00');
   });
 });

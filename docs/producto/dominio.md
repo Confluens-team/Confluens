@@ -74,7 +74,11 @@ presupuesto. Hay dos casos:
   presupuesto `Confirmado`: con otra fecha no tiene sentido que los precios queden congelados.
   **Reinicia la vigencia** de 10 días como cualquier modificación (RN-08), así que un `Expirado`
   vuelve a `Estimado` y su aviso desaparece. Si el presupuesto tenía el aviso de precios anteriores
-  (abajo), se va.
+  (abajo), se va. **Desde el 11/12/2026 el Responsable de Eventos puede guardar con los precios
+  anteriores**: al confirmar el cambio elige «Guardar con los precios nuevos» o «Guardar con los
+  precios viejos». Con los viejos, el salón y los servicios propios que ya estaban conservan su
+  precio guardado; lo agregado en esa misma edición, y el salón de un día que cambió de jornada,
+  quedan con el precio de la fecha nueva. Igual es una modificación: reinicia la vigencia (RN-08).
 - **Cambia el catálogo**: el porcentaje de incremento o un tramo (RN-10), un precio de lista (el de
   un servicio, su porcentaje propio, si es tercerizado o no, o el de una jornada de un salón) o
   **llega el día 1 del mes** (RN-10, S-10). **Desde el 10/12/2026 el sistema ya no recalcula solo**
@@ -106,8 +110,8 @@ Construido con HU-54 (Sprint 5). En el detalle de la consulta, al elegir otra fe
 servicios propios del catálogo toman en el momento el precio vigente proyectado a la fecha nueva
 (RN-13); los tercerizados y los adicionales escritos a mano no cambian. Volver a la fecha original
 recupera los precios guardados. La pantalla marca cada precio que cambió con el anterior, muestra el
-total antes y después, y al guardar pide confirmar los precios nuevos. Lo calcula la pantalla y la
-API guarda los precios que recibe. **No hay botón Recalcular** (reunión 05/11/2026): sin cambio de
+total antes y después, y al guardar pide elegir entre los precios nuevos y los anteriores
+(11/12/2026). Lo calcula la pantalla y la API guarda los precios que recibe. **No hay botón Recalcular** (reunión 05/11/2026): sin cambio de
 fecha no hay recálculo. Al cambiar el porcentaje, el recálculo masivo corre en la misma
 transacción que lo guarda. **Un precio ajustado a mano (RN-03) en una línea del catálogo se pisa**
 con el recálculo: el modelo no distingue un precio ajustado de uno tomado del catálogo.
