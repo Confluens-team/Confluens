@@ -30,13 +30,28 @@ export function horaGuardada(instante: string | null): string {
   return instante ? horaDelEvento(instante) : '';
 }
 
+// «Otro» en el selector de la distribución (Franco, 10/12/2026): el armado se escribe a mano.
+export const DISTRIBUCION_OTRA = 'otra';
+
+// Si un salón tiene su armado: una distribución elegida, o «Otro» con el texto escrito.
+const tieneArmado = (salon: DiaParaAgendar['salones'][number]) =>
+  salon.distribucionId === DISTRIBUCION_OTRA
+    ? !!salon.distribucionOtra?.trim()
+    : salon.distribucionId !== '';
+
 export interface DiaParaAgendar {
   fecha: string;
   inicio: string; // "HH:mm" o ''
   fin: string;
   personas: number;
-  // Cada salón del día con la distribución elegida ('' si falta) y la capacidad de esa distribución.
-  salones: { salonId: number; distribucionId: string; capacidad: number | null }[];
+  // Cada salón del día con la distribución elegida ('' si falta, DISTRIBUCION_OTRA si es «Otro», con
+  // su texto en distribucionOtra) y la capacidad de esa distribución (null si no se conoce).
+  salones: {
+    salonId: number;
+    distribucionId: string;
+    distribucionOtra?: string;
+    capacidad: number | null;
+  }[];
 }
 
 /** Si el día tiene todo para agendarse: las dos horas (distintas) y la distribución de cada salón. */
@@ -46,7 +61,7 @@ export function diaListoParaAgendar(dia: DiaParaAgendar): boolean {
     !!dia.fin &&
     dia.inicio !== dia.fin &&
     dia.salones.length > 0 &&
-    dia.salones.every((salon) => salon.distribucionId !== '')
+    dia.salones.every(tieneArmado)
   );
 }
 
@@ -59,7 +74,7 @@ export function faltaParaAgendar(dia: DiaParaAgendar): string | null {
   if (!dia.inicio || !dia.fin) faltas.push('las dos horas');
   else if (dia.inicio === dia.fin) faltas.push('una hora de fin distinta de la de inicio');
   if (dia.salones.length === 0) faltas.push('el salón');
-  else if (dia.salones.some((salon) => salon.distribucionId === '')) faltas.push('la distribución');
+  else if (!dia.salones.every(tieneArmado)) faltas.push('la distribución');
   return faltas.length > 0 ? faltas.join(' y ') : null;
 }
 
@@ -105,7 +120,9 @@ export function pedidoDeAgenda(
     distribuciones: dias.flatMap((dia) =>
       dia.salones.map((salon) => ({
         salonId: salon.salonId,
-        distribucionId: Number(salon.distribucionId),
+        ...(salon.distribucionId === DISTRIBUCION_OTRA
+          ? { distribucionOtra: salon.distribucionOtra!.trim() }
+          : { distribucionId: Number(salon.distribucionId) }),
         fecha: dia.fecha,
       })),
     ),

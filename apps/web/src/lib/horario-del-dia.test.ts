@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  DISTRIBUCION_OTRA,
   type DiaParaAgendar,
   diaListoParaAgendar,
   faltaParaAgendar,
@@ -45,6 +46,31 @@ describe('diaListoParaAgendar', () => {
       diaListoParaAgendar(dia({ salones: [{ salonId: 1, distribucionId: '', capacidad: null }] })),
     ).toBe(false);
     expect(diaListoParaAgendar(dia({ salones: [] }))).toBe(false);
+  });
+});
+
+describe('«Otro» en la distribución', () => {
+  const conOtra = (texto: string) =>
+    dia({
+      salones: [
+        { salonId: 1, distribucionId: DISTRIBUCION_OTRA, distribucionOtra: texto, capacidad: null },
+      ],
+    });
+
+  it('cuenta como distribución solo con el texto escrito', () => {
+    expect(diaListoParaAgendar(conOtra('Herradura'))).toBe(true);
+    expect(diaListoParaAgendar(conOtra('   '))).toBe(false);
+    expect(faltaParaAgendar(conOtra(''))).toBe('la distribución');
+  });
+
+  it('se agenda con el texto, sin id de distribución', () => {
+    expect(pedidoDeAgenda([conOtra(' Herradura ')], false)?.distribuciones).toEqual([
+      { salonId: 1, distribucionOtra: 'Herradura', fecha: '2026-12-07' },
+    ]);
+  });
+
+  it('sin capacidad conocida no avisa que se supera', () => {
+    expect(superaCapacidad({ ...conOtra('Herradura'), personas: 5000 })).toBe(false);
   });
 });
 

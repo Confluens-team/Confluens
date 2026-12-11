@@ -458,6 +458,14 @@ export function ListadoConsultas({ reinicio }: { reinicio?: string }) {
                             Cambió el precio: reenviar PDF
                           </p>
                         )}
+                        {/* Franco, 10/12/2026: cambió el catálogo y quedó con los precios
+                            anteriores; en la consulta se elige recalcular o mantenerlos. */}
+                        {presupuesto.preciosDesactualizadosEn && (
+                          <p className="mt-1 flex items-start gap-1 text-xs font-medium text-amber-800">
+                            <RefreshCw className="mt-px size-3 shrink-0" />
+                            Precios anteriores: revisar
+                          </p>
+                        )}
                         <p className="mt-1.5 flex items-center gap-2">
                           <IconoSeguimiento
                             Icono={MessageCircle}

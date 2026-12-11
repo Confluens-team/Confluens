@@ -36,7 +36,8 @@ export function useGuardarConfiguracionPrecios() {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['configuracion-precios'] });
-      // HU-54: el porcentaje nuevo recalcula los presupuestos en consulta (listado y detalle).
+      // El porcentaje nuevo avisa a las consultas que quedaron con los precios anteriores (Franco,
+      // 10/12/2026): el listado y el detalle lo muestran.
       void queryClient.invalidateQueries({ queryKey: ['presupuestos'] });
       void queryClient.invalidateQueries({ queryKey: ['eventos'] });
       // HU-34: los servicios que pasaron al porcentaje general.

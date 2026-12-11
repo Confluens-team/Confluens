@@ -16,6 +16,20 @@ export const esquemaDistribucion = z.object({
 });
 export type Distribucion = z.infer<typeof esquemaDistribucion>;
 
+// El armado de un salón en un día, como lo muestran el detalle, la agenda y el presupuesto: una
+// distribución del salón o «Otro» (Franco, 10/12/2026), que va con `id` null y el texto escrito a
+// mano como `nombre`.
+export const esquemaArmado = z.object({ id: esquemaId.nullable(), nombre: z.string() });
+export type Armado = z.infer<typeof esquemaArmado>;
+
+// El texto de «Otro»: lo escribe el personal en la consulta, con el mismo tope que el nombre de una
+// distribución.
+export const esquemaDistribucionOtra = z
+  .string('Escribí la distribución')
+  .trim()
+  .min(1, 'Escribí la distribución')
+  .max(40, 'La distribución admite hasta 40 caracteres');
+
 // Body de POST /salones/:id/distribuciones (HU-25). Lo completa el personal en el panel, así que
 // los mensajes van en español. Que el nombre no se repita en el salón (sin distinguir mayúsculas)
 // y que la capacidad no supere la del salón lo controla la API: dependen de lo que ya hay en la

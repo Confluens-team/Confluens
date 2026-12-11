@@ -19,7 +19,7 @@ vi.mock('./configuracion-precios.repositorio.js', () => ({
 // El recálculo se prueba en presupuestos.recalculo.test.ts; acá alcanza con saber que se pidió.
 vi.mock('../presupuestos/presupuestos.servicio.js', async (original) => ({
   ...(await original<typeof ServicioPresupuestos>()),
-  recalcularEstimadosEnConsulta: vi.fn(),
+  marcarPreciosDesactualizados: vi.fn(),
 }));
 
 const repo = await import('./configuracion-precios.repositorio.js');
@@ -27,8 +27,8 @@ const obtenerTramosMock = vi.mocked(repo.obtenerTramos);
 const reemplazarMock = vi.mocked(repo.reemplazarTramos);
 const alGeneralMock = vi.mocked(repo.pasarServiciosAlGeneral);
 const ultimaMock = vi.mocked(repo.ultimaActualizacion);
-const { recalcularEstimadosEnConsulta } = await import('../presupuestos/presupuestos.servicio.js');
-const recalcularMock = vi.mocked(recalcularEstimadosEnConsulta);
+const { marcarPreciosDesactualizados } = await import('../presupuestos/presupuestos.servicio.js');
+const recalcularMock = vi.mocked(marcarPreciosDesactualizados);
 
 const app = crearApp();
 

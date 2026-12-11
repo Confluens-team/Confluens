@@ -206,6 +206,8 @@ function prepararMocksDeCreacion() {
       avisoRecepcionEn: null,
       envioFormalEn: null,
       cambioTrasEnvioEn: null,
+      preciosDesactualizadosEn: null,
+      recalculoDescartado: null,
       creadoEn: new Date(),
       actualizadoEn: new Date(),
       evento: eventoFixture,
@@ -808,7 +810,10 @@ const presupuestoDelListado = {
   avisoRecepcionEn: null as Date | null,
   envioFormalEn: new Date('2026-09-21T12:00:00.000Z') as Date | null,
   cambioTrasEnvioEn: null as Date | null,
+  preciosDesactualizadosEn: null as Date | null,
+  recalculoDescartado: null as string | null,
   evento: {
+    estado: 'EnConsulta' as const,
     fecha: new Date('2026-11-15T00:00:00.000Z'),
     fechaFin: new Date('2026-11-15T00:00:00.000Z'),
     tipo: 'Corporativo' as 'Social' | 'Corporativo',
@@ -856,6 +861,7 @@ describe('GET /api/presupuestos (HU-10)', () => {
           avisoRecepcionEn: null,
           envioFormalEn: '2026-09-21T12:00:00.000Z',
           cambioTrasEnvioEn: null,
+          preciosDesactualizadosEn: null,
           cliente: {
             id: 10,
             nombre: 'Marina',

@@ -8,7 +8,7 @@ import {
 import { type CambioAuditado, registrarAuditorias } from '../lib/auditoria.js';
 import { prisma } from '../lib/prisma.js';
 import { obtenerTramosIncremento } from '../modulos/presupuestos/presupuestos.repositorio.js';
-import { recalcularEstimadosEnConsulta } from '../modulos/presupuestos/presupuestos.servicio.js';
+import { marcarPreciosDesactualizados } from '../modulos/presupuestos/presupuestos.servicio.js';
 
 // El día 1 de un mes (YYYY-MM-01) sumándole `meses` al de `dia`.
 function primerDiaMas(dia: string, meses: number): string {
@@ -37,8 +37,9 @@ export function mesesPendientes(ultimoAplicado: string | null, hoy: string): str
  * RN-10 (S-10): el día 1 de cada mes el tarifario sube solo. Cada servicio propio sube con su
  * porcentaje propio si tiene (HU-34) o con el general del tramo vigente ese día; los salones, con
  * el general; los tercerizados no se tocan. Cada precio que cambia queda en la auditoría a nombre
- * del Sistema, y después se recalculan los Estimado de eventos EnConsulta (la proyección de RN-13
- * cuenta un mes menos y el precio de lista ya trae ese mes, así que en general el total no cambia).
+ * del Sistema, y después se marcan los Estimado de eventos EnConsulta cuyos precios cambiarían
+ * (Franco, 10/12/2026). La proyección de RN-13 cuenta un mes menos y el precio de lista ya trae ese
+ * mes, con el mismo redondeo mes por mes, así que en general el total no cambia y no se marca nada.
  *
  * Todo en una transacción: el mes se anota primero en IncrementoAplicado, y si otra ejecución ya
  * lo anotó la clave primaria la frena y no se aplica dos veces. Devuelve los meses aplicados.
@@ -104,11 +105,11 @@ export async function aplicarIncrementoMensual(ahora: Date = new Date()): Promis
       }
 
       await registrarAuditorias(tx, cambios);
-      await recalcularEstimadosEnConsulta(tramos, tx);
+      await marcarPreciosDesactualizados(tramos, tx);
       return meses;
     },
     // Como el control de vigencia, corre al levantar la API, cuando Neon suele estar dormido; y
-    // recalcular todas las consultas puede llevar unos segundos.
+    // revisar todas las consultas puede llevar unos segundos.
     { maxWait: 20_000, timeout: 60_000 },
   );
 }

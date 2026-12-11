@@ -4,7 +4,7 @@ import type {
   TramoDeIncremento,
 } from '@confluens/shared';
 
-import { recalcularEstimadosEnConsulta } from '../presupuestos/presupuestos.servicio.js';
+import { marcarPreciosDesactualizados } from '../presupuestos/presupuestos.servicio.js';
 import * as repositorioReal from './configuracion-precios.repositorio.js';
 import type { ConfiguracionPreciosRepositorio } from './configuracion-precios.repositorio.js';
 
@@ -46,21 +46,21 @@ export async function obtenerConfiguracion(
 
 /**
  * RN-10 (HU-34): el personal reemplaza los tramos del porcentaje general y, si quiere, pasa al
- * general servicios que tenían porcentaje propio. En la misma transacción se recalculan los
- * presupuestos Estimado de eventos EnConsulta con los tramos nuevos, sin reiniciar su vigencia
- * (HU-54). Los Confirmado quedan congelados y los Expirado esperan a que se les cambie la fecha
- * (dominio.md, «Recálculo automático»). Que los tramos sean consecutivos ya lo controló el esquema.
+ * general servicios que tenían porcentaje propio. En la misma transacción se marcan los
+ * presupuestos Estimado de eventos EnConsulta que con los tramos nuevos cambiarían de precio, para
+ * que el Responsable de Eventos decida si los recalcula (Franco, 10/12/2026). Los Confirmado quedan
+ * congelados y los Expirado esperan a que se les cambie la fecha (dominio.md, «Recálculo»). Que los tramos sean consecutivos ya lo controló el esquema.
  */
 export async function guardarConfiguracion(
   datos: ActualizarConfiguracionPrecios,
   repo: ConfiguracionPreciosRepositorio = repositorioReal,
-  recalcular: typeof recalcularEstimadosEnConsulta = recalcularEstimadosEnConsulta,
+  marcar: typeof marcarPreciosDesactualizados = marcarPreciosDesactualizados,
 ): Promise<ConfiguracionPrecios> {
   return repo.enTransaccion(async (tx) => {
     const filas = await repo.reemplazarTramos(datos.tramos, tx);
     await repo.pasarServiciosAlGeneral(datos.serviciosAlGeneral, tx);
     const tramos = filas.map(mapear);
-    await recalcular(tramos.map(deLaApi), tx);
+    await marcar(tramos.map(deLaApi), tx);
     return { tramos, actualizadoEn: filas[0]?.creadoEn.toISOString() ?? null };
   });
 }

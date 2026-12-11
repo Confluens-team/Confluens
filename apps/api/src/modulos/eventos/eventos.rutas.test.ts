@@ -112,6 +112,8 @@ const presupuestoEstimadoFixture = {
   avisoRecepcionEn: null,
   envioFormalEn: null,
   cambioTrasEnvioEn: null,
+  preciosDesactualizadosEn: null,
+  recalculoDescartado: null,
   creadoEn: new Date(),
   actualizadoEn: new Date(),
 };
@@ -159,6 +161,7 @@ function eventoFixtureBase() {
         diaId: 1,
         salonId: salonFixture.id,
         distribucionId: null as number | null,
+        distribucionOtra: null as string | null,
         inicio: null as Date | null,
         fin: null as Date | null,
         estado: 'EnConsulta' as EstadoEventoFixture,
@@ -265,6 +268,7 @@ describe('POST /api/eventos/:id/agendar', () => {
     diaId: 1,
     salonId: salon.id,
     distribucionId: null as number | null,
+    distribucionOtra: null as string | null,
     inicio: null as Date | null,
     fin: null as Date | null,
     estado: 'EnConsulta' as EstadoEventoFixture,
@@ -330,7 +334,12 @@ describe('POST /api/eventos/:id/agendar', () => {
     expect(datosAgenda).toEqual({
       eventoId: 20,
       distribuciones: [
-        { diaId: 1, salonId: salonFixture.id, distribucionId: distribucionFixture.id },
+        {
+          diaId: 1,
+          salonId: salonFixture.id,
+          distribucionId: distribucionFixture.id,
+          distribucionOtra: null,
+        },
       ],
       inicio: new Date(inicioValido),
       fin: new Date(finValido),
@@ -631,8 +640,13 @@ describe('POST /api/eventos/:id/agendar', () => {
     expect(respuesta.status).toBe(200);
     const [datosAgenda] = agendarConDistribucionesMock.mock.calls[0]!;
     expect(datosAgenda.distribuciones).toEqual([
-      { diaId: 1, salonId: salonFixture.id, distribucionId: distribucionFixture.id },
-      { diaId: 1, salonId: pucara.id, distribucionId: banquetePucara.id },
+      {
+        diaId: 1,
+        salonId: salonFixture.id,
+        distribucionId: distribucionFixture.id,
+        distribucionOtra: null,
+      },
+      { diaId: 1, salonId: pucara.id, distribucionId: banquetePucara.id, distribucionOtra: null },
     ]);
   });
 

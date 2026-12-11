@@ -59,6 +59,7 @@ import { agruparPorCategoria } from '@/lib/catalogo';
 import { nombreDeJornada } from '@/lib/dias-del-evento';
 import { formatearFechaNumerica, formatearPesos, nombreCompleto } from '@/lib/formato';
 import {
+  DISTRIBUCION_OTRA,
   type DiaParaAgendar,
   diaListoParaAgendar,
   horaFueraDelHorario,
@@ -84,6 +85,7 @@ import { type CambioDePrecio, cambiosDePrecio, preciosParaFecha } from './recalc
 import { ComentariosDelCliente } from './ComentariosDelCliente';
 import { CopiarDiaCargado, type OpcionDeCopia } from './cotizador/CopiarDiaCargado';
 import { EncabezadoDeConsulta, type PestaniaDeConsulta } from './EncabezadoDeConsulta';
+import { AvisoPreciosDesactualizados } from './AvisoPreciosDesactualizados';
 import { SeguimientoConsulta } from './SeguimientoConsulta';
 import { DisposicionConPagos } from '@/paginas/eventos/DisposicionConPagos';
 import { HistorialDelRegistro } from '@/paginas/auditoria/HistorialDelRegistro';
@@ -128,8 +130,10 @@ interface DiaEditable {
   inicio: string;
   fin: string;
   salonesSel: SalonEditable[];
-  // La distribución de cada salón del día: id del salón → id de la distribución ('' sin elegir).
+  // La distribución de cada salón del día: id del salón → id de la distribución ('' sin elegir,
+  // DISTRIBUCION_OTRA para «Otro»). El texto de «Otro», aparte, por salón (Franco, 10/12/2026).
   distribuciones: Record<number, string>;
+  distribucionesOtras: Record<number, string>;
   lineas: LineaEditable[];
   // La fecha con la que este día está guardado; sin día guardado (uno nuevo de la franja o una
   // copia), undefined. Contra lo guardado de esa fecha se comparan los precios al mover la franja
@@ -170,6 +174,7 @@ const diaVacio = (): DiaEditable => ({
   fin: '',
   salonesSel: [],
   distribuciones: {},
+  distribucionesOtras: {},
   lineas: [],
 });
 
@@ -177,6 +182,7 @@ const copiaDeDia = (dia: DiaEditable): DiaEditable => ({
   ...dia,
   salonesSel: dia.salonesSel.map((s) => ({ ...s })),
   distribuciones: { ...dia.distribuciones },
+  distribucionesOtras: { ...dia.distribucionesOtras },
   // Cada línea copiada es una nueva: su clave no puede repetir la del día de origen.
   lineas: dia.lineas.map((l, i) => ({ ...l, clave: `copia-${Date.now()}-${i}` })),
   // La copia no está guardada: no tiene precios anteriores contra los que compararse.
@@ -220,9 +226,24 @@ function diaEditableDe(consulta: ConsultaDetallada, fecha: string): DiaEditable 
     personas: String(dia.cantidadPersonas),
     jornada: dia.tipoJornada ?? consulta.tipoJornada,
     ...horasIniciales(consulta, dia),
+    // «Otro» llega con id null y el texto como nombre.
     distribuciones: Object.fromEntries(
       dia.salones.flatMap((salon) =>
-        salon.distribucion ? [[salon.id, String(salon.distribucion.id)]] : [],
+        salon.distribucion
+          ? [
+              [
+                salon.id,
+                salon.distribucion.id === null ? DISTRIBUCION_OTRA : String(salon.distribucion.id),
+              ],
+            ]
+          : [],
+      ),
+    ),
+    distribucionesOtras: Object.fromEntries(
+      dia.salones.flatMap((salon) =>
+        salon.distribucion && salon.distribucion.id === null
+          ? [[salon.id, salon.distribucion.nombre]]
+          : [],
       ),
     ),
     salonesSel: delDia
@@ -576,6 +597,10 @@ export function EditarConsultaPorDias({
     cambiarDia((d) => ({ distribuciones: { ...d.distribuciones, [salonId]: distribucionId } }));
   }
 
+  function escribirDistribucionOtra(salonId: number, texto: string) {
+    cambiarDia((d) => ({ distribucionesOtras: { ...d.distribucionesOtras, [salonId]: texto } }));
+  }
+
   // El día como lo pide agendar: cada salón con su distribución y la capacidad de esa distribución.
   const paraAgendar = (d: DiaEditable, fecha: string): DiaParaAgendar => ({
     fecha,
@@ -587,7 +612,12 @@ export function EditarConsultaPorDias({
       const distribucion = salonDe(salonId)?.distribuciones.find(
         (opcion) => String(opcion.id) === distribucionId,
       );
-      return { salonId, distribucionId, capacidad: distribucion?.capacidad ?? null };
+      return {
+        salonId,
+        distribucionId,
+        distribucionOtra: d.distribucionesOtras[salonId],
+        capacidad: distribucion?.capacidad ?? null,
+      };
     }),
   });
 
@@ -681,9 +711,10 @@ export function EditarConsultaPorDias({
 
   const tipoValido =
     tipo === 'Corporativo' || (!!tipoSocial && (tipoSocial !== 'Otro' || !!detalleOtro.trim()));
-  // El horario es opcional mientras es una consulta, pero va completo: las dos horas, distintas.
+  // El horario es opcional mientras es una consulta, pero va completo: las dos horas, distintas. Un
+  // evento confirmado lo necesita en cada día: el salón está reservado en ese horario (11/12/2026).
   const horarioValido = (d: DiaEditable) =>
-    !d.inicio === !d.fin && (!d.inicio || d.inicio !== d.fin);
+    !d.inicio === !d.fin && (!d.inicio || d.inicio !== d.fin) && (!confirmado || !!d.inicio);
   // Un día está completo cuando se puede guardar: personas, salón (en un corporativo) y líneas válidas.
   // La hora de un servicio tiene que caer dentro del horario del día que se está cargando: se compara
   // con lo del formulario, no con lo guardado (la API solo conoce el horario ya agendado).
@@ -764,20 +795,27 @@ export function EditarConsultaPorDias({
           tipoJornada: d.jornada,
           // El horario que se está editando (19/11/2026): la API controla la hora de cada servicio
           // contra este y no contra el guardado, y lo guarda en un día que ya lo tenía.
-          ...(d.inicio &&
-            d.fin &&
-            d.inicio !== d.fin && {
-              inicio: instanteDelDia(fechas[i]!, d.inicio, d.inicio),
-              fin: instanteDelDia(fechas[i]!, d.fin, d.inicio),
-            }),
+          ...(d.inicio && d.fin && d.inicio !== d.fin
+            ? {
+                inicio: instanteDelDia(fechas[i]!, d.inicio, d.inicio),
+                fin: instanteDelDia(fechas[i]!, d.fin, d.inicio),
+              }
+            : // Las dos horas vacías borran el horario guardado del día (Franco, 10/12/2026). Con una
+              // sola, el guardado se mantiene hasta completarlas.
+              !d.inicio && !d.fin && { inicio: null, fin: null }),
           salones: d.salonesSel.map((s) => ({
             salonId: s.salonId,
             precioUnitario: aImporte(s.precio),
             // La distribución se guarda día por día (pruebas manuales, 08/12/2026), sin esperar a
             // que estén las de todos los días.
-            ...(d.distribuciones[s.salonId] && {
-              distribucionId: Number(d.distribuciones[s.salonId]),
-            }),
+            ...(d.distribuciones[s.salonId] === DISTRIBUCION_OTRA
+              ? // «Otro» se guarda solo con su texto escrito.
+                d.distribucionesOtras[s.salonId]?.trim() && {
+                  distribucionOtra: d.distribucionesOtras[s.salonId]!.trim(),
+                }
+              : d.distribuciones[s.salonId] && {
+                  distribucionId: Number(d.distribuciones[s.salonId]),
+                }),
           })),
           servicios: d.lineas
             .filter((l) => l.servicioId !== null)
@@ -828,6 +866,7 @@ export function EditarConsultaPorDias({
                   inicio: cargado.inicio,
                   fin: cargado.fin,
                   distribuciones: cargado.distribuciones,
+                  distribucionesOtras: cargado.distribucionesOtras,
                 }
               : nuevo;
           });
@@ -881,25 +920,31 @@ export function EditarConsultaPorDias({
   // Descartar lo que no se guardó: vuelve a lo último guardado (la consulta que trae la pantalla,
   // ya actualizada después de guardar y agendar) y, en un confirmado, a los datos fijos.
   function descartar() {
-    const diasGuardados = fechasDeLaFranja(consulta.evento.fecha, consulta.evento.fechaFin).map(
-      (fecha) => diaEditableDe(consulta, fecha),
+    cargarConsulta(consulta);
+  }
+
+  // La pantalla con una consulta tal como quedó guardada: al descartar, o después de recalcular los
+  // precios (Franco, 10/12/2026), que cambia las líneas desde afuera del formulario.
+  function cargarConsulta(cargada: ConsultaDetallada) {
+    const diasGuardados = fechasDeLaFranja(cargada.evento.fecha, cargada.evento.fechaFin).map(
+      (fecha) => diaEditableDe(cargada, fecha),
     );
-    setGuardado(consulta);
-    setInicio(consulta.evento.fecha);
-    setFin(consulta.evento.fechaFin);
+    setGuardado(cargada);
+    setInicio(cargada.evento.fecha);
+    setFin(cargada.evento.fechaFin);
     setDias(diasGuardados);
-    setTipo(consulta.evento.tipo);
-    setTipoSocial(consulta.evento.tipoSocial ?? '');
-    setDetalleOtro(consulta.evento.tipoSocialDetalle ?? '');
+    setTipo(cargada.evento.tipo);
+    setTipoSocial(cargada.evento.tipoSocial ?? '');
+    setDetalleOtro(cargada.evento.tipoSocialDetalle ?? '');
     setAgregar('');
     setOtro(OTRO_VACIO);
     setFirmaGuardada(
       firmaDeLaConsulta(
-        consulta.evento.fecha,
-        consulta.evento.fechaFin,
-        consulta.evento.tipo,
-        consulta.evento.tipoSocial ?? '',
-        consulta.evento.tipoSocialDetalle ?? '',
+        cargada.evento.fecha,
+        cargada.evento.fechaFin,
+        cargada.evento.tipo,
+        cargada.evento.tipoSocial ?? '',
+        cargada.evento.tipoSocialDetalle ?? '',
         diasGuardados,
       ),
     );
@@ -1046,6 +1091,11 @@ export function EditarConsultaPorDias({
   );
   const formulario = (
     <form onSubmit={guardar} className="space-y-6">
+      <AvisoPreciosDesactualizados
+        consulta={consulta}
+        sinGuardar={sinGuardar}
+        onRecalculada={cargarConsulta}
+      />
       {expirado && enCurso && (
         <p className="flex items-center gap-2 rounded-xl bg-estado-expirado-fondo px-4 py-3 text-sm font-medium text-estado-expirado-texto ring-1 ring-estado-expirado/30">
           <AlertTriangle className="size-4 shrink-0" />
@@ -1196,7 +1246,7 @@ export function EditarConsultaPorDias({
                   className="bg-card font-normal"
                   value={dia.inicio}
                   onChange={(valor) => cambiarHorario('inicio', valor)}
-                  opcional
+                  opcional={!confirmado}
                 />
               </DatoDelDia>
               <DatoDelDia
@@ -1213,7 +1263,7 @@ export function EditarConsultaPorDias({
                   value={dia.fin}
                   onChange={(valor) => cambiarHorario('fin', valor)}
                   horaSugerida={dia.inicio || undefined}
-                  opcional
+                  opcional={!confirmado}
                   aria-invalid={!horarioValido(dia)}
                 />
               </DatoDelDia>
@@ -1250,7 +1300,9 @@ export function EditarConsultaPorDias({
               <p className="mt-2 text-xs font-medium text-destructive">
                 {dia.inicio && dia.fin
                   ? 'La hora de fin tiene que ser distinta de la de inicio.'
-                  : 'Completá la hora de inicio y la de fin, o dejá las dos vacías.'}
+                  : confirmado
+                    ? 'El evento está confirmado: completá la hora de inicio y la de fin, porque el salón está reservado en ese horario.'
+                    : 'Completá la hora de inicio y la de fin, o dejá las dos vacías.'}
               </p>
             )}
 
@@ -1310,7 +1362,19 @@ export function EditarConsultaPorDias({
                               {opcion.nombre} · hasta {opcion.capacidad} personas
                             </option>
                           ))}
+                          <option value={DISTRIBUCION_OTRA}>Otro…</option>
                         </select>
+                        {/* «Otro» (Franco, 10/12/2026): un armado que no está entre los del salón. */}
+                        {elegida === DISTRIBUCION_OTRA && (
+                          <Input
+                            aria-label={`Otra distribución${dia.salonesSel.length > 1 ? ` de ${salon?.nombre ?? ''}` : ''}`}
+                            placeholder="Escribí la distribución"
+                            maxLength={40}
+                            value={dia.distribucionesOtras[salonId] ?? ''}
+                            onChange={(e) => escribirDistribucionOtra(salonId, e.target.value)}
+                            autoFocus
+                          />
+                        )}
                       </div>
                     );
                   })}

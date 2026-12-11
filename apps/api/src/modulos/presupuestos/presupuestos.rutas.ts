@@ -9,6 +9,7 @@ import {
   esquemaModificarPresupuesto,
   esquemaPresupuestoDetallado,
   esquemaPresupuestoListado,
+  esquemaDecisionDePrecios,
   esquemaSeguimientoConsulta,
   MAXIMO_DE_DIAS_DE_UN_EVENTO,
 } from '@confluens/shared';
@@ -32,6 +33,7 @@ import {
   obtener,
   obtenerChoques,
   ocultar,
+  precios,
   seguimiento,
 } from './presupuestos.controlador.js';
 
@@ -287,6 +289,25 @@ registroOpenApi.registerPath({
   },
 });
 
+registroOpenApi.registerPath({
+  method: 'post',
+  path: '/presupuestos/{id}/precios',
+  tags: ['Presupuestos'],
+  summary:
+    'Recalcula con los precios de hoy un presupuesto que quedó con los anteriores (reinicia la vigencia) o mantiene los anteriores y saca el aviso',
+  request: {
+    params: esquemaIdParam,
+    body: { content: { 'application/json': { schema: esquemaDecisionDePrecios } } },
+  },
+  responses: {
+    200: { description: 'Consulta con los precios que quedaron', content: respuestaConsulta },
+    400: { description: 'Datos inválidos' },
+    404: { description: 'No existe el presupuesto' },
+    422: { description: 'El presupuesto no está en consulta: con la seña los precios no cambian' },
+    ...erroresDeSesion,
+  },
+});
+
 export const rutasPresupuestos = Router();
 
 // H1 de la auditoría de seguridad (OWASP A01): este POST estaba montado solo con validar(), sin
@@ -358,6 +379,14 @@ rutasPresupuestos.post(
   ...personalDeConsultas,
   validar({ params: esquemaIdParam }),
   asincrono(darDeBaja),
+);
+// Franco, 10/12/2026: el personal decide si aplica el cambio de precios del catálogo.
+rutasPresupuestos.post(
+  '/:id/precios',
+  ...personalDeConsultas,
+  limitadorEscrituras,
+  validar({ params: esquemaIdParam, body: esquemaDecisionDePrecios }),
+  asincrono(precios),
 );
 rutasPresupuestos.patch(
   '/:id/seguimiento',

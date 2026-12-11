@@ -5,6 +5,7 @@ import {
   hoyEnZonaEventos,
 } from '@confluens/shared';
 
+import { armadoDe } from '../../lib/armado.js';
 import { avisoDeChoques, textoDelDia } from '../../lib/aviso-de-choques.js';
 import { ErrorApi } from '../../lib/errores.js';
 import { esDeVariosDias } from '../../lib/evento-de-varios-dias.js';
@@ -17,15 +18,18 @@ import type { EventosRepositorio } from './eventos.repositorio.js';
 // armada en este evento (ADR 0011). Es la forma que esperan la agenda y el detalle del evento.
 // HU-50: los salones están por día, así que uno que se usa varios días aparece varias veces; en el
 // resumen del evento cuenta una sola vez. Los días salen con sus propios salones.
-type FilaDeSalon<S, D> = { salon: S & { id: number }; distribucion: D };
+type FilaDeSalon<S> = {
+  salon: S & { id: number };
+  distribucion: { id: number; nombre: string } | null;
+  distribucionOtra: string | null;
+};
 function conSalones<
   S,
-  D,
   T extends {
-    salones: FilaDeSalon<S, D>[];
+    salones: FilaDeSalon<S>[];
     dias?: {
       fecha: Date;
-      salones: FilaDeSalon<S, D>[];
+      salones: FilaDeSalon<S>[];
     }[];
   },
 >(evento: T) {
@@ -36,11 +40,11 @@ function conSalones<
   const { dias, ...resto } = evento;
   return {
     ...resto,
-    salones: unicos.map(({ salon, distribucion }) => ({ ...salon, distribucion })),
+    salones: unicos.map((fila) => ({ ...fila.salon, distribucion: armadoDe(fila) })),
     dias: (dias ?? []).map((dia) => ({
       ...dia,
       fecha: dia.fecha.toISOString().slice(0, 10),
-      salones: dia.salones.map(({ salon, distribucion }) => ({ ...salon, distribucion })),
+      salones: dia.salones.map((fila) => ({ ...fila.salon, distribucion: armadoDe(fila) })),
     })),
   };
 }
@@ -129,15 +133,15 @@ export async function agendarEvento(
       distribucionActualId: fila.distribucionId,
     })),
   );
+  // Lo pedido para un salón: una distribución suya o «Otro», el armado escrito a mano (Franco,
+  // 10/12/2026). El esquema garantiza que viene una de las dos.
   const generales = new Map(
-    datos.distribuciones
-      .filter((d) => d.fecha === undefined)
-      .map((d) => [d.salonId, d.distribucionId]),
+    datos.distribuciones.filter((d) => d.fecha === undefined).map((d) => [d.salonId, d]),
   );
   const delDia = new Map(
     datos.distribuciones
       .filter((d) => d.fecha !== undefined)
-      .map((d) => [`${d.fecha}|${d.salonId}`, d.distribucionId]),
+      .map((d) => [`${d.fecha}|${d.salonId}`, d]),
   );
   type Renglon = (typeof renglones)[number];
   const pedidaPara = (r: Renglon) =>
@@ -167,11 +171,13 @@ export async function agendarEvento(
   }
 
   const distribuciones = await repo.buscarDistribuciones([
-    ...new Set(datos.distribuciones.map((d) => d.distribucionId)),
+    ...new Set(datos.distribuciones.flatMap((d) => d.distribucionId ?? [])),
   ]);
   const porId = new Map(distribuciones.map((d) => [d.id, d]));
   for (const r of renglones) {
-    const distribucionId = pedidaPara(r)!;
+    const distribucionId = pedidaPara(r)!.distribucionId;
+    // «Otro» no es una distribución del salón: no hay nada que buscar.
+    if (distribucionId === undefined) continue;
     const distribucion = porId.get(distribucionId);
     if (!distribucion || distribucion.salonId !== r.salonId) {
       throw ErrorApi.noEncontrado(
@@ -190,25 +196,31 @@ export async function agendarEvento(
 
   // Con varios salones la gente se reparte: cuenta la capacidad sumada. Es un aviso, no un tope. Con
   // varios días se mira cada uno con SUS personas, SUS salones y SU armado (HU-50).
+  // «Otro» no tiene capacidad conocida: un día con alguno no se controla (igual que en la pantalla).
   const capacidadDe = (filas: Renglon[]) =>
-    filas.reduce((suma, r) => suma + porId.get(pedidaPara(r)!)!.capacidad, 0);
+    filas.reduce<number | null>((suma, r) => {
+      const distribucionId = pedidaPara(r)!.distribucionId;
+      if (suma === null || distribucionId === undefined) return null;
+      return suma + porId.get(distribucionId)!.capacidad;
+    }, 0);
   const nombresDe = (filas: Renglon[]) =>
-    filas.map((r) => `"${porId.get(pedidaPara(r)!)!.nombre}"`);
+    filas.map((r) => `"${porId.get(pedidaPara(r)!.distribucionId!)!.nombre}"`);
   if (!datos.confirmarCapacidadExcedida) {
     if (variosDias) {
       for (const dia of evento.dias) {
         const delDiaActual = renglones.filter((r) => r.dia === dia);
-        if (delDiaActual.length > 0 && dia.cantidadPersonas > capacidadDe(delDiaActual)) {
+        const capacidad = capacidadDe(delDiaActual);
+        if (delDiaActual.length > 0 && capacidad !== null && dia.cantidadPersonas > capacidad) {
           throw ErrorApi.reglaNegocio(
             `El ${textoDelDia(fechaDelDia(dia))} tiene ${dia.cantidadPersonas} personas y ` +
-              `supera la capacidad de ${nombresDe(delDiaActual).join(' + ')} (${capacidadDe(delDiaActual)}). ` +
+              `supera la capacidad de ${nombresDe(delDiaActual).join(' + ')} (${capacidad}). ` +
               'Confirmá para continuar igualmente.',
           );
         }
       }
     } else {
       const capacidad = capacidadDe(renglones);
-      if (evento.cantidadPersonas > capacidad) {
+      if (capacidad !== null && evento.cantidadPersonas > capacidad) {
         throw ErrorApi.reglaNegocio(
           `${evento.cantidadPersonas} personas supera la capacidad de ${nombresDe(renglones).join(' + ')} ` +
             `(${capacidad}). Confirmá para continuar igualmente.`,
@@ -301,7 +313,8 @@ export async function agendarEvento(
           distribuciones: renglones.map((r) => ({
             diaId: r.dia.id,
             salonId: r.salonId,
-            distribucionId: pedidaPara(r)!,
+            distribucionId: pedidaPara(r)!.distribucionId ?? null,
+            distribucionOtra: pedidaPara(r)!.distribucionOtra ?? null,
           })),
           inicio,
           fin,

@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { esquemaFecha, esquemaFechaHora, esquemaId } from './comunes.esquema.js';
 import { esquemaCliente } from './cliente.esquema.js';
-import { esquemaDistribucion } from './distribucion.esquema.js';
+import { esquemaArmado, esquemaDistribucionOtra } from './distribucion.esquema.js';
 import { esquemaDiaDeEvento, esquemaEvento } from './evento.esquema.js';
 import { esquemaLineaPresupuesto } from './linea-presupuesto.esquema.js';
 import { esquemaPresupuesto } from './presupuesto.esquema.js';
@@ -17,11 +17,19 @@ import { esquemaSolicitud } from './solicitud.esquema.js';
 // un evento puede ocupar varios a la vez (ADR 0011). Cada salón del evento necesita la suya.
 // HU-50: el salón se reserva por día y su armado también. `fecha` dice de qué día es; sin `fecha`
 // vale para todos los días en que se usa ese salón (un evento de un solo día no la necesita).
-export const esquemaDistribucionDeSalon = z.object({
-  salonId: esquemaId,
-  distribucionId: esquemaId,
-  fecha: esquemaFecha.optional(),
-});
+// «Otro» (Franco, 10/12/2026): en lugar de `distribucionId`, `distribucionOtra` con el armado escrito
+// a mano. Va una de las dos.
+export const esquemaDistribucionDeSalon = z
+  .object({
+    salonId: esquemaId,
+    distribucionId: esquemaId.optional(),
+    distribucionOtra: esquemaDistribucionOtra.optional(),
+    fecha: esquemaFecha.optional(),
+  })
+  .refine((d) => (d.distribucionId === undefined) !== (d.distribucionOtra === undefined), {
+    path: ['distribucionId'],
+    message: 'Elegí una distribución del salón o escribí otra',
+  });
 export type DistribucionDeSalon = z.infer<typeof esquemaDistribucionDeSalon>;
 
 // El horario de un día del evento (HU-50). Cada día tiene el suyo; el de un día que termina pasada la
@@ -115,7 +123,7 @@ export const esquemaEventoDetallado = esquemaEvento.extend({
   // Los salones que ocupa el evento: varios a la vez (ADR 0011), cada uno con la distribución que
   // tiene armada en este evento (null hasta que se agenda). Vacío en una consulta social que
   // todavía no tiene salón (ADR 0008).
-  salones: z.array(esquemaSalon.extend({ distribucion: esquemaDistribucion.nullable() })),
+  salones: z.array(esquemaSalon.extend({ distribucion: esquemaArmado.nullable() })),
   presupuestos: z.array(esquemaPresupuestoConLineas),
   solicitud: esquemaSolicitud.nullable(),
 });

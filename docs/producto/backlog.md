@@ -120,7 +120,7 @@ de la fecha nueva, en cualquier estado, y se reinicia la vigencia; al cambiar el
 tramo, HU-34) se recalculan solo los presupuestos `Estimado` de eventos `EnConsulta`, sin
 reiniciar la vigencia. Un `Expirado` se recalcula solo si cambia su fecha. Corrige HU-27 del
 Sprint 4, que deja recalcular un presupuesto confirmado. **Construida en el Sprint 5** (PR #113, más
-el cambio de fecha de `develop` del 09/11/2026; ver «Recálculo automático» en `dominio.md`).
+el cambio de fecha de `develop` del 09/11/2026; ver «Recálculo» en `dominio.md`).
 
 **HU-55.** La seña se registra aunque el presupuesto esté `Expirado`, sin recalcular: la vigencia
 de 10 días es una leyenda para el cliente (RN-06, RN-08). Agrega `Expirado → Confirmado` a la
