@@ -480,6 +480,9 @@ interface SelectorRangoFechasProps {
   // consultas (pruebas manuales, 08/12/2026): ese aviso intermedio vaciaba los días al mover una
   // franja de varios días a otras fechas.
   avisarAlTerminar?: boolean;
+  // Con `conModo`, los textos de ayuda hablan «del evento» y no «de tu evento»: el editor de
+  // consultas del personal (11/12/2026).
+  paraElPersonal?: boolean;
 }
 
 const OPCIONES_DE_MODO: { valor: ModoDeRango; texto: string }[] = [
@@ -504,7 +507,9 @@ export function SelectorRangoFechas({
   'aria-invalid': ariaInvalid,
   conModo = false,
   avisarAlTerminar = false,
+  paraElPersonal = false,
 }: SelectorRangoFechasProps) {
+  const delEvento = paraElPersonal ? 'del evento' : 'de tu evento';
   const [abierto, setAbierto] = useState(false);
   const [estado, setEstado] = useState<EstadoDeRango>(() => estadoInicialDeRango(inicio, fin));
   const [mesVisible, setMesVisible] = useState(() => new Date());
@@ -593,13 +598,13 @@ export function SelectorRangoFechas({
         />
         <p className="mt-3 max-w-64 text-xs text-muted-foreground" aria-live="polite">
           {conModo && modo === 'uno'
-            ? 'Tocá el día de tu evento.'
+            ? `Tocá el día ${delEvento}.`
             : estado.esperandoFin
               ? conModo
                 ? 'Ahora tocá el último día. El evento puede durar hasta 32 días.'
                 : 'Elegí el último día del evento, o tocá el mismo día si dura uno solo. El evento puede durar hasta 32 días.'
               : conModo
-                ? 'Tocá el primer día de tu evento.'
+                ? `Tocá el primer día ${delEvento}.`
                 : 'Tocá el primer día. Si tu evento dura varios, después tocá el último.'}
         </p>
       </Contenido>
