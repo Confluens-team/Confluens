@@ -2,6 +2,10 @@
 
 Del 06/11/2026 al 20/11/2026 · Scrum Master: Facundo Andrés Pfening · Release 3 «Gestión y control»
 
+> **Numeración.** Este archivo usa el código del backlog (`backlog.md`). El `Seguimiento del Proyecto` y la
+> Definición del Producto numeran estas historias de otra forma; la correspondencia está en `backlog.md`,
+> «Correspondencia con el Seguimiento y la Definición del Producto».
+
 > **Sprint cerrado el 20/11/2026.** Todo el alcance propuesto está construido, y también HU-50
 > (evento de varios días), que entró después. `sprint-05` se integró en `develop` el 14/11/2026 (PR
 > #147) y `develop` pasó a `main` el 19/11/2026 (PR #155): el sprint está en producción, con sus

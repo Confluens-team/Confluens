@@ -44,11 +44,12 @@ módulos (ver `AGENTS.md`).
 | Capa | Tecnología |
 |---|---|
 | Frontend | React 18, Vite, Tailwind, shadcn/ui, TanStack Query, React Hook Form + Zod, FullCalendar, Recharts |
-| Backend | Node 20 LTS, Express 4, TypeScript, Prisma, OpenAPI/Swagger |
+| Backend | Node 20 LTS, Express 4, TypeScript, Prisma, OpenAPI/Swagger, Zod, jsonwebtoken, bcrypt, cookie-parser, cors, helmet, express-rate-limit, node-cron |
 | Base de datos | PostgreSQL 16 (Neon en la nube, Docker en local) |
 | Tests | Vitest, Supertest, React Testing Library |
 | CI/CD | GitHub Actions |
 | Deploy | Vercel (web), Render (api), Neon (base) |
+| Servicios externos | Resend (correo), Cloudinary (fotos de la landing), Bird Verify (verificación del celular), enlace `wa.me` (aviso por WhatsApp) |
 
 Las versiones se fijan sin `^` ni `~` en los `package.json`, para que los tres entornos de
 desarrollo instalen exactamente lo mismo.
@@ -66,8 +67,10 @@ aunque se active en el Sprint 2.
 - **Expiración de presupuestos** (RN-08, `trabajos/vigencia.trabajo.ts`): pasa a `Expirado` los
   `Estimado` con `venceEn` vencido. Corre al levantar la API y después cada hora. No cancela
   eventos ni borra nada.
-- **Incremento mensual de precios** (RN-10): aplica `porcentajeMensual` a los servicios propios y
-  a los salones, y registra un `AjustePrecio`. No toca tercerizados ni presupuestos emitidos.
+- **Incremento mensual de precios** (RN-10): el día 1 de cada mes sube los servicios propios con su
+  porcentaje propio o con el general del tramo vigente, y los salones con el general, y registra un
+  `IncrementoAplicado`. Si la API estuvo apagada ese día, lo aplica al levantar, mes por mes. No
+  toca tercerizados ni presupuestos `Confirmado`. Queda en la auditoría a nombre del Sistema.
 
 **No existe** una tarea de cancelación automática por falta de seña (se eliminó en la entrevista
 del 24/09/2026). Requiere que el proceso se mantenga
@@ -76,5 +79,14 @@ activo: verificar el plan de Render antes de depender de esto en producción.
 ## Correo saliente
 
 El proveedor es Resend, llamado por su API HTTP desde `apps/api/src/lib/correo.ts` (ADR 0006).
-Hoy envía el enlace para restablecer la contraseña; después, el correo de consulta recibida
-(HU-49). Sin `RESEND_API_KEY` en desarrollo, el correo se muestra en la consola de la API.
+Envía el enlace para restablecer la contraseña y el correo de consulta recibida (HU-49), a cualquier
+dirección con el dominio verificado. La consulta manual del personal no lo manda. Sin
+`RESEND_API_KEY` en desarrollo, el correo se muestra en la consola de la API. La verificación del
+celular usa otro proveedor, Bird Verify (ADR 0015).
+
+## Servicios externos de solo lectura y exportación
+
+- **Feriados.** `GET /feriados` (solo el personal) lee ArgentinaDatos, con Nager.Date de respaldo, y guarda
+  el resultado un día en memoria. Si ninguna fuente responde, el plazo de cancelación (RN-07) se cuenta solo
+  de lunes a viernes. No incluye feriados provinciales.
+- **Excel.** La auditoría y el reporte de ingresos se exportan a `.xlsx` con `write-excel-file` 4.1.9.
