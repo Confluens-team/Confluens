@@ -56,6 +56,7 @@ Como Cliente, quiero registrarme en la aplicación con mis datos de contacto y u
 - La contraseña se guarda cifrada, nunca en texto plano.
 - Una vez registrado puedo iniciar sesión con mi correo y contraseña. Con sesión de Cliente veo salones y servicios con precio; sin sesión, la landing nunca muestra precios (ADR 0004).
 - El rol Cliente nunca accede al panel interno.
+- Después de registrarme, confirmo mi celular con un código antes de usar la web (HU-54 de la Definición del Producto; ver «Verificación del celular» en `dominio.md`).
 - Si ya existe una ficha de cliente con mi correo, cargada por el personal antes de que el alta de clientes fuera solo por registro, mi cuenta se vincula a esa ficha en lugar de crear un cliente duplicado, y mi celular validado reemplaza el teléfono que tenía.
 
 **Implementación.** `POST /api/auth/registro` crea `Usuario` (rol `CLIENTE`) y `Cliente` en una sola transacción; `GET /api/auth/perfil` devuelve los datos del cliente con sesión. `Cliente.apellido` es nullable (razones sociales y clientes cargados antes del registro). Ya hay avance en la rama `feat/hu-48-registrarse-como-cliente`. Validación de correo por mail: no se pidió (S-02), no se implementa.
@@ -69,7 +70,7 @@ Como Responsable de Eventos, quiero consultar el listado de presupuestos con su 
 - Veo cada presupuesto con número, cliente, salón, fecha del evento, fecha de emisión, fecha de vencimiento, subtotal sin IVA, IVA 21%, total con IVA y estado (RN-05).
 - Puedo filtrar por estado (Estimado, Expirado, Cancelado), por cliente y por rango de fechas del evento.
 - Los presupuestos Confirmado no aparecen: una vez confirmado, el evento pasa a la agenda (decisión del PO, 05/10/2026).
-- Los presupuestos Expirado se destacan con el aviso «Presupuesto vencido, recalcular» (RN-08).
+- Los presupuestos Expirado se destacan con el aviso «Presupuesto vencido» (RN-08; no hay botón Recalcular: reunión 05/11/2026).
 - El listado se ordena del más reciente al más antiguo por fecha de emisión.
 - Desde cada fila accedo al detalle del presupuesto (HU-11).
 - Si ningún presupuesto cumple los filtros, el sistema lo informa.
@@ -86,7 +87,7 @@ Como Responsable de Eventos, quiero ver el detalle completo de un presupuesto, p
 - Un servicio tercerizado «a cotizar» aparece sin importe, con esa leyenda, y no suma al total.
 - Se muestran subtotal sin IVA, IVA 21% y total (RN-05), y la leyenda «Este presupuesto tiene una validez de 10 días».
 - ~~Si el evento tiene más de un presupuesto, puedo navegar a los demás desde el detalle.~~ Se saca: cada evento tiene un solo presupuesto (decisión del PO, 06/10/2026).
-- Un presupuesto Expirado muestra el aviso «Presupuesto vencido, recalcular» (RN-08).
+- Un presupuesto Expirado muestra el aviso «Presupuesto vencido» (RN-08; no hay botón Recalcular: reunión 05/11/2026).
 
 **Hecho (06/10/2026).** El detalle es la pantalla de la consulta: se abre desde Consultas y, para un presupuesto Confirmado, desde el detalle del evento en la agenda y el calendario («Ver detalle del presupuesto»), en solo lectura. Muestra distribución y horario cuando el evento ya se agendó, la leyenda de validez y, como cada evento tiene un solo presupuesto, no hay navegación entre presupuestos. «A cotizar»: `Servicio.precio` admite `null` solo en tercerizados (CHECK en la base), el alta de servicios lo ofrece y `LineaPresupuesto.aCotizar` marca la línea, que va en 0 hasta que el personal completa el precio desde la consulta.
 
@@ -113,10 +114,11 @@ Como Responsable de Eventos, quiero modificar un presupuesto estimado (fecha, sa
 
 Como Responsable de Eventos, quiero que el presupuesto quede registrado como Confirmado cuando el cliente abona la seña dentro de su vigencia, para congelar sus precios y dejar tomado el salón.
 
-- Cuando los pagos del evento alcanzan el 20% de la base de cobro (RN-01: total con IVA si el cliente requiere factura, subtotal sin IVA si no) dentro de la vigencia, el presupuesto pasa a Confirmado y el evento a Reservado.
-- Un presupuesto Confirmado conserva sus precios aunque suba el tarifario (RN-06, RN-10). El Responsable de Eventos lo puede modificar en todo momento (RN-09, HU-12): las líneas que no toca conservan su precio congelado.
-- Solo se confirma un presupuesto Estimado vigente; si está Expirado se rechaza pidiendo recalcularlo (RN-06).
-- Un evento tiene como máximo un presupuesto Confirmado.
+- Cuando los pagos del evento alcanzan el 20% de la base de cobro (RN-01: total con IVA si el cliente requiere factura, subtotal sin IVA si no) esté vigente o vencido el presupuesto, el presupuesto pasa a Confirmado y el evento a Reservado.
+- Un presupuesto Confirmado conserva sus precios aunque suba el tarifario (RN-06, RN-10), salvo que cambie la fecha del evento. El Responsable de Eventos lo puede modificar en todo momento (RN-09, HU-12): las líneas que no toca conservan su precio congelado.
+- La seña se registra aunque el presupuesto esté Expirado, sin recalcularlo (RN-06, reunión 05/11/2026; HU-55 del backlog).
+- Cada evento tiene un solo presupuesto (decisión del PO, 06/10/2026).
+- El PDF de un presupuesto Confirmado dice «Presupuesto confirmado», no muestra la vigencia y aclara que la seña congeló los precios (PR #165).
 - Si el salón ya está Reservado o Cobrado por otro evento en ese horario, la confirmación se rechaza informando con cuál se superpone (RN-12).
 - Al confirmar, las consultas EnConsulta superpuestas no se cancelan: quedan marcadas «en conflicto» para gestión manual (RN-12).
 

@@ -34,7 +34,9 @@ busca y envía después de responder, para no revelar qué emails están registr
 **En contra.**
 - Mientras no haya un dominio verificado en Resend, el remitente de prueba
   (`onboarding@resend.dev`) solo puede enviar al correo del dueño de la cuenta. Para producción
-  hay que verificar un dominio y configurar `CORREO_REMITENTE`.
+  hay que verificar un dominio y configurar `CORREO_REMITENTE`. **Actualización 08/12/2026:** el
+  dominio se da por verificado y el remitente por configurado, así que los correos llegan a cualquier
+  dirección (PO).
 - Las sesiones abiertas no se cierran al cambiar la contraseña, porque los JWT de sesión no se
   guardan; vencen solas por inactividad (HU-27).
 - Falta limitar la cantidad de pedidos por IP o por email (rate limit) antes de publicar.
