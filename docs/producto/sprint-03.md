@@ -1,14 +1,14 @@
 # Sprint 3 — Confluens
 
-Del 09/10/2026 al 23/10/2026 · Scrum Master: Eliazar Alexis Marti · 9 historias · 36 puntos (backlog, a re-estimar en el Planning)
+Del 09/10/2026 al 23/10/2026 · Scrum Master: Eliazar Alexis Marti · 9 historias · 36 puntos
 
 > **Fuentes.** `Definicion_del_Producto(sprint 3)` v0.4 (sección 7.3, HU-16 a HU-24) en Drive, más la tabla de Scrum Masters de `Seguimiento del Proyecto`. Los criterios aplican `dominio.md`, que manda sobre cualquier documento anterior.
 >
 > **Notas de esta versión:**
-> - **Fechas.** El `Seguimiento del Proyecto` todavía no tiene la sección del Sprint 3. Las fechas salen de la tabla de asignación de Scrum Master (Sprint 3 el 09/10, Sprint 4 el 23/10), con el mismo criterio que el Sprint 1.
-> - **Puntos.** En la Definición del Producto los SP del sprint figuran «A estimar» y todavía no hubo Planning Poker (16/10/2026). La columna *SP* usa la estimación del backlog (`backlog.md`); se reemplaza cuando se estime. HU-24 va a crecer: suma la modalidad de servicio (ver «Decisiones del PO»).
+> - **Fechas.** Son las de la sección 5 del `Seguimiento del Proyecto` (v0.8): del 09/10 al 23/10/2026, y coinciden con la tabla de asignación de Scrum Master.
+> - **Puntos.** La columna *SP* es la del Sprint Backlog del `Seguimiento del Proyecto` (5.2): el equipo estimó cada historia para el alcance del sprint, 36 en total. HU-24 creció con la modalidad de servicio (ver «Decisiones del PO»).
 > - **Numeración.** Como en los sprints anteriores, se usa la numeración local de la Definición del Producto (HU-16 a HU-24). La columna *Backlog* da el código de `backlog.md`.
-> - La Definición del Producto cita requerimientos con la numeración vieja de Epics (por ejemplo RD-09.1 para medios de pago, que en `backlog.md` es RD-10.1). No se copian acá: vale el código de `backlog.md`.
+> - Los requerimientos (RD) son los del `Plan de Proyecto`, los mismos de la Definición del Producto y de `backlog.md` (por ejemplo RD-09.1 para registrar un medio de pago). Hasta el 12/12/2026 `backlog.md` tenía otra numeración y se corrigió.
 
 Objetivo: empezar el Release 2 (MVP operativo). El Release 1 dejó el circuito completo del evento; este sprint suma lo que hace falta para trabajar el día a día sin planillas: clientes con su ficha e historial, el catálogo de medios de pago, el estado de cuenta de cada evento, las bajas (presupuesto y evento) y reutilizar un evento anterior para un cliente recurrente.
 
@@ -98,10 +98,10 @@ Como Responsable de Eventos, quiero consultar el historial de eventos y consulta
 
 Como Responsable de Finanzas, quiero registrar los medios de pago que acepta la organización, para poder elegirlos al registrar un pago sin depender de una lista fija.
 
-- Registro un medio de pago con su nombre y elijo si se puede usar **con factura, sin factura o en los dos casos**; queda activo y disponible para elegir al registrar un pago (HU-14) en los presupuestos que correspondan (RN-14).
-- El nombre es obligatorio; vacío o solo con espacios se rechaza indicando el campo. Elegir al menos uno de los dos casos también es obligatorio.
+- Registro un medio de pago con su nombre; queda activo y disponible para elegir en todos los cobros (HU-14, RN-14). *(Hasta el 05/11/2026 también se elegía si se usaba con factura, sin factura o en los dos casos; la reunión con el cliente lo sacó.)*
+- El nombre es obligatorio; vacío o solo con espacios se rechaza indicando el campo.
 - Un nombre ya existente se rechaza, sin distinguir mayúsculas de minúsculas.
-- Los medios del catálogo inicial (los de RN-14: Efectivo, Transferencia, Débito, Crédito, Cheque y A la habitación) se conservan, con la habilitación que fija RN-14, y conviven con los nuevos.
+- Los medios cargados al iniciar el sistema (Efectivo, Transferencia, Débito, Crédito, Cheque y A la habitación) se conservan y conviven con los nuevos.
 - Solo el personal interno puede registrar medios de pago; el rol Cliente no accede.
 
 **Implementación.** `POST /api/medios-pago` (`409` si el nombre ya existe sin distinguir mayúsculas). `MedioPago` ya existe, con `activo` para la baja lógica; el seed y la migración `20261013201842_medios_de_pago_rn_14` cargan el catálogo. Hace falta guardar en `MedioPago` con qué casos se habilita (por ejemplo, dos booleanos `conFactura` y `sinFactura`), cargar los seis medios actuales con lo que fija RN-14 y que la regla deje de leer la lista fija de `packages/shared/src/dominio/medios-pago.ts`. Es un cambio de modelo: se confirma antes de tocar `schema.prisma`.
@@ -110,9 +110,9 @@ Como Responsable de Finanzas, quiero registrar los medios de pago que acepta la 
 
 Como Responsable de Finanzas, quiero consultar el listado de medios de pago, para saber cuáles están disponibles al registrar un cobro.
 
-- Veo cada medio de pago con su nombre, su estado (activo o inactivo) y si se habilita con factura, sin factura o en los dos casos.
+- Veo cada medio de pago con su nombre y su estado (activo o inactivo).
 - El listado se ordena alfabéticamente por nombre.
-- Al registrar un pago (HU-14), el selector ofrece solo los medios de pago activos, y de ellos los que habilita RN-14 según el presupuesto requiera factura o no.
+- Al registrar un pago (HU-14), el selector ofrece todos los medios de pago activos (RN-14).
 - Solo el personal interno accede al listado; el rol Cliente no.
 
 **Implementación.** Ya existe `GET /api/medios-pago`, pero devuelve solo los activos (es lo que usa el formulario de cobro). El listado de esta historia necesita también los inactivos: un parámetro para pedirlos o un endpoint aparte, sin cambiar lo que recibe el formulario de cobro.

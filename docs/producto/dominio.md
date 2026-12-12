@@ -8,7 +8,8 @@ todos aprobados por la cátedra, más la **entrevista con el Responsable de Even
 que redefinió el canal público, la vigencia del presupuesto, el IVA y la política de precios, y la
 **reunión con el cliente del 05/11/2026** (validada por el PO el 06/11/2026), que cambió los roles,
 la factura, el saldo, el recálculo, el incremento de precios y los eventos de varios días.
-Actualizado al cierre del Sprint 5 (20/11/2026), con lo que está en `main` desde el 19/11/2026.
+Actualizado al cierre del Sprint 6 (04/12/2026), con lo que está en `develop` al 12/12/2026; el
+Sprint 5 está en `main` desde el 19/11/2026.
 Donde este archivo contradiga a un documento anterior, vale este archivo.
 
 **Decidido, todavía sin construir.** Las reglas de la reunión del 05/11/2026 que el código todavía
@@ -546,7 +547,7 @@ observaciones del evento, que escribe el personal en cada día (PR #150, 15/11/2
 | Responsable de Eventos | `RE` | Ve todo el panel interno. Consulta, presupuesto, agenda y reserva. **También administra los precios**: porcentaje de incremento, ajustes por servicio, precios de los tercerizados y precios de los salones. En Configuración de negocio solo accede a Salones y a Servicios y precios. Mayor uso diario. En las entrevistas es "Fran". |
 | Responsable de Finanzas | `RF` | Cobros, medios de pago, seguimiento de deuda. **Por ahora ve y hace lo mismo que el RE, más Medios de pago**, porque todavía no tiene sus módulos definidos. |
 | Gerente General | `GG` | Ve y hace todo, incluidos los reportes y la auditoría. Administra al personal desde **Personal**. **También registra pagos**, igual que el RE y el RF (HU-14 del Sprint 2). |
-| Administrador del Sistema | `ADM` | A la par del Gerente General: ve y hace todo, incluida Personal. Además es el **único que modifica el contenido de la landing** (qué salones se publican y sus textos); las fotos las cambia también el GG. |
+| Administrador del Sistema | `ADM` (en el Seguimiento y en la Definición del Producto, «AS») | A la par del Gerente General: ve y hace todo, incluida Personal. Además es el **único que modifica el contenido de la landing** (qué salones se publican y sus textos); las fotos las cambia también el GG. |
 | Sistema | `SYS` | Actor no humano: tareas programadas, cálculos, auditoría, envío de correos. |
 | Cliente | `CLI` | Externo a la organización, con credenciales propias. Solo el canal público: ve precios, arma y confirma consultas, consulta las suyas. Nunca accede al panel interno. Se implementa en el Sprint 2. |
 
@@ -615,6 +616,9 @@ acceden a todo el sistema.
   (la sesión es una cookie): «conectado» se deduce de la última actividad, así que quien tiene el
   panel abierto sin tocar nada pasa a Ausente a los 5 minutos. Lo ven solo el GG y el ADM, porque
   Personal es de ellos, y se actualiza solo cada 30 segundos mientras la pantalla está a la vista.
+  El color va siempre con su rótulo y un globo dice hace cuánto fue la última actividad. Cerrar sesión,
+  darlo de baja o cambiarle la contraseña lo pasa a Sin sesión al instante. Registrar la actividad no
+  es modificar al usuario: no aparece en la auditoría.
 
 Personal está construido (HU-30 y HU-31 del Sprint 4; HU-30 y HU-31 del backlog en el Sprint 5,
 con `Usuario.activo`). Los permisos por rol (HU-56) también: los cuatro roles del personal entran al
