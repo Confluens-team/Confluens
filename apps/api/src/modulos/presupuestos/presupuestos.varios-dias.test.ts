@@ -68,7 +68,9 @@ function repoDeMentira(porcentaje = '0') {
     crearSalonesDeLosDias: vi.fn(() => Promise.resolve()),
     crearPresupuestoConLineas: vi.fn(() => Promise.resolve({ id: 77 })),
     crearEnTransaccion: vi.fn((ejecutar: (tx: undefined) => unknown) => ejecutar(undefined)),
-    obtenerPorcentajeMensual: vi.fn(() => Promise.resolve(porcentaje)),
+    obtenerTramosIncremento: vi.fn(() =>
+      Promise.resolve([{ desde: '2000-01-01', hasta: null, porcentaje }]),
+    ),
   };
 }
 
@@ -79,7 +81,7 @@ const comoRepo = (repo: object) => repo as unknown as PresupuestosRepositorio;
 const crear = (datos: object) => esquemaCrearPresupuesto.parse(datos);
 const social = (datos: object) => esquemaCrearConsultaSocial.parse(datos);
 
-const contacto = { nombre: 'Ana', telefono: '351', correo: 'ana@example.com' };
+const contacto = { nombre: 'Ana', telefono: '+5493516123456', correo: 'ana@example.com' };
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -294,6 +296,7 @@ describe('modificarPresupuesto con varios días (HU-50)', () => {
       requiereFactura: true,
       avisoRecepcionEn: null,
       envioFormalEn: null,
+      cambioTrasEnvioEn: null,
       evento: {
         id: 99,
         estado: 'EnConsulta',
@@ -522,21 +525,127 @@ describe('modificarPresupuesto con varios días (HU-50)', () => {
       });
     });
 
-    it('a un día sin horario guardado no le pone el del pedido: eso lo hace el agendar', async () => {
-      const repo = repoParaModificar(presupuestoConDias(['2040-04-30', '2040-05-01']));
+    // Franco, 10/12/2026: vaciar las dos horas de un día y guardar decía «guardado» pero el horario
+    // seguía. Null en los dos lo borra; sin los campos se mantiene.
+    it('con inicio y fin en null borra el horario de ese día y no controla sus servicios', async () => {
+      const repo = repoParaModificar(agendada(['2040-04-30', '2040-05-01']));
 
       await modificarPresupuesto(
         77,
         {
           dias: [
-            dia('2040-04-30', ampliado('2040-04-30', '2040-05-01')),
-            dia('2040-05-01', ampliado('2040-05-01', '2040-05-02')),
+            dia('2040-04-30'),
+            dia('2040-05-01', {
+              adicionales: [{ ...barra, horaEstimada: '20:00' }],
+              inicio: null,
+              fin: null,
+            }),
           ],
         } as never,
         comoRepo(repo),
       );
 
-      expect(diasGuardados(repo).every((d) => !('inicio' in d))).toBe(true);
+      const [primero, segundo] = diasGuardados(repo);
+      expect(primero).not.toHaveProperty('inicio');
+      expect(segundo).toMatchObject({ inicio: null, fin: null });
+    });
+
+    // Pruebas manuales (08/12/2026): antes el horario de un día sin horario esperaba al agendar,
+    // que pide todos los días completos. Ahora se guarda día por día.
+    it('a un día sin horario guardado le pone el del pedido, aunque el otro día no tenga', async () => {
+      const repo = repoParaModificar(presupuestoConDias(['2040-04-30', '2040-05-01']));
+
+      await modificarPresupuesto(
+        77,
+        {
+          dias: [dia('2040-04-30', ampliado('2040-04-30', '2040-05-01')), dia('2040-05-01')],
+        } as never,
+        comoRepo(repo),
+      );
+
+      const [primero, segundo] = diasGuardados(repo);
+      expect(primero).toMatchObject({ inicio: new Date('2040-04-30T12:00:00.000Z') });
+      expect(segundo).not.toHaveProperty('inicio');
+    });
+
+    it('guarda la distribución de un salón en ese día, sin pedir la de los demás', async () => {
+      const repo = {
+        ...repoParaModificar(presupuestoConDias(['2040-04-30', '2040-05-01'])),
+        buscarDistribucionesPorIds: vi.fn(() =>
+          Promise.resolve([{ id: 31, salonId: 5, nombre: 'Banquete' }]),
+        ),
+        fijarDistribucionesDelDia: vi.fn(() => Promise.resolve()),
+      };
+
+      await modificarPresupuesto(
+        77,
+        {
+          dias: [
+            dia('2040-04-30', { salones: [{ salonId: 5, distribucionId: 31 }] }),
+            dia('2040-05-01'),
+          ],
+        } as never,
+        comoRepo(repo),
+      );
+
+      expect(repo.fijarDistribucionesDelDia).toHaveBeenCalledTimes(1);
+      expect(repo.fijarDistribucionesDelDia).toHaveBeenCalledWith(
+        expect.any(Number),
+        700,
+        new Map([[5, { distribucionId: 31, distribucionOtra: null }]]),
+        undefined,
+      );
+    });
+
+    it('guarda «Otro» con el armado escrito a mano, sin buscar distribuciones', async () => {
+      const repo = {
+        ...repoParaModificar(presupuestoConDias(['2040-04-30', '2040-05-01'])),
+        buscarDistribucionesPorIds: vi.fn(() => Promise.resolve([])),
+        fijarDistribucionesDelDia: vi.fn(() => Promise.resolve()),
+      };
+
+      await modificarPresupuesto(
+        77,
+        {
+          dias: [
+            dia('2040-04-30', { salones: [{ salonId: 5, distribucionOtra: 'Herradura' }] }),
+            dia('2040-05-01'),
+          ],
+        } as never,
+        comoRepo(repo),
+      );
+
+      expect(repo.buscarDistribucionesPorIds).not.toHaveBeenCalled();
+      expect(repo.fijarDistribucionesDelDia).toHaveBeenCalledWith(
+        expect.any(Number),
+        700,
+        new Map([[5, { distribucionId: null, distribucionOtra: 'Herradura' }]]),
+        undefined,
+      );
+    });
+
+    it('rechaza una distribución de otro salón', async () => {
+      const repo = {
+        ...repoParaModificar(presupuestoConDias(['2040-04-30', '2040-05-01'])),
+        buscarDistribucionesPorIds: vi.fn(() =>
+          Promise.resolve([{ id: 40, salonId: 6, nombre: 'Escuela' }]),
+        ),
+        fijarDistribucionesDelDia: vi.fn(),
+      };
+
+      const error = await modificarPresupuesto(
+        77,
+        {
+          dias: [
+            dia('2040-04-30', { salones: [{ salonId: 5, distribucionId: 40 }] }),
+            dia('2040-05-01'),
+          ],
+        } as never,
+        comoRepo(repo),
+      ).catch((e: unknown) => e);
+
+      expect(error).toMatchObject({ status: 422 });
+      expect(repo.reemplazarDiasYLineas).not.toHaveBeenCalled();
     });
   });
 
@@ -552,6 +661,142 @@ describe('modificarPresupuesto con varios días (HU-50)', () => {
 
     expect(repo.reemplazarDiasYLineas).not.toHaveBeenCalled();
     expect(repo.reemplazarLineas).toHaveBeenCalledTimes(1);
+  });
+
+  describe('el horario de una consulta de un solo día', () => {
+    function repoDeUnDia(horario: { inicio: Date; fin: Date } | null) {
+      const presupuesto = presupuestoConDias(['2040-04-30']) as unknown as {
+        evento: { inicio: Date | null; fin: Date | null; dias: { inicio: Date | null }[] };
+      };
+      if (horario) {
+        Object.assign(presupuesto.evento, horario);
+        Object.assign(presupuesto.evento.dias[0]!, horario);
+      }
+      return {
+        ...repoParaModificar(presupuesto),
+        quitarSalonesDelEvento: vi.fn(() => Promise.resolve()),
+        reemplazarLineas: vi.fn(() => Promise.resolve()),
+        sumarPagos: vi.fn(),
+        buscarDistribucionPorNombre: vi.fn(),
+      };
+    }
+    const datosDelEvento = (repo: ReturnType<typeof repoDeUnDia>) =>
+      (repo.actualizarEvento.mock.calls[0] as unknown as [number, Record<string, unknown>])[1];
+    // 12:00Z a 21:00Z son las 09:00 a 18:00 en Córdoba.
+    const nueveASeis = {
+      inicio: new Date('2040-04-30T12:00:00.000Z'),
+      fin: new Date('2040-04-30T21:00:00.000Z'),
+    };
+
+    it('con inicio y fin en null borra el horario guardado', async () => {
+      const repo = repoDeUnDia(nueveASeis);
+      await modificarPresupuesto(
+        77,
+        { ...dia('2040-04-30', { inicio: null, fin: null }) } as never,
+        comoRepo(repo),
+      );
+
+      expect(datosDelEvento(repo)).toMatchObject({ inicio: null, fin: null });
+    });
+
+    it('sin los campos conserva el horario guardado', async () => {
+      const repo = repoDeUnDia(nueveASeis);
+      await modificarPresupuesto(77, { ...dia('2040-04-30') } as never, comoRepo(repo));
+
+      expect(datosDelEvento(repo)).not.toHaveProperty('inicio');
+    });
+
+    it('guarda el horario del pedido aunque la consulta no tuviera', async () => {
+      const repo = repoDeUnDia(null);
+      await modificarPresupuesto(
+        77,
+        {
+          ...dia('2040-04-30', {
+            inicio: '2040-04-30T12:00:00.000Z',
+            fin: '2040-04-30T21:00:00.000Z',
+          }),
+        } as never,
+        comoRepo(repo),
+      );
+
+      expect(datosDelEvento(repo)).toMatchObject(nueveASeis);
+    });
+  });
+
+  describe('la distribución en un evento de un solo día', () => {
+    function repoDeUnDia(distribuciones: { id: number; salonId: number; nombre: string }[]) {
+      return {
+        ...repoParaModificar(presupuestoConDias(['2040-04-30'])),
+        quitarSalonesDelEvento: vi.fn(() => Promise.resolve()),
+        reemplazarLineas: vi.fn(() => Promise.resolve()),
+        sumarPagos: vi.fn(),
+        buscarDistribucionPorNombre: vi.fn(),
+        buscarDistribucionesPorIds: vi.fn(() => Promise.resolve(distribuciones)),
+        fijarDistribucionesDelDia: vi.fn(() => Promise.resolve()),
+      };
+    }
+
+    it('guarda la distribución elegida en su único día', async () => {
+      const repo = repoDeUnDia([{ id: 31, salonId: 5, nombre: 'Banquete' }]);
+
+      await modificarPresupuesto(
+        77,
+        { ...dia('2040-04-30', { salones: [{ salonId: 5, distribucionId: 31 }] }) } as never,
+        comoRepo(repo),
+      );
+
+      expect(repo.fijarDistribucionesDelDia).toHaveBeenCalledWith(
+        99,
+        500,
+        new Map([[5, { distribucionId: 31, distribucionOtra: null }]]),
+        undefined,
+      );
+    });
+
+    it('guarda «Otro» con el armado escrito a mano', async () => {
+      const repo = repoDeUnDia([]);
+
+      await modificarPresupuesto(
+        77,
+        {
+          ...dia('2040-04-30', { salones: [{ salonId: 5, distribucionOtra: 'Herradura' }] }),
+        } as never,
+        comoRepo(repo),
+      );
+
+      expect(repo.buscarDistribucionesPorIds).not.toHaveBeenCalled();
+      expect(repo.fijarDistribucionesDelDia).toHaveBeenCalledWith(
+        99,
+        500,
+        new Map([[5, { distribucionId: null, distribucionOtra: 'Herradura' }]]),
+        undefined,
+      );
+    });
+
+    it('sin distribución en el pedido conserva la que tenía', async () => {
+      const repo = repoDeUnDia([]);
+
+      await modificarPresupuesto(
+        77,
+        { ...dia('2040-04-30', { salones: [{ salonId: 5 }] }) } as never,
+        comoRepo(repo),
+      );
+
+      expect(repo.fijarDistribucionesDelDia).not.toHaveBeenCalled();
+    });
+
+    it('rechaza una distribución de otro salón antes de escribir', async () => {
+      const repo = repoDeUnDia([{ id: 40, salonId: 6, nombre: 'Escuela' }]);
+
+      const error = await modificarPresupuesto(
+        77,
+        { ...dia('2040-04-30', { salones: [{ salonId: 5, distribucionId: 40 }] }) } as never,
+        comoRepo(repo),
+      ).catch((e: unknown) => e);
+
+      expect(error).toMatchObject({ status: 422 });
+      expect(repo.reemplazarLineas).not.toHaveBeenCalled();
+    });
   });
 });
 
@@ -570,6 +815,7 @@ describe('listarPresupuestos con un salón que se usa varios días (HU-50)', () 
             total: D('500'),
             avisoRecepcionEn: null,
             envioFormalEn: null,
+            cambioTrasEnvioEn: null,
             evento: {
               fecha: new Date('2040-04-30'),
               fechaFin: new Date('2040-05-02'),
@@ -813,6 +1059,7 @@ describe('modificarPresupuesto de un evento ya reservado, día por día (HU-50, 
       requiereFactura: false,
       avisoRecepcionEn: null,
       envioFormalEn: null,
+      cambioTrasEnvioEn: null,
       evento: {
         id: 99,
         estado: 'Reservado',
@@ -911,6 +1158,19 @@ describe('modificarPresupuesto de un evento ya reservado, día por día (HU-50, 
     ]);
     // El salón ya tenía armado: lo conserva en los días nuevos.
     expect(dias.every((d) => d.salones[0]!.distribucionId === 14)).toBe(true);
+  });
+
+  it('no deja borrar el horario de un día: el salón está reservado en ese horario', async () => {
+    const r = repoReservado(['2040-04-30', '2040-05-01']);
+    const error = await modificarPresupuesto(
+      77,
+      { dias: [dia('2040-04-30'), dia('2040-05-01', { inicio: null, fin: null })] } as never,
+      comoRepo(r),
+    ).catch((e: unknown) => e);
+
+    expect(error).toMatchObject({ status: 422 });
+    expect((error as Error).message).toContain('martes 01/05/2040');
+    expect(r.reemplazarDiasYLineas).not.toHaveBeenCalled();
   });
 
   // HU-50: cada día puede tener su propio armado del mismo salón; el día nuevo toma el del más cercano.

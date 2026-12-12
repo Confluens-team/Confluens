@@ -3,7 +3,7 @@
 // Es idempotente: se puede correr varias veces (upsert por nombre/email).
 // Uso: npm run prisma:seed -w @confluens/api
 // Los usuarios de prueba solo se cargan en una base local (ver cargaUsuariosDePrueba más abajo).
-import { MEDIOS_PAGO_INICIALES } from '@confluens/shared';
+import { hoyEnZonaEventos, MEDIOS_PAGO_INICIALES } from '@confluens/shared';
 
 import { esBaseLocal } from '../src/lib/base-local.js';
 import { hashearContrasena } from '../src/lib/contrasena.js';
@@ -93,7 +93,7 @@ const COFFEE_BREAKS: SeedServicio[] = [
   },
   {
     nombre: 'Coffee Intermedio',
-    descripcion: 'Café, tés, leche, jugo, agua con y sin gas + panificación base',
+    descripcion: 'Café, tés, leche, jugo, agua con y sin gas y panificación base',
     precio: 10500,
     porPersona: true,
   },
@@ -106,14 +106,14 @@ const COFFEE_BREAKS: SeedServicio[] = [
   {
     nombre: 'Coffee Especial',
     descripcion:
-      'Café, leche, jugo de naranja, aguas, criollos y medialunas + tés + confitería artesanal',
+      'Café, tés, leche, jugo de naranja, aguas, criollos, medialunas y confitería artesanal',
     precio: 14700,
     porPersona: true,
   },
   {
     nombre: 'Coffee César Carman',
     descripcion:
-      'Café, leche, jugo de naranja, aguas, criollos, medialunas, tés y confitería artesanal + gaseosas, chips en pan de la casa, ensalada de frutas',
+      'Café, tés, leche, jugo de naranja, aguas, gaseosas, criollos, medialunas, confitería artesanal, chips en pan de la casa y ensalada de frutas',
     precio: 15750,
     porPersona: true,
   },
@@ -201,7 +201,7 @@ const LUNCH_COCKTAIL: SeedServicio[] = [
   },
   {
     nombre: 'Lunch / Cocktail — Opción 6',
-    descripcion: `Lo de la opción 5 + cazuela de mariscos. ${BEBIDA_LUNCH}`,
+    descripcion: `Tartelets variados, sushi, grignoter, ceviche, tabla de fiambres ahumados, tabla de quesos especiales, pinchos de cerdo, carpaccio de salmón, brusquettas, cazuela de lomo, cazuela de mariscos, toc crema helada. ${BEBIDA_LUNCH}`,
     precio: 60700,
     porPersona: true,
   },
@@ -212,19 +212,19 @@ const BEBIDA_ALMUERZO = 'Bebida: gaseosas y aguas. Vinos, champagne y café se c
 const ALMUERZO_CENA: SeedServicio[] = [
   {
     nombre: 'Almuerzo / Cena — Opción 2',
-    descripcion: `Torre de tomates confitados con muzzarella · roll de pollo con mozzarella y morrones · pavlova. ${BEBIDA_ALMUERZO}`,
+    descripcion: `Torre de tomates confitados con muzzarella, roll de pollo con mozzarella y morrones, pavlova. ${BEBIDA_ALMUERZO}`,
     precio: 38900,
     porPersona: true,
   },
   {
     nombre: 'Almuerzo / Cena — Opción 3',
-    descripcion: `Tabla de fiambres serranos y quesos · ojo de bife en crocante con mousse de espárragos · pavlova. ${BEBIDA_ALMUERZO}`,
+    descripcion: `Tabla de fiambres serranos y quesos, ojo de bife en crocante con mousse de espárragos, pavlova. ${BEBIDA_ALMUERZO}`,
     precio: 51900,
     porPersona: true,
   },
   {
     nombre: 'Almuerzo / Cena — Opción 4',
-    descripcion: `Cuchara de mariscos, brusquetas de salmón ahumado, jabalí ahumado · sorrentinos de hongos y lomo César Carman · trifflé Martini helado. ${BEBIDA_ALMUERZO}`,
+    descripcion: `Cuchara de mariscos, brusquetas de salmón ahumado, jabalí ahumado, sorrentinos de hongos y lomo César Carman, trifflé Martini helado. ${BEBIDA_ALMUERZO}`,
     precio: 59500,
     porPersona: true,
   },
@@ -344,13 +344,12 @@ async function cargarMediosPago(): Promise<void> {
   }
 }
 
-// RN-13: la fila única de la configuración de precios, en 0%. La crea también la migración; acá
-// solo `create`, para no pisar el porcentaje que haya cargado el Responsable de Eventos.
+// RN-13 con tramos (HU-34): el primer tramo del incremento general, en 0% y sin fin. Lo crea también
+// la migración; acá solo si no hay ninguno, para no pisar los que haya cargado el personal.
 async function cargarConfiguracionPrecios(): Promise<void> {
-  await prisma.configuracionPrecios.upsert({
-    where: { id: 1 },
-    create: { id: 1, porcentajeMensual: '0' },
-    update: {},
+  if ((await prisma.tramoIncremento.count()) > 0) return;
+  await prisma.tramoIncremento.create({
+    data: { desde: new Date(`${hoyEnZonaEventos()}T00:00:00.000Z`), hasta: null, porcentaje: '0' },
   });
 }
 

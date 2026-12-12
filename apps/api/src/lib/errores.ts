@@ -37,8 +37,11 @@ export class ErrorApi extends Error {
     return new ErrorApi(401, CODIGOS_ERROR.NO_AUTENTICADO, mensaje);
   }
 
-  static noAutorizado(mensaje = 'No tenés permiso para esta acción'): ErrorApi {
-    return new ErrorApi(403, CODIGOS_ERROR.NO_AUTORIZADO, mensaje);
+  static noAutorizado(
+    mensaje = 'No tenés permiso para esta acción',
+    detalles?: DetalleError[],
+  ): ErrorApi {
+    return new ErrorApi(403, CODIGOS_ERROR.NO_AUTORIZADO, mensaje, detalles);
   }
 
   // H2 de la auditoría de seguridad: lo lanzan los limitadores de peticiones de

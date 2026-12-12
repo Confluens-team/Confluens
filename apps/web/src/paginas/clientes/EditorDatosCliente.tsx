@@ -1,21 +1,33 @@
 import {
   type ClienteConResumen,
+  type CodigoPais,
   esquemaModificarCliente,
   type ModificarCliente,
+  separarCelular,
 } from '@confluens/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Pencil } from 'lucide-react';
 import { useState } from 'react';
-import { type Resolver, useForm } from 'react-hook-form';
+import { type Resolver, useForm, useWatch } from 'react-hook-form';
 
+import { SelectorPais } from '@/components/SelectorPais';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useModificarCliente } from '@/hooks/use-clientes';
 import { ErrorApiCliente } from '@/lib/api';
 import { ariaDeCampo, idDeError } from '@/lib/campo-accesible';
+import { ayudaDelCelular, telefonoInternacional } from '@/lib/paises';
 
-type Campos = { nombre: string; apellido: string; telefono: string; correo: string };
+// El celular se edita como en el registro (A2 del Sprint 6): el país en el selector y el número
+// nacional en el campo. A la API viaja en formato internacional.
+type Campos = {
+  nombre: string;
+  apellido: string;
+  pais: CodigoPais;
+  telefono: string;
+  correo: string;
+};
 
 function Campo({
   id,
@@ -59,13 +71,24 @@ export function EditorDatosCliente({ cliente }: { cliente: ClienteConResumen }) 
   // El apellido pasa por un preprocess (vacío = null) y su tipo de entrada queda como unknown: el
   // formulario lo maneja como texto, así que se ajusta el tipo del resultado del resolver.
   type ResultadoResolver = ReturnType<Resolver<Campos, unknown, ModificarCliente>>;
-  const resolver: Resolver<Campos, unknown, ModificarCliente> = (valores, contexto, opciones) =>
+  const resolver: Resolver<Campos, unknown, ModificarCliente> = (
+    { pais, ...valores },
+    contexto,
+    opciones,
+  ) =>
     zodResolver(esquemaModificarCliente)(
-      correoEditable ? valores : { ...valores, correo: undefined },
+      {
+        ...valores,
+        telefono: telefonoInternacional(valores.telefono, pais),
+        correo: correoEditable ? valores.correo : undefined,
+      },
       contexto,
       {
         ...opciones,
-        names: opciones.names?.filter((campo) => correoEditable || campo !== 'correo'),
+        names: opciones.names?.filter(
+          (campo): campo is Exclude<keyof Campos, 'pais'> =>
+            campo !== 'pais' && (correoEditable || campo !== 'correo'),
+        ),
       },
     ) as unknown as ResultadoResolver;
 
@@ -73,15 +96,18 @@ export function EditorDatosCliente({ cliente }: { cliente: ClienteConResumen }) 
     register,
     handleSubmit,
     reset,
+    control,
     formState: { errors },
   } = useForm<Campos, unknown, ModificarCliente>({ resolver });
+  const pais = useWatch({ control, name: 'pais' });
 
   function abrir() {
     modificar.reset();
     reset({
       nombre: cliente.nombre,
       apellido: cliente.apellido ?? '',
-      telefono: cliente.telefono,
+      // Un teléfono viejo que no es un celular válido queda tal cual, para corregirlo.
+      ...(({ pais, numero }) => ({ pais, telefono: numero }))(separarCelular(cliente.telefono)),
       correo: cliente.correo,
     });
     setEditando(true);
@@ -137,14 +163,25 @@ export function EditorDatosCliente({ cliente }: { cliente: ClienteConResumen }) 
           {...register('apellido')}
         />
       </Campo>
-      <Campo id="cli-telefono" etiqueta="Celular (WhatsApp)" error={errors.telefono?.message}>
-        <Input
-          id="cli-telefono"
-          type="tel"
-          autoComplete="off"
-          {...ariaDeCampo('cli-telefono', errors.telefono?.message)}
-          {...register('telefono')}
-        />
+      <Campo
+        id="cli-telefono"
+        etiqueta="Celular (WhatsApp)"
+        error={errors.telefono?.message}
+        ayuda={pais ? ayudaDelCelular(pais) : undefined}
+      >
+        <div className="flex gap-2">
+          <SelectorPais valor={pais} {...register('pais')} />
+          <Input
+            id="cli-telefono"
+            type="tel"
+            inputMode="tel"
+            autoComplete="off"
+            placeholder={pais ? 'Número de celular' : undefined}
+            className="h-10"
+            {...ariaDeCampo('cli-telefono', errors.telefono?.message, 'cli-telefono-ayuda')}
+            {...register('telefono')}
+          />
+        </div>
       </Campo>
       <Campo
         id="cli-correo"

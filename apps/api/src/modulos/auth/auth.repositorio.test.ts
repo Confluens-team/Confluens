@@ -50,7 +50,8 @@ describe('auth.repositorio: crearUsuarioCliente', () => {
     // El teléfono que cargó el personal se reemplaza por el celular validado, el que usa wa.me.
     expect(tx.cliente.update).toHaveBeenCalledWith({
       where: { id: 3 },
-      data: { usuarioId: 7, telefono: '+5493515551234' },
+      // ADR 0015: el celular del registro todavía no está verificado.
+      data: { usuarioId: 7, telefono: '+5493515551234', celularVerificadoEn: null },
     });
     expect(tx.cliente.create).not.toHaveBeenCalled();
   });

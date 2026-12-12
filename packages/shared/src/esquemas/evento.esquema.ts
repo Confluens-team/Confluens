@@ -7,6 +7,7 @@ import {
   esquemaImporte,
   vacioComoAusente,
 } from './comunes.esquema.js';
+import { esquemaArmado } from './distribucion.esquema.js';
 import { esquemaEtiqueta } from './etiqueta.esquema.js';
 import {
   esquemaHoraEstimada,
@@ -110,7 +111,7 @@ export const esquemaDiaDeEvento = z.object({
     z.object({
       id: esquemaId,
       nombre: z.string(),
-      distribucion: z.object({ id: esquemaId, nombre: z.string() }).nullable(),
+      distribucion: esquemaArmado.nullable(),
     }),
   ),
 });
@@ -133,7 +134,7 @@ export const esquemaEventoAgenda = esquemaEvento.extend({
     z.object({
       id: esquemaId,
       nombre: z.string(),
-      distribucion: z.object({ id: esquemaId, nombre: z.string() }).nullable(),
+      distribucion: esquemaArmado.nullable(),
     }),
   ),
   // Los días del evento, en orden. Un evento de un solo día trae uno.

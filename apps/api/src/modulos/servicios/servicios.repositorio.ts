@@ -2,6 +2,11 @@ import type { CrearServicio, ModificarServicio } from '@confluens/shared';
 
 import { registrarAuditoria } from '../../lib/auditoria.js';
 import { prisma } from '../../lib/prisma.js';
+import { obtenerTramosIncremento } from '../presupuestos/presupuestos.repositorio.js';
+import {
+  cambioDeServicioRecalcula,
+  marcarPreciosDesactualizados,
+} from '../presupuestos/presupuestos.servicio.js';
 
 // Capa de acceso a datos del módulo. Separada del servicio para poder inyectar un fake en
 // servicios.servicio.test.ts (sin tocar Prisma) y para poder mockear el módulo entero en
@@ -14,6 +19,12 @@ export async function listarActivos() {
     where: { activo: true },
     orderBy: { nombre: 'asc' },
   });
+}
+
+// HU-35 del backlog: Servicios y precios muestra también los dados de baja, para reactivarlos. Mismo
+// orden que el de los activos.
+export async function listarTodos() {
+  return prisma.servicio.findMany({ orderBy: { nombre: 'asc' } });
 }
 
 // Catálogo del canal público (HU-07). Solo los activos, igual que el listado interno, y con un
@@ -83,13 +94,40 @@ export async function actualizarLanding(
   });
 }
 
-// HU-32 (Sprint 4): modifica los datos del catálogo. Las líneas de los presupuestos ya emitidos no
-// se tocan: guardan su propio precio congelado (RN-03), así que el precio nuevo solo lo toman los
-// presupuestos que se arman o se recalculan después.
+// HU-32 (Sprint 4): modifica los datos del catálogo. Si cambia el precio, el porcentaje propio
+// (HU-34) o si es tercerizado, en la misma transacción se marcan los presupuestos Estimado de eventos
+// EnConsulta que usan el servicio y quedaron con el precio anterior, para que el Responsable de
+// Eventos decida si los recalcula (Franco, 10/12/2026). Los Confirmado y los Expirado no se tocan.
 export async function modificar(id: number, datos: ModificarServicio) {
+  return prisma.$transaction(
+    async (tx) => {
+      const anterior = await tx.servicio.findUniqueOrThrow({ where: { id } });
+      const servicio = await tx.servicio.update({ where: { id }, data: datos });
+      await registrarAuditoria(tx, {
+        entidad: 'Servicio',
+        entidadId: id,
+        anterior,
+        nuevo: servicio,
+      });
+      if (cambioDeServicioRecalcula(anterior, servicio)) {
+        await marcarPreciosDesactualizados(await obtenerTramosIncremento(tx), tx, {
+          servicioId: id,
+        });
+      }
+      return servicio;
+    },
+    // Como el cambio de los tramos: el recálculo puede tocar muchos presupuestos.
+    { timeout: 30_000 },
+  );
+}
+
+// HU-35 del backlog: baja lógica o reactivación. Se audita en la misma transacción; la auditoría la
+// clasifica como baja cuando `activo` pasa a false (tipoDeAccion en shared). Las líneas de los
+// presupuestos no se tocan: guardan su propio precio (RN-03).
+export async function cambiarEstado(id: number, activo: boolean) {
   return prisma.$transaction(async (tx) => {
     const anterior = await tx.servicio.findUniqueOrThrow({ where: { id } });
-    const servicio = await tx.servicio.update({ where: { id }, data: datos });
+    const servicio = await tx.servicio.update({ where: { id }, data: { activo } });
     await registrarAuditoria(tx, {
       entidad: 'Servicio',
       entidadId: id,
@@ -102,10 +140,12 @@ export async function modificar(id: number, datos: ModificarServicio) {
 
 export type ServiciosRepositorio = {
   listarActivos: typeof listarActivos;
+  listarTodos: typeof listarTodos;
   listarPublicos: typeof listarPublicos;
   buscarPorNombre: typeof buscarPorNombre;
   buscarPorId: typeof buscarPorId;
   crear: typeof crear;
   actualizarLanding: typeof actualizarLanding;
   modificar: typeof modificar;
+  cambiarEstado: typeof cambiarEstado;
 };

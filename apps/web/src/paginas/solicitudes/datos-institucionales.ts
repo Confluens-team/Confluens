@@ -19,6 +19,23 @@ export const UBICACION = {
   mapaEmbedUrl: 'https://www.google.com/maps?q=Av.+Sabattini+459,+Córdoba,+Argentina&output=embed',
 } as const;
 
+// Datos de la empresa para el pie de la landing y la política de privacidad. La razón social, el
+// CUIT y el domicilio salen de las condiciones del presupuesto formal (CondicionesContratacion.tsx).
+export const EMPRESA = {
+  razonSocial: 'Los Abuelos Servicios Gastronómicos SRL',
+  cuit: '30-71535756-5',
+  domicilio: 'Av. Sabattini 459, Córdoba, Argentina',
+} as const;
+
+// Canal para que el cliente pida acceder, corregir o borrar sus datos (Ley 25.326, arts. 14 y 16):
+// un WhatsApp con el responsable de eventos (equipo, 09/12/2026).
+// PENDIENTE: el número y el email los tiene que confirmar el cliente. Mientras sean null, la
+// política de privacidad nombra el canal sin el dato y el pie no muestra contacto.
+export const CONTACTO: { whatsapp: string | null; email: string | null } = {
+  whatsapp: null,
+  email: null,
+};
+
 export const INSTAGRAM = {
   usuario: '@hoteldrcesarcarman',
   url: 'https://instagram.com/hoteldrcesarcarman',
@@ -53,7 +70,7 @@ export const CONDICIONES_DE_CONTRATACION = [
   {
     condicion: 'Precios',
     detalle:
-      'Los precios no incluyen IVA. En tu presupuesto vas a ver el subtotal, el IVA del 21% y el total final.',
+      'Los precios se muestran con IVA incluido y, debajo, el precio sin impuestos nacionales. En tu presupuesto vas a ver el subtotal, el IVA del 21% y el total final.',
   },
   {
     condicion: 'Seña',
@@ -72,7 +89,7 @@ export const CONDICIONES_DE_CONTRATACION = [
   {
     condicion: 'Cancelación',
     detalle:
-      'Podés cancelar hasta 48 horas antes del evento. Se cuentan horas corridas, incluidos fines de semana y feriados.',
+      'Podés cancelar hasta 48 horas hábiles antes del evento: no se cuentan fines de semana ni feriados.',
   },
   {
     condicion: 'Reintegro',

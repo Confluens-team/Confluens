@@ -1,7 +1,8 @@
 import { CalendarDays, ChevronLeft, ChevronRight, Clock } from 'lucide-react';
 import { Popover } from 'radix-ui';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 
+import { RuedaHora } from '@/components/RuedaHora';
 import { Button } from '@/components/ui/button';
 import {
   diaMaximoParaElegir,
@@ -17,8 +18,9 @@ import {
 import { cn } from '@/lib/utils';
 
 // Selectores de día y hora con el mismo diseño en toda la app: un calendario mensual y la hora en
-// formato de 12 horas con AM/PM (columnas de hora y minutos). Reemplazan a los <input type="date">,
-// "time" y "datetime-local", que cada navegador dibuja distinto.
+// 24 hs con una rueda como la de la alarma del celular (RuedaHora: columnas de horas y minutos que
+// se deslizan). Reemplazan a los <input type="date">, "time" y "datetime-local", que cada navegador
+// dibuja distinto (y algunos con AM/PM).
 //
 // - SelectorFechaHora: día y hora juntos, con el valor de un datetime-local ("YYYY-MM-DDTHH:mm" en
 //   la hora local), para que quien lo usa lo convierta a ISO igual que antes. Lo usa el horario
@@ -30,7 +32,6 @@ import { cn } from '@/lib/utils';
 // Sin dependencias nuevas: Popover de radix-ui (ya instalado) y la grilla del mes armada a mano.
 
 const DIAS_SEMANA = ['lu', 'ma', 'mi', 'ju', 'vi', 'sá', 'do'];
-const HORAS = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 // De a 5 minutos: un evento no arranca a las 21:07, y la columna queda corta.
 const MINUTOS = Array.from({ length: 12 }, (_, i) => i * 5);
 
@@ -51,9 +52,8 @@ const formateadorFecha = new Intl.DateTimeFormat('es-AR', {
 
 interface Borrador {
   dia: string; // YYYY-MM-DD, '' si todavía no se eligió
-  hora12: number; // 1..12
+  hora: number; // 0..23
   minuto: number;
-  pm: boolean;
 }
 
 const dosDigitos = (n: number) => n.toString().padStart(2, '0');
@@ -70,13 +70,12 @@ function aBorrador(valor: string, diaSugerido: string, horaSugerida: string): Bo
   const [h = 12, m = 0] = (hora || '12:00').split(':').map(Number);
   // Los minutos quedan como vienen aunque no sean de a 5 (una hora cargada antes con el input
   // nativo): así se muestran tal cual y abrir y aceptar no la cambia.
-  return { dia, hora12: h % 12 === 0 ? 12 : h % 12, minuto: m, pm: h >= 12 };
+  return { dia, hora: h % 24, minuto: m };
 }
 
-// "HH:mm" → "9:30 PM", como lo muestran los selectores.
-function texto12(hora: string): string {
-  const { hora12, minuto, pm } = aBorrador('', '', hora);
-  return `${hora12}:${dosDigitos(minuto)} ${pm ? 'PM' : 'AM'}`;
+// "HH:mm" → "21:30 hs", como lo muestran los selectores: siempre 24 hs, sin AM/PM.
+function textoHora(hora: string): string {
+  return `${aHora(aBorrador('', '', hora))} hs`;
 }
 
 // Si la hora cae en el rango, extremos incluidos. Un rango que da vuelta (desde > hasta) cruza la
@@ -87,8 +86,8 @@ function horaEnRango(hora: string, desde?: string, hasta?: string): boolean {
 }
 
 // "HH:mm" en 24 horas, como el valor de un <input type="time">.
-function aHora({ hora12, minuto, pm }: Pick<Borrador, 'hora12' | 'minuto' | 'pm'>): string {
-  return `${dosDigitos((hora12 % 12) + (pm ? 12 : 0))}:${dosDigitos(minuto)}`;
+function aHora({ hora, minuto }: Pick<Borrador, 'hora' | 'minuto'>): string {
+  return `${dosDigitos(hora)}:${dosDigitos(minuto)}`;
 }
 
 function aValor(borrador: Borrador): string {
@@ -97,7 +96,7 @@ function aValor(borrador: Borrador): string {
 
 function textoDelValor(valor: string): string {
   const [dia = '', hora = ''] = valor.split('T');
-  return `${formateadorFecha.format(deDiaISO(dia))} · ${texto12(hora)}`;
+  return `${formateadorFecha.format(deDiaISO(dia))} · ${textoHora(hora)}`;
 }
 
 // Las celdas del mes, de lunes a domingo; null en los huecos antes del día 1.
@@ -109,59 +108,6 @@ function celdasDelMes(anio: number, mes: number): (Date | null)[] {
     ...Array<null>(huecos).fill(null),
     ...Array.from({ length: dias }, (_, i) => new Date(anio, mes, i + 1)),
   ];
-}
-
-function ColumnaRueda({
-  etiqueta,
-  opciones,
-  elegida,
-  onElegir,
-  formato,
-}: {
-  etiqueta: string;
-  opciones: number[];
-  elegida: number;
-  onElegir: (valor: number) => void;
-  formato: (valor: number) => string;
-}) {
-  const refColumna = useRef<HTMLDivElement>(null);
-  const refElegida = useRef<HTMLButtonElement>(null);
-  // Al abrir, la opción elegida queda centrada, como en una rueda. Se mueve solo la columna:
-  // scrollIntoView también correría la página entera detrás del popover.
-  useEffect(() => {
-    const columna = refColumna.current;
-    const elegida = refElegida.current;
-    if (!columna || !elegida) return;
-    columna.scrollTop = elegida.offsetTop - (columna.clientHeight - elegida.offsetHeight) / 2;
-  }, []);
-
-  return (
-    <div
-      ref={refColumna}
-      role="listbox"
-      aria-label={etiqueta}
-      className="relative h-44 w-14 snap-y overflow-y-auto py-16 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-    >
-      {opciones.map((opcion) => (
-        <button
-          key={opcion}
-          ref={opcion === elegida ? refElegida : undefined}
-          type="button"
-          role="option"
-          aria-selected={opcion === elegida}
-          onClick={() => onElegir(opcion)}
-          className={cn(
-            'block h-9 w-full snap-center rounded-md text-center text-base tabular-nums transition-colors',
-            opcion === elegida
-              ? 'bg-dorado/20 font-semibold text-bordo'
-              : 'text-muted-foreground hover:text-foreground',
-          )}
-        >
-          {formato(opcion)}
-        </button>
-      ))}
-    </div>
-  );
 }
 
 // El botón que abre el popover: se ve como un Input, también deshabilitado (dentro de un
@@ -209,7 +155,9 @@ function Contenido({ children }: { children: React.ReactNode }) {
         align="start"
         sideOffset={6}
         collisionPadding={16}
-        className="z-50 rounded-xl bg-popover p-4 text-popover-foreground shadow-lg ring-1 ring-border"
+        // Si no entra ni arriba ni abajo del campo (un mes de 6 filas en una pantalla baja), el
+        // calendario se achica al alto disponible y se recorre adentro: así no queda un día afuera.
+        className="z-50 max-h-(--radix-popover-content-available-height) overflow-y-auto rounded-xl bg-popover p-4 text-popover-foreground shadow-lg ring-1 ring-border"
       >
         {children}
       </Popover.Content>
@@ -333,69 +281,29 @@ function Calendario({
   );
 }
 
-type HoraDelBorrador = Pick<Borrador, 'hora12' | 'minuto' | 'pm'>;
+type HoraDelBorrador = Pick<Borrador, 'hora' | 'minuto'>;
 
 function Reloj({
   hora,
   onCambiar,
+  onConfirmar,
   className,
 }: {
   hora: HoraDelBorrador;
   onCambiar: (cambio: Partial<HoraDelBorrador>) => void;
+  onConfirmar?: () => void;
   className?: string;
 }) {
   return (
     <div className={cn('flex flex-col', className)}>
-      <span className="mb-2 text-xs text-muted-foreground">Seleccionar hora</span>
-      <div className="flex items-center gap-2">
-        <span className="rounded-lg bg-muted px-3 py-1.5 text-3xl tabular-nums">
-          {dosDigitos(hora.hora12)}
-        </span>
-        <span className="text-2xl">:</span>
-        <span className="rounded-lg bg-muted px-3 py-1.5 text-3xl tabular-nums">
-          {dosDigitos(hora.minuto)}
-        </span>
-        <div className="ml-1 flex flex-col overflow-hidden rounded-lg ring-1 ring-border">
-          {(['AM', 'PM'] as const).map((sufijo) => {
-            const activo = (sufijo === 'PM') === hora.pm;
-            return (
-              <button
-                key={sufijo}
-                type="button"
-                aria-pressed={activo}
-                onClick={() => onCambiar({ pm: sufijo === 'PM' })}
-                className={cn(
-                  'px-2.5 py-1 text-xs font-medium transition-colors',
-                  activo ? 'bg-bordo/10 text-bordo' : 'text-muted-foreground hover:bg-muted',
-                )}
-              >
-                {sufijo}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-      <div className="mt-2 flex justify-center gap-2">
-        <ColumnaRueda
-          etiqueta="Hora"
-          opciones={HORAS}
-          elegida={hora.hora12}
-          onElegir={(hora12) => onCambiar({ hora12 })}
-          formato={String}
-        />
-        <ColumnaRueda
-          etiqueta="Minutos"
-          // Una hora cargada con minutos sueltos (21:07) suma su minuto a la columna.
-          opciones={
-            MINUTOS.includes(hora.minuto)
-              ? MINUTOS
-              : [...MINUTOS, hora.minuto].sort((a, b) => a - b)
-          }
-          elegida={hora.minuto}
-          onElegir={(minuto) => onCambiar({ minuto })}
-          formato={dosDigitos}
-        />
-      </div>
+      <span className="mb-2 text-xs text-muted-foreground">Seleccionar hora (24 hs)</span>
+      <RuedaHora
+        hora={hora.hora}
+        minuto={hora.minuto}
+        minutos={MINUTOS}
+        onCambiar={onCambiar}
+        onConfirmar={onConfirmar}
+      />
     </div>
   );
 }
@@ -567,6 +475,14 @@ interface SelectorRangoFechasProps {
   // día», al pasar el mouse se pintan los días entre el inicio y el puntero. Sin esto, el selector
   // funciona como siempre (el panel del personal).
   conModo?: boolean;
+  // Avisa el cambio recién cuando termina la elección: el segundo clic, o cerrar el calendario con
+  // un solo día elegido. Sin esto, el primer clic ya avisa un evento de un día. Lo usa el editor de
+  // consultas (pruebas manuales, 08/12/2026): ese aviso intermedio vaciaba los días al mover una
+  // franja de varios días a otras fechas.
+  avisarAlTerminar?: boolean;
+  // Con `conModo`, los textos de ayuda hablan «del evento» y no «de tu evento»: el editor de
+  // consultas del personal (11/12/2026).
+  paraElPersonal?: boolean;
 }
 
 const OPCIONES_DE_MODO: { valor: ModoDeRango; texto: string }[] = [
@@ -590,7 +506,10 @@ export function SelectorRangoFechas({
   className,
   'aria-invalid': ariaInvalid,
   conModo = false,
+  avisarAlTerminar = false,
+  paraElPersonal = false,
 }: SelectorRangoFechasProps) {
+  const delEvento = paraElPersonal ? 'del evento' : 'de tu evento';
   const [abierto, setAbierto] = useState(false);
   const [estado, setEstado] = useState<EstadoDeRango>(() => estadoInicialDeRango(inicio, fin));
   const [mesVisible, setMesVisible] = useState(() => new Date());
@@ -598,6 +517,8 @@ export function SelectorRangoFechas({
   const [diaBajoMouse, setDiaBajoMouse] = useState<string | null>(null);
 
   function abrir(abrir: boolean) {
+    // Se cerró con un solo clic: queda un evento de un día, que todavía no se había avisado.
+    if (!abrir && avisarAlTerminar && estado.esperandoFin) onChange(estado.inicio, estado.fin);
     if (abrir) {
       setEstado(estadoInicialDeRango(inicio, fin));
       setMesVisible(mesDe(inicio || diaMinimo || diaISO(new Date())));
@@ -618,7 +539,7 @@ export function SelectorRangoFechas({
     const siguiente = conModo ? elegirDiaEnModo(estado, dia, modo) : elegirDia(estado, dia);
     setEstado(siguiente);
     // El primer clic ya deja un evento de un día; el segundo completa la franja y cierra.
-    onChange(siguiente.inicio, siguiente.fin);
+    if (!avisarAlTerminar || !siguiente.esperandoFin) onChange(siguiente.inicio, siguiente.fin);
     if (!siguiente.esperandoFin) setAbierto(false);
   }
 
@@ -677,13 +598,13 @@ export function SelectorRangoFechas({
         />
         <p className="mt-3 max-w-64 text-xs text-muted-foreground" aria-live="polite">
           {conModo && modo === 'uno'
-            ? 'Tocá el día de tu evento.'
+            ? `Tocá el día ${delEvento}.`
             : estado.esperandoFin
               ? conModo
                 ? 'Ahora tocá el último día. El evento puede durar hasta 32 días.'
                 : 'Elegí el último día del evento, o tocá el mismo día si dura uno solo. El evento puede durar hasta 32 días.'
               : conModo
-                ? 'Tocá el primer día de tu evento.'
+                ? `Tocá el primer día ${delEvento}.`
                 : 'Tocá el primer día. Si tu evento dura varios, después tocá el último.'}
         </p>
       </Contenido>
@@ -744,7 +665,7 @@ export function SelectorHora({
     <Popover.Root open={abierto} onOpenChange={abrir}>
       <Disparador
         id={id}
-        texto={value ? texto12(value) : placeholder}
+        texto={value ? textoHora(value) : placeholder}
         vacio={!value}
         className={className}
         icono={Clock}
@@ -752,7 +673,12 @@ export function SelectorHora({
         ariaInvalid={ariaInvalid}
       />
       <Contenido>
-        <Reloj hora={borrador} onCambiar={(cambio) => setBorrador((b) => ({ ...b, ...cambio }))} />
+        <Reloj
+          hora={borrador}
+          onCambiar={(cambio) => setBorrador((b) => ({ ...b, ...cambio }))}
+          onConfirmar={dentroDelRango ? aceptar : undefined}
+          className="w-56"
+        />
         {conRango && (
           <p
             className={cn(
@@ -761,10 +687,10 @@ export function SelectorHora({
             )}
           >
             {horaMinima && horaMaxima
-              ? `Entre las ${texto12(horaMinima)} y las ${texto12(horaMaxima)}`
+              ? `Entre las ${aHora(aBorrador('', '', horaMinima))} y las ${textoHora(horaMaxima)}`
               : horaMinima
-                ? `Desde las ${texto12(horaMinima)}`
-                : `Hasta las ${texto12(horaMaxima!)}`}
+                ? `Desde las ${textoHora(horaMinima)}`
+                : `Hasta las ${textoHora(horaMaxima!)}`}
           </p>
         )}
         <Botones

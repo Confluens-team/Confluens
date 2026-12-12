@@ -10,6 +10,7 @@ import { esquemaCantidadPersonas, esquemaFecha, esquemaId } from './comunes.esqu
 import { esquemaEvento } from './evento.esquema.js';
 import { esquemaLineaPresupuesto, esquemaModalidadServicio } from './linea-presupuesto.esquema.js';
 import { esquemaPresupuesto } from './presupuesto.esquema.js';
+import { esquemaCelular } from './telefono.esquema.js';
 import {
   esquemaComentariosCliente,
   esquemaHoraEstimada,
@@ -95,7 +96,9 @@ export const esquemaCrearPresupuesto = z
     // Cuando cotiza un CLIENTE se ignoran y se usa la ficha de su sesión (A1 de la auditoría).
     // Topes de largo: M1 de la auditoría de seguridad, igual que esquemaCrearSolicitud.
     nombre: z.string().min(1).max(100),
-    telefono: z.string().min(1).max(30),
+    // Sprint 6 (A2): cuando cotiza el personal para un cliente nuevo, el celular se valida y se
+    // guarda en E.164 como en el registro (telefono.esquema.ts).
+    telefono: esquemaCelular,
     correo: z.email().max(254),
     // Los días del evento, en orden y seguidos. Excluye a los campos sueltos de un día.
     dias: z.array(esquemaDiaCotizado).min(1).max(MAXIMO_DE_DIAS_DE_UN_EVENTO).optional(),

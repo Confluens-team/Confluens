@@ -8,10 +8,15 @@ import {
   esquemaId,
   esquemaImporte,
 } from './comunes.esquema.js';
+import { esquemaArmado, esquemaDistribucionOtra } from './distribucion.esquema.js';
 import { esquemaEtiqueta } from './etiqueta.esquema.js';
 import { esquemaEstadoEvento } from './evento.esquema.js';
 import { exigirDiasSeguidos } from './crear-presupuesto.esquema.js';
-import { esquemaLineaPresupuesto, esquemaModalidadServicio } from './linea-presupuesto.esquema.js';
+import {
+  esquemaLineaPresupuesto,
+  esquemaModalidadServicio,
+  esquemaObservacionLinea,
+} from './linea-presupuesto.esquema.js';
 import { esquemaEstadoPresupuesto } from './presupuesto.esquema.js';
 import {
   esquemaHoraEstimada,
@@ -31,6 +36,28 @@ export type TipoLinea = z.infer<typeof esquemaTipoLinea>;
 // editarla (HU-12). Importes sin IVA (RN-05). `tipoJornada` es la que eligió el cliente o, en los
 // eventos anteriores a ADR 0008, la de la línea del salón. Una consulta social puede no tener salón
 // y, hasta que el personal arma su presupuesto, tampoco vencimiento (`venceEn` null).
+// Una línea del aviso de reenvío: su subtotal en el PDF que tiene el cliente y el de ahora. `antes`
+// null: no estaba en el PDF; `ahora` null: ya no está.
+export const esquemaLineaCambiada = z.object({
+  descripcion: z.string(),
+  antes: esquemaImporte.nullable(),
+  ahora: esquemaImporte.nullable(),
+});
+export type LineaCambiada = z.infer<typeof esquemaLineaCambiada>;
+
+// Una línea del comparativo de precios (Franco, 10/12/2026): el precio con el que quedó el
+// presupuesto y el de hoy. `precio*` es el unitario, con el recargo de la modalidad (RN-11).
+export const esquemaLineaARecalcular = z.object({
+  diaId: esquemaId,
+  descripcion: z.string(),
+  cantidad: z.number().int(),
+  precioAnterior: esquemaImporte,
+  precioNuevo: esquemaImporte,
+  subtotalAnterior: esquemaImporte,
+  subtotalNuevo: esquemaImporte,
+});
+export type LineaARecalcular = z.infer<typeof esquemaLineaARecalcular>;
+
 export const esquemaConsultaDetallada = z.object({
   id: esquemaId,
   estado: esquemaEstadoPresupuesto,
@@ -42,6 +69,29 @@ export const esquemaConsultaDetallada = z.object({
   // Seguimiento con el cliente: aviso de recepción por WhatsApp y envío formal del PDF. Null: no.
   avisoRecepcionEn: esquemaFechaHora.nullable(),
   envioFormalEn: esquemaFechaHora.nullable(),
+  // Un recálculo automático (precio de lista, porcentaje o tramos) cambió el total después de
+  // mandar el PDF (Franco, 01/12/2026): cuándo fue el último, el total que tiene el cliente (null si
+  // no se encuentra en la auditoría) y cada línea que cambió desde el PDF, aunque hayan sido varios
+  // cambios. Null: nada que reenviar. Se borra al volver a mandar el PDF.
+  cambioTrasEnvio: z
+    .object({
+      en: esquemaFechaHora,
+      totalEnviado: esquemaImporte.nullable(),
+      lineas: z.array(esquemaLineaCambiada),
+    })
+    .nullable(),
+  // Un cambio del catálogo dejó el presupuesto con los precios anteriores (Franco, 10/12/2026):
+  // desde cuándo, el total sin IVA de ahora y el que tendría con los precios de hoy, y cada línea
+  // que cambiaría. Solo en un Estimado de un evento EnConsulta: con la seña los precios no cambian.
+  // Null: los precios están al día o el Responsable de Eventos decidió mantenerlos.
+  preciosDesactualizados: z
+    .object({
+      desde: esquemaFechaHora,
+      totalActual: esquemaImporte,
+      totalNuevo: esquemaImporte,
+      lineas: z.array(esquemaLineaARecalcular),
+    })
+    .nullable(),
   evento: z.object({
     id: esquemaId,
     estado: esquemaEstadoEvento,
@@ -93,7 +143,7 @@ export const esquemaConsultaDetallada = z.object({
             id: esquemaId,
             nombre: z.string(),
             capacidadMaxima: z.number().int(),
-            distribucion: z.object({ id: esquemaId, nombre: z.string() }).nullable(),
+            distribucion: esquemaArmado.nullable(),
           }),
         ),
       }),
@@ -107,7 +157,7 @@ export const esquemaConsultaDetallada = z.object({
       nombre: z.string(),
       capacidadMaxima: z.number().int(),
       // La que tiene armada en este evento; null hasta que se agenda.
-      distribucion: z.object({ id: esquemaId, nombre: z.string() }).nullable(),
+      distribucion: esquemaArmado.nullable(),
     }),
   ),
   lineas: z.array(
@@ -126,10 +176,21 @@ export type ConsultaDetallada = z.infer<typeof esquemaConsultaDetallada>;
 // Un salón del evento. Como en los servicios, sin `precioUnitario` conserva el precio congelado
 // si el salón ya estaba, o toma el vigente según la jornada si es nuevo; con él es un ajuste
 // comercial (RN-03). Reemplaza al par salonId + precioSalon de cuando el evento tenía un salón.
-export const esquemaSalonModificado = z.object({
-  salonId: esquemaId,
-  precioUnitario: esquemaImporte.optional(),
-});
+export const esquemaSalonModificado = z
+  .object({
+    salonId: esquemaId,
+    precioUnitario: esquemaImporte.optional(),
+    // La distribución del salón ese día (pruebas manuales, 08/12/2026): en una consulta se guarda día
+    // por día, sin esperar a que estén las de todos los días. Sin el campo se mantiene la que tenía.
+    distribucionId: esquemaId.optional(),
+    // «Otro» (Franco, 10/12/2026): un armado escrito a mano en lugar de una distribución del salón.
+    // Reemplaza a la que tenía; con `distribucionId` a la vez no se acepta.
+    distribucionOtra: esquemaDistribucionOtra.optional(),
+  })
+  .refine((s) => s.distribucionId === undefined || s.distribucionOtra === undefined, {
+    path: ['distribucionOtra'],
+    message: 'Elegí una distribución del salón o escribí otra, no las dos',
+  });
 export type SalonModificado = z.infer<typeof esquemaSalonModificado>;
 
 // Un servicio del presupuesto modificado. Sin `precioUnitario` conserva el precio congelado si ya
@@ -148,12 +209,14 @@ export const esquemaServicioModificado = z.object({
 });
 export type ServicioModificado = z.infer<typeof esquemaServicioModificado>;
 
-// Un adicional que no está en el catálogo: el personal escribe qué es y cuánto cuesta (sin IVA).
+// Un servicio propio del evento (HU-51), que no está en el catálogo: el personal escribe qué es,
+// cuánto cuesta (sin IVA; puede ser $0, una cortesía de la casa) y, opcional, una observación.
 export const esquemaAdicional = z.object({
   descripcion: z.string().trim().min(1).max(120),
   cantidad: z.number().int().positive(),
   precioUnitario: esquemaImporte,
   horaEstimada: esquemaHoraEstimada.optional(),
+  observacion: esquemaObservacionLinea,
 });
 export type Adicional = z.infer<typeof esquemaAdicional>;
 
@@ -167,6 +230,12 @@ const MENSAJE_SERVICIO_REPETIDO = 'Un servicio no puede aparecer dos veces con l
 // Un día del presupuesto modificado (HU-50): el estado completo de ese día, con sus propios salones,
 // servicios y adicionales. Lo que cambia de un día a otro (salones, personas, jornada, servicios) se
 // carga acá; lo que es de todo el evento (tipo, horas estimadas) queda afuera.
+// Cómo viene un extremo del horario de un día: los dos tienen que venir igual.
+function formaDelHorario(valor: string | null | undefined): 'falta' | 'borra' | 'hora' {
+  if (valor === undefined) return 'falta';
+  return valor === null ? 'borra' : 'hora';
+}
+
 export const esquemaDiaModificado = z.object({
   fecha: esquemaFecha,
   cantidadPersonas: esquemaCantidadPersonas,
@@ -185,10 +254,12 @@ export const esquemaDiaModificado = z.object({
   adicionales: z.array(esquemaAdicional).default([]),
   // El horario que se está editando para el día (19/11/2026): opcional, y los dos juntos. La hora de
   // cada servicio se controla contra este y no contra el guardado, así que se puede ampliar el horario
-  // y agregar un servicio en la hora nueva en el mismo guardado. Se guarda en un día que ya tenía
-  // horario (o en un evento reservado); a uno sin horario se lo da el agendar.
-  inicio: esquemaFechaHora.optional(),
-  fin: esquemaFechaHora.optional(),
+  // y agregar un servicio en la hora nueva en el mismo guardado. Se guarda siempre, día por día
+  // (pruebas manuales, 08/12/2026): antes un día sin horario esperaba a que se agendaran todos.
+  // Sin los campos se mantiene el guardado; null en los dos lo borra (Franco, 10/12/2026), y solo en
+  // una consulta: un evento confirmado necesita el horario de cada día.
+  inicio: esquemaFechaHora.nullable().optional(),
+  fin: esquemaFechaHora.nullable().optional(),
 });
 export type DiaModificado = z.infer<typeof esquemaDiaModificado>;
 
@@ -254,10 +325,10 @@ export const esquemaModificarPresupuesto = z
       }
       exigirDiasSeguidos(datos.dias, ctx);
       datos.dias.forEach((dia, i) => {
-        if ((dia.inicio === undefined) !== (dia.fin === undefined)) {
+        if (formaDelHorario(dia.inicio) !== formaDelHorario(dia.fin)) {
           ctx.addIssue({
             code: 'custom',
-            path: ['dias', i, dia.inicio === undefined ? 'inicio' : 'fin'],
+            path: ['dias', i, typeof dia.inicio === 'string' ? 'fin' : 'inicio'],
             message: 'El horario del día va con el inicio y el fin',
           });
         } else if (dia.inicio && dia.fin && new Date(dia.fin) <= new Date(dia.inicio)) {

@@ -7,7 +7,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { apiFetch } from '@/lib/api';
 
-// RN-13: el porcentaje de incremento mensual con el que el cotizador y el editor del presupuesto
+// RN-13 con tramos (HU-34): los tramos del incremento mensual con los que el cotizador y el editor del presupuesto
 // proyectan los precios a la fecha del evento, igual que la API.
 export function useConfiguracionPrecios() {
   return useQuery({
@@ -36,9 +36,12 @@ export function useGuardarConfiguracionPrecios() {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['configuracion-precios'] });
-      // HU-54: el porcentaje nuevo recalcula los presupuestos en consulta (listado y detalle).
+      // El porcentaje nuevo avisa a las consultas que quedaron con los precios anteriores (Franco,
+      // 10/12/2026): el listado y el detalle lo muestran.
       void queryClient.invalidateQueries({ queryKey: ['presupuestos'] });
       void queryClient.invalidateQueries({ queryKey: ['eventos'] });
+      // HU-34: los servicios que pasaron al porcentaje general.
+      void queryClient.invalidateQueries({ queryKey: ['servicios'] });
     },
   });
 }

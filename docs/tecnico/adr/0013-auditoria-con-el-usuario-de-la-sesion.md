@@ -116,7 +116,7 @@ modificaciones dejaba afuera las filas que no tienen ese campo.
 - `GET /auditoria/resumen`: indicadores de los últimos días y «para revisar».
 - `GET /auditoria/evento/:id`: el evento con sus presupuestos, pagos y solicitud, buscados por sus
   ids, porque esos cambios no llevan el id del evento.
-- `GET /auditoria/exportar`: CSV con los filtros del registro, hasta 5000 filas.
+- `GET /auditoria/exportar`: Excel (.xlsx, antes CSV) con los filtros del registro, hasta 5000 filas.
 
 `GET /auditoria` suma los filtros por tipo, sensibles, pendientes, registro puntual y búsqueda, y
 devuelve los conteos por tipo para las pestañas.

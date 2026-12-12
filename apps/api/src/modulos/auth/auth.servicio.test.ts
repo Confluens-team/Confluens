@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { Usuario } from '../../generated/prisma/client.js';
+import type { Usuario as UsuarioPrisma } from '../../generated/prisma/client.js';
+
+// Como lo devuelve el repositorio: con la ficha del cliente para saber si verificó el celular.
+type Usuario = UsuarioPrisma & { cliente: { celularVerificadoEn: Date | null } | null };
 import { compararContrasena, hashearContrasena } from '../../lib/contrasena.js';
 import type { Correo } from '../../lib/correo.js';
 import { firmarToken, verificarToken } from '../../lib/jwt.js';
@@ -28,6 +31,7 @@ describe('auth.servicio: iniciarSesion', () => {
         id: 1,
         email: 'ge@confluens.test',
         hashContrasena: hash,
+        cliente: null,
         versionSesion: 0,
         ultimaActividad: null,
 
@@ -55,6 +59,7 @@ describe('auth.servicio: iniciarSesion', () => {
         id: 1,
         email: 'ge@confluens.test',
         hashContrasena: hash,
+        cliente: null,
         versionSesion: 0,
         ultimaActividad: null,
 
@@ -89,6 +94,7 @@ describe('auth.servicio: restablecer la contraseña', () => {
       id: 7,
       email: 'ana@empresa.com',
       hashContrasena: await hashearContrasena('vieja-123'),
+      cliente: null,
       versionSesion: 0,
       ultimaActividad: null,
 
@@ -144,8 +150,18 @@ describe('auth.servicio: restablecer la contraseña', () => {
       repositorio,
     );
 
-    expect(resultado.sesion).toEqual({ id: 7, email: 'ana@empresa.com', rol: 'CLIENTE' });
-    expect(verificarToken(resultado.token)).toEqual(resultado.sesion);
+    expect(resultado.sesion).toEqual({
+      id: 7,
+      email: 'ana@empresa.com',
+      rol: 'CLIENTE',
+      celularVerificado: false,
+    });
+    // El estado del celular no viaja en el token (ADR 0015): se lee de la base en cada pedido.
+    expect(verificarToken(resultado.token)).toEqual({
+      id: 7,
+      email: 'ana@empresa.com',
+      rol: 'CLIENTE',
+    });
     expect(await compararContrasena('nueva-456', usuario.hashContrasena)).toBe(true);
   });
 

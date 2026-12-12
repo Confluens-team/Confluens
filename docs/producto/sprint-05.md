@@ -2,13 +2,20 @@
 
 Del 06/11/2026 al 20/11/2026 · Scrum Master: Facundo Andrés Pfening · Release 3 «Gestión y control»
 
-> **Estado al 14/11/2026: todo el alcance propuesto está construido en `sprint-05`, y también HU-50
-> (evento de varios días), que entró después.** La propuesta
+> **Numeración.** Este archivo usa el código del backlog (`backlog.md`). El `Seguimiento del Proyecto` y la
+> Definición del Producto numeran estas historias de otra forma; la correspondencia está en `backlog.md`,
+> «Correspondencia con el Seguimiento y la Definición del Producto».
+
+> **Sprint cerrado el 20/11/2026.** Todo el alcance propuesto está construido, y también HU-50
+> (evento de varios días), que entró después. `sprint-05` se integró en `develop` el 14/11/2026 (PR
+> #147) y `develop` pasó a `main` el 19/11/2026 (PR #155): el sprint está en producción, con sus
+> nueve migraciones aplicadas en Neon el mismo 19/11. Lo que queda no es código: ver «Pendiente del
+> sprint». La propuesta
 > se armó el 06/11/2026 a pedido del PO a partir de la tabla de distribución por sprint del
 > `Seguimiento del Proyecto` (sección 2.8), de `backlog.md` y de lo que ya existe en el código. El
 > 12/11/2026 se revisó cada historia contra el código de la rama y se actualizó la columna
-> «Situación hoy»; el 14/11/2026 se sumó HU-50 y lo que cambió desde entonces. Lo que sigue
-> pendiente no es código: ver «Pendiente del sprint». Hasta entonces este
+> «Situación hoy»; el 14/11/2026 se sumó HU-50, y el 20/11/2026 lo que entró a `develop` del 14 al
+> 19/11 (ver «Después de integrar la rama»). Este
 > archivo usa los **códigos de `backlog.md`** («HU-25 del backlog» es la auditoría, no la HU-25 del
 > Sprint 4).
 >
@@ -22,7 +29,7 @@ Del 06/11/2026 al 20/11/2026 · Scrum Master: Facundo Andrés Pfening · Release
 > - **Entró** HU-56 (permisos por rol), que se proponía como candidata si sobraba lugar: ya está
 >   construida (PR #122).
 > - **Entró** HU-50 (evento de varios días), que no tenía lugar en ningún sprint: el PO la definió el
->   12/11/2026 y ya está construida (PR #141 a #144). HU-51 y HU-52 y dos historias que salieron del
+>   12/11/2026 y está construida (PR #141 a #144, y #150 a #153 después de integrar la rama). HU-51 y HU-52 y dos historias que salieron del
 >   Sprint 4 (HU-18 y HU-22) siguen sin lugar en ningún sprint. Ver «Lo que no entra».
 
 Objetivo: que el sistema aplique las reglas acordadas con el cliente el 05/11/2026 que siguen
@@ -36,32 +43,44 @@ administrar al personal.
 `develop` y `main` quedan como están para la exposición, y el sprint entra recién después.
 
 - `sprint-05` salió de `develop` con todo el Sprint 4 y HU-53.
-- Cada historia sale de `sprint-05` y vuelve a `sprint-05` por pull request, con la plantilla, CI en
+- Cada historia salió de `sprint-05` y volvió a `sprint-05` por pull request, con la plantilla, CI en
   verde y la revisión de otro integrante: lo mismo que pide `AGENTS.md` §3, cambiando `develop` por
   `sprint-05`. El CI corre en cualquier pull request, también los que van a `sprint-05`.
-- Después de la exposición, `sprint-05` entra a `develop` por un pull request (merge commit, como
-  siempre). Al 14/11/2026 `sprint-05` lleva 97 commits que `develop` no tiene y `develop` no tiene
-  ninguno que le falte a `sprint-05`, así que ese pull request entra sin conflictos. Trae migraciones
-  nuevas (HU-50, las observaciones por día y la última actividad del personal): hay que aplicarlas en cada base donde corra `develop`,
-  probando primero en una copia de la demo con `DATABASE_URL` y `DIRECT_URL` forzadas.
-- Si a `develop` le llega un arreglo urgente antes de eso, se mergea `develop` en `sprint-05` para
-  no divergir.
 - **Protección:** del 07/11/2026 al 12/11/2026 la rama tuvo su propio ruleset de GitHub, «Flujo
   equipos: proteger sprint-05» (pull request con 1 aprobación, solo merge commit, los cinco checks
   del CI y sin borrado ni push forzado). **El PO lo eliminó el 12/11/2026**, por considerarlo muy
-  tosco. Desde entonces `sprint-05` no tiene protección en GitHub: se puede pushear
-  directo y no hay checks obligatorios. El ruleset de `develop` y `main` no se tocó.
-- **Al mergear `sprint-05` a `develop`, queda borrar la rama**, en GitHub o con
-  `git push origin --delete sprint-05`. Ya no hay ruleset que borrar antes.
+  tosco. El ruleset de `develop` y `main` no se tocó.
 - `develop` se mergeó en `sprint-05` el 12/11/2026 para no divergir. Al integrar las dos
   implementaciones de HU-54 (la de `sprint-05` del 06/11 y la de `develop` del 09/11) el PO
   decidió **conservar la de `sprint-05` y sumarle lo de `develop`**; ver HU-54 y HU-55 más abajo.
+- **Integración (14/11/2026).** El PO adelantó el pase: `sprint-05` entró a `develop` por el PR #147
+  (merge commit, sin conflictos: 101 commits que `develop` no tenía y ninguno al revés) y la rama se
+  borró. Desde entonces las historias vuelven a salir de `develop` y volver a `develop`, como dice
+  `AGENTS.md` §3.
+- **Pase a producción (19/11/2026).** `develop` pasó a `main` por el PR #155. Antes hizo falta el PR
+  #156, que trae `main` a `develop` sin cambios de código: la regla de `main` exige la rama al día y a
+  `develop` le faltaban los merge commits de los pases anteriores. Las nueve migraciones nuevas se
+  probaron antes en una rama de Neon creada desde producción (`prueba-migraciones-sprint-5`: los 47
+  eventos quedaron con su día, con la misma fecha y horario) y el build de Render las aplicó en
+  producción el 19/11/2026:
+
+  | Migración | Qué hace |
+  |---|---|
+  | `20261107120000_usuario_activo` | `Usuario.activo` (baja lógica del personal, HU-31) |
+  | `20261107180000_auditoria` | `audit_log.campos` y el trigger de inmutabilidad (HU-25) |
+  | `20261112120000_evento_observaciones` | `Evento.observaciones` (sin uso desde la siguiente) |
+  | `20261113120000_evento_varios_dias` | Tabla `EventoDia`; pasa cada evento a un día y cambia triggers y restricciones (HU-50) |
+  | `20261113150000_observaciones_por_dia` | `EventoDia.observaciones` |
+  | `20261114120000_usuario_ultima_actividad` | `Usuario.ultimaActividad` (estado de conexión) |
+  | `20261115120000_evento_dia_horario_estimado` | Horario estimado de cada día (S-16) |
+  | `20261115150000_evento_comentarios_cliente` | `Evento.comentariosCliente` |
+  | `20261115180000_revision_auditoria` | Tabla `RevisionAuditoria` (auditoría para Gerencia) |
 
 ## Alcance propuesto
 
 | Backlog | Título | Actor | SP | Situación hoy |
 |---|---|---|---|---|
-| HU-25 | Registrar el usuario y la fecha de cada modificación (auditoría) | SYS | 8 | Construida (PR #118): mecanismo común, consulta para el GG y el ADM y pestaña Auditoría (ADR 0013) |
+| HU-25 | Registrar el usuario y la fecha de cada modificación (auditoría) | SYS | 8 | Construida (PR #118): mecanismo común, consulta para el GG y el ADM y pestaña Auditoría (ADR 0013). Con la auditoría para Gerencia (PR #151): Resumen, Registro, cambios sensibles con revisión del GG e Historial en la consulta y el evento |
 | HU-54 | Recalcular el presupuesto automáticamente | SYS | 5 | Construida (PR #113). El cambio de fecha también marca en pantalla los precios que cambiaron y pide confirmarlos al guardar (de `develop`, 09/11/2026) |
 | HU-55 | Cobrar la seña de un presupuesto vencido | RF | 5 | Construida (PR #112). El panel también deja registrar pagos con la consulta vencida |
 | HU-30 | Modificar un usuario | GG / ADM | 3 | Construida (PR #114): modificar el rol y cambiar la contraseña, también desde Mi cuenta |
@@ -70,7 +89,7 @@ administrar al personal.
 | — | Enviar correo de confirmación de consulta | SYS | a estimar | Construido (PR #121 y siguientes): confirmación breve, sin resumen ni PDF adjunto (PO, 07/11/2026); no necesitó dependencia nueva. Sin dominio (S-11) solo llega al dueño de la cuenta de Resend |
 | HU-56 | Restringir el panel interno según el rol | todos | 8 | Construida (PR #122): matriz de permisos por rol, restricciones en la API y secciones de Configuración según el rol |
 | — | Estado de conexión del personal (luz en Personal) | GG / ADM | a estimar | Construido (PO, 14/11/2026): En línea, Ausente o Sin sesión según la última actividad (5 minutos), solo para el GG y el ADM; `Usuario.ultimaActividad`, sin latido |
-| HU-50 | Reservar un evento de varios días | RE | a estimar | Construida en cuatro partes (PR #141 a #144) y con las correcciones del PO del 13/11/2026 (ver «HU-50 del backlog»). Queda abierto `S-16` (hora estimada por día) |
+| HU-50 | Reservar un evento de varios días | RE | a estimar | Construida en cuatro partes (PR #141 a #144) y con las correcciones del PO del 13/11/2026 (ver «HU-50 del backlog»). Después: cotizador con tarjetas por día y horario por día, que cierra `S-16` (PR #150), panel con cinta de días (PR #151 y #152) y horario de cada día en el pedido de modificación (PR #153) |
 | — | Cerrar sesión | todos | — | Cubierta con tests (PR #116) |
 | — | Cambiar contraseña | todos | — | Restablecimiento por correo cubierto con tests (PR #116). Desde Mi cuenta, con HU-30 (PR #114) |
 | | **Total estimado** | | **36 + a estimar** | |
@@ -92,9 +111,6 @@ Los campos de importe ya los cubría `InputImporte`. **Pendiente: cargar estas t
 
 Entró a la rama después de la propuesta (sin historia propia en este documento):
 
-- Auditoría para Gerencia (15/11/2026, rama `feat/HU-25-auditoria-para-gerencia`): Resumen y Registro
-  en la pestaña Auditoría, cambios sensibles con la revisión del Gerente General, y las pestañas
-  Detalle · Pagos · Historial en la consulta y el evento (ver el agregado del ADR 0013).
 - La confirmación por correo también para la consulta social (PR #124).
 - Desde `develop` (mergeado en `sprint-05` el 12/11/2026): hora de fin estimada de la consulta de un
   evento social, selectores de hora en la landing y el cotizador, la duración del cotizador que pasa
@@ -111,6 +127,44 @@ Entró a la rama después de la propuesta (sin historia propia en este documento
 
 Orden sugerido: HU-55 → HU-54 (las dos tocan el presupuesto y conviene no pisarse) en
 paralelo con HU-25; después HU-30 y HU-31 juntas; HU-24 y el correo al final.
+
+### Después de integrar la rama (14 al 19/11/2026)
+
+Con `sprint-05` ya en `develop` (PR #147), lo que siguió del sprint entró directo a `develop` y
+pasó a `main` con el resto el 19/11/2026 (PR #155):
+
+- **Estado de conexión del personal** (PR #148, PO 14/11/2026): una luz por usuario en Personal (En
+  línea, Ausente o Sin sesión) deducida de `Usuario.ultimaActividad`, sin latido. Solo para el GG y el
+  ADM. Reglas en `dominio.md`, «Personal».
+- **Política de contraseñas en la web** (PR #149): Mi cuenta y el cambio de contraseña por el ADM
+  decían «Al menos 6 caracteres» aunque la validación ya pedía 8; ahora dicen lo mismo que la
+  política. Rescata commits de ramas locales que no habían entrado. Reactivar un usuario no pide
+  confirmación (PO, HU-25).
+- **Cotizador con tarjetas por día** (PR #150, HU-50): el paso 1 junta fechas y tipo de evento, con
+  la elección «1 día» o «Más de 1 día»; el paso 2 muestra una tarjeta por día (completa, abierta o
+  sin cargar) con la barra «X de N días listos» y «Copiar día cargado». **Cada día tiene su horario**
+  y la jornada sale de él: se sacaron los botones de media o jornada completa. La hora de cada
+  servicio tiene que caer dentro del horario del día. Guarda `EventoDia.horaInicioEstimada` y
+  `horaFinEstimada`, que **cierra `S-16`**. La consulta social suma **«Comentarios»** (opcional,
+  hasta 1000 caracteres, `Evento.comentariosCliente`), que el panel muestra en la consulta.
+- **Auditoría para Gerencia** (PR #151, HU-25): Resumen y Registro filtrable en la pestaña Auditoría,
+  cambios sensibles con la revisión del Gerente General (`RevisionAuditoria`), exportación a CSV y la
+  pestaña Historial en la consulta y el evento. Detalle en el agregado del ADR 0013.
+- **Panel con cinta de días** (PR #151 y #152, HU-50): la consulta y el evento usan la misma pantalla,
+  con el título y las pestañas Detalle · Pagos · Historial, la tarjeta del cliente y la cinta de días
+  con el panel del día elegido (horario, personas, salones con su distribución y servicios). Al
+  guardar con todos los días completos se agenda: el horario y la distribución ya no se cargan al
+  registrar el pago. La pestaña Pagos reemplaza al botón «Registrar pago». El evento se edita en su
+  detalle; si está confirmado o cobrado se abre con los datos fijos y «Editar» los desbloquea. Lo no
+  guardado se descarta al cambiar de pestaña, con aviso. Los avisos de choque comparan el horario y
+  los salones que se están cargando.
+- **Aviso de choque y horario en el pedido de modificación** (PR #153, HU-50): `PATCH
+  /presupuestos/:id` acepta el horario de cada día, la hora de los servicios se controla contra ese
+  horario y, en un evento de varios días, día por día. El choque del día elegido sale en rojo arriba de
+  sus datos. El PO decidió que la comanda queda solo por día y que los textos de ayuda que se sacaron
+  no vuelven.
+- **Isotipo animado en las pantallas de carga** (PR #154): reemplaza los «Cargando…» sueltos, sin
+  dependencias nuevas; con `prefers-reduced-motion` queda fijo.
 
 ## Definiciones del PO (06/11/2026)
 
@@ -233,9 +287,14 @@ detalla cada parte. Se construyó en cuatro partes, todas mergeadas en `sprint-0
 - **Lápiz del horario** en los datos del evento; el formulario de horario y distribución sigue en
   «Agendar y registrar pago» de una consulta.
 
-**Abierto:** `S-16` (hora estimada de inicio por día, `pendientes.md`), la estimación de la historia en
-la Planning, y llevar la regla de las observaciones por día a los documentos de Drive. Sin aplicar
-todavía a las bases que no sean la local: las migraciones de HU-50 y de las observaciones.
+**Después de integrar la rama** (PR #150 a #153, ver «Después de integrar la rama»): cotizador con
+tarjetas por día y horario estimado por día (cierra `S-16`), panel con cinta de días, y el horario de
+cada día en el pedido de modificación. Las migraciones de HU-50 y de las observaciones por día están
+aplicadas en producción desde el 19/11/2026.
+
+**Abierto:** la estimación de la historia en la Planning y llevar a los documentos de Drive las reglas
+de las observaciones y el horario por día. `Evento.observaciones` sigue en la base sin uso hasta una
+migración que la borre.
 
 ## Cerrar sesión y cambiar contraseña
 
@@ -295,28 +354,26 @@ Sprint 6 en lugar de otras y cuáles quedan fuera del alcance de la tesis.
 
 ## Pendiente del sprint
 
-No queda código del alcance. Lo que falta (al 14/11/2026):
+No queda código del alcance, y el sprint ya está en `develop` y en `main`. Lo que falta (al
+20/11/2026):
 
-- **Pasar `sprint-05` a `develop`** por pull request, después de la exposición, y borrar la rama (ver
-  «Rama del sprint»). Hasta entonces «desplegada y accesible» no se cumple, por diseño.
 - **Estimar en la Planning** HU-50, el correo y el estado de conexión del personal, y **re-estimar**
-  HU-24. HU-54, HU-55 y HU-56 las estimó
-  el PO el 14/11/2026 (5, 5 y 8 SP).
+  HU-24. HU-54, HU-55 y HU-56 las estimó el PO el 14/11/2026 (5, 5 y 8 SP).
 - **Pasar alcance, puntos y numeración** al `Seguimiento del Proyecto` y a los documentos de Drive.
 - **Cargar en Jira** las tres correcciones sin historia (nombre del PDF, importes y botón «Salir»).
 - **Definición del Producto:** criterios, prototipo, casos de prueba y resultados de las historias.
 - **Dominio propio para el correo** (S-11): sin él, la confirmación de consulta y el restablecimiento
   de contraseña solo le llegan al dueño de la cuenta de Resend.
 - **Revisar en la app el restablecimiento de contraseña por correo** (pedido del PO, 06/11/2026).
-- **Migrar la demo y la base de producción** con las migraciones de HU-50 y de las observaciones por
-  día, probando antes en una copia.
-- **S-16:** decidir si la hora estimada de inicio se guarda por día.
+- **Borrar la rama de Neon** `prueba-migraciones-sprint-5`, que se usó para probar las migraciones,
+  después de verificar el deploy (con el OK del PO).
+- Lo que dejó abierto la revisión del PR #152: el aviso de choques no cubre un salón agregado en
+  pantalla y todavía no guardado (la API lo calcula con los salones guardados).
 
 ## Definición de Terminado
 
 La misma del Sprint 4: los criterios pasan como tests automatizados, el código fue revisado por
 otro integrante vía pull request, el CI corre sin errores, la funcionalidad está desplegada y
 accesible, y la Definición del Producto tiene sus criterios, prototipo, casos de prueba y
-resultados. La auditoría deja de quedar afuera: entra con HU-25 del backlog. Al 14/11/2026
-«desplegada y accesible» no se cumple todavía, por diseño: `sprint-05` entra a `develop` recién
-después de la exposición.
+resultados. La auditoría deja de quedar afuera: entra con HU-25 del backlog. «Desplegada y
+accesible» se cumple desde el 19/11/2026, cuando el sprint pasó a `main` (PR #155).

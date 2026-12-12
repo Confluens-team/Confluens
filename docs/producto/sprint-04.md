@@ -1,6 +1,6 @@
 # Sprint 4 — Confluens
 
-Del 23/10/2026 al 06/11/2026 · Scrum Master: Ayrton Vanega · 11 historias + HU-53 del backlog · 34 puntos (backlog, sin Planning Poker; HU-36 eliminada y HU-53 agregada por el PO, 06/11/2026)
+Del 23/10/2026 al 06/11/2026 · Scrum Master: Ayrton Vanega · 11 historias + HU-53 del backlog · 34 puntos (HU-36 eliminada y HU-53 agregada por el PO, 06/11/2026)
 
 > **Fuentes.** `Seguimiento del Proyecto` v0.5 (sección 6, Sprint 4: alcance, Sprint Backlog y
 > puntos a definir con el PO) en Drive, y `Definicion_del_Producto` v0.6 (29/10/2026), que suma
@@ -11,8 +11,8 @@ Del 23/10/2026 al 06/11/2026 · Scrum Master: Ayrton Vanega · 11 historias + HU
 > vale la Definición del Producto.
 >
 > **Notas de esta versión:**
-> - **Puntos.** No hubo Planning Poker: la columna *SP* es la del Sprint Backlog del Seguimiento,
->   que toma la estimación del backlog. HU-36 figuraba «A estimar»; el PO la eliminó (06/11/2026).
+> - **Puntos.** La columna *SP* es la del Sprint Backlog del Seguimiento (6.2), que el equipo
+>   estimó para el alcance del sprint. HU-36 figuraba «A estimar»; el PO la eliminó (06/11/2026).
 > - **Numeración.** Como en los sprints anteriores, se usa la numeración local del Seguimiento
 >   (HU-25 a HU-36). La columna *Backlog* da el código de `backlog.md`. Ojo con los choques: en
 >   `sprint-03.md`, «HU-34» es la del backlog (incremento de precios); acá HU-34 es *Consultar pagos
@@ -244,8 +244,9 @@ Criterios propuestos (de `dominio.md`, «Comanda de cocina», decisión del equi
 - No entran la línea del salón ni los servicios tercerizados; los adicionales escritos a mano van
   aparte, al pie.
 - **Nunca lleva precios.**
-- Admite observaciones internas del personal (menús especiales, alergias), que salen solo en la
-  comanda y el cliente nunca ve.
+- Admite observaciones internas del personal (menús especiales, alergias, a quién buscar en el salón), de
+  hasta 2000 caracteres, que salen solo en la comanda y el cliente nunca ve; no se cargan en un evento
+  Cancelado.
 - Se imprime en una sola hoja o se guarda como PDF.
 - Solo el personal interno genera la comanda.
 
@@ -319,8 +320,8 @@ Criterios propuestos:
 
 - Modifico el nombre, la descripción, la unidad de medida, el precio, si se cobra por persona, si es
   tercerizado, si admite modalidad (RN-11) y la categoría de un servicio.
-- El nombre es obligatorio y único sin distinguir mayúsculas (equipo, 03/11/2026); uno que ya es
-  de otro servicio se rechaza. Vale también para el alta.
+- El nombre, la descripción y la unidad de medida son obligatorios; el nombre es único sin distinguir
+  mayúsculas (equipo, 03/11/2026) y uno que ya es de otro servicio se rechaza. Vale también para el alta.
 - El precio es sin IVA (RN-05) y mayor que cero. Solo un tercerizado puede quedar «a cotizar», sin
   precio.
 - Un cambio de precio no afecta los presupuestos ya emitidos: sus líneas conservan el precio

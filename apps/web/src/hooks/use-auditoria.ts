@@ -82,7 +82,7 @@ export function useMarcarRevisado() {
   });
 }
 
-// La dirección del CSV con los filtros del Registro (la descarga la hace el navegador).
+// La dirección del Excel con los filtros del Registro (la descarga la hace el navegador).
 export function urlDeExportacion(filtros: Partial<Record<string, unknown>>): string {
   return `${import.meta.env.VITE_API_URL ?? ''}/api/auditoria/exportar?${queryDeFiltros(filtros)}`;
 }

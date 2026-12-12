@@ -8,6 +8,8 @@ todos aprobados por la cátedra, más la **entrevista con el Responsable de Even
 que redefinió el canal público, la vigencia del presupuesto, el IVA y la política de precios, y la
 **reunión con el cliente del 05/11/2026** (validada por el PO el 06/11/2026), que cambió los roles,
 la factura, el saldo, el recálculo, el incremento de precios y los eventos de varios días.
+Actualizado al cierre del Sprint 6 (04/12/2026), con lo que está en `develop` al 12/12/2026; el
+Sprint 5 está en `main` desde el 19/11/2026.
 Donde este archivo contradiga a un documento anterior, vale este archivo.
 
 **Decidido, todavía sin construir.** Las reglas de la reunión del 05/11/2026 que el código todavía
@@ -61,22 +63,45 @@ aunque el presupuesto esté vencido, sin recalcularlo. Construido con HU-55 (Spr
 | Estado | Significado |
 |---|---|
 | `Estimado` | Recién generado. Editable. Vigente durante 10 días desde su emisión o su última modificación (RN-08). |
-| `Confirmado` | Se abonó la seña, esté vigente o vencido el presupuesto (RN-06). **La seña congela el presupuesto**: sus precios ya no cambian aunque suba el tarifario o cambie el porcentaje de incremento. Solo los mueve un cambio de fecha del evento (ver «Recálculo automático»). Bloqueado para edición por el cliente. |
+| `Confirmado` | Se abonó la seña, esté vigente o vencido el presupuesto (RN-06). **La seña congela el presupuesto**: sus precios ya no cambian aunque suba el tarifario o cambie el porcentaje de incremento. Solo los mueve un cambio de fecha del evento (ver «Recálculo»). Bloqueado para edición por el cliente. |
 | `Cancelado` | Dado de baja sin confirmarse. Solo manual. |
 | `Expirado` | Pasaron 10 días sin seña. **No se borra ni cancela nada**: el presupuesto queda visible, marcado con un aviso de que está vencido. Se puede modificar (vuelve a `Estimado`), confirmar con la seña o dar de baja. |
 
-**Recálculo automático** (reunión 05/11/2026). **No hay botón Recalcular: el sistema recalcula
-solo**, siempre sobre **ese mismo** presupuesto, en dos casos:
-- **Cambia la fecha del evento** (la cambie el cliente o el Responsable de Eventos): se toman los
-  precios de la fecha nueva, proyectados con RN-13. Por ejemplo, de enero a febrero se aplica el
-  porcentaje de febrero. Vale **en cualquier estado**, también con el presupuesto `Confirmado`: con
-  otra fecha no tiene sentido que los precios queden congelados. **Reinicia la vigencia** de 10 días
-  como cualquier modificación (RN-08), así que un `Expirado` vuelve a `Estimado` y su aviso
-  desaparece.
-- **Cambia el porcentaje de incremento** (o un tramo, RN-10): se recalculan **solo los presupuestos
-  `Estimado` de eventos `EnConsulta`**. Los `Confirmado` quedan congelados y los `Expirado` esperan a
-  que se les cambie la fecha, para no calcular de más. **No reinicia la vigencia**: es un recálculo
-  masivo que nadie le comunica al cliente.
+**Recálculo** (reunión 05/11/2026; cambiado por Franco el 10/12/2026). Siempre sobre **ese mismo**
+presupuesto. Hay dos casos:
+- **Cambia la fecha del evento** (la cambie el cliente o el Responsable de Eventos): el sistema
+  recalcula solo con los precios de la fecha nueva, proyectados con RN-13. Por ejemplo, de enero a
+  febrero se aplica el porcentaje de febrero. Vale **en cualquier estado**, también con el
+  presupuesto `Confirmado`: con otra fecha no tiene sentido que los precios queden congelados.
+  **Reinicia la vigencia** de 10 días como cualquier modificación (RN-08), así que un `Expirado`
+  vuelve a `Estimado` y su aviso desaparece. Si el presupuesto tenía el aviso de precios anteriores
+  (abajo), se va. **Desde el 11/12/2026 el Responsable de Eventos puede guardar con los precios
+  anteriores**: al confirmar el cambio elige «Guardar con los precios nuevos» o «Guardar con los
+  precios viejos». Con los viejos, el salón y los servicios propios que ya estaban conservan su
+  precio guardado; lo agregado en esa misma edición, y el salón de un día que cambió de jornada,
+  quedan con el precio de la fecha nueva. Igual es una modificación: reinicia la vigencia (RN-08).
+- **Cambia el catálogo**: el porcentaje de incremento o un tramo (RN-10), un precio de lista (el de
+  un servicio, su porcentaje propio, si es tercerizado o no, o el de una jornada de un salón) o
+  **llega el día 1 del mes** (RN-10, S-10). **Desde el 10/12/2026 el sistema ya no recalcula solo**
+  (Franco): depende del cambio y del cliente si se aplica el aumento. Los presupuestos `Estimado` de
+  eventos `EnConsulta` cuyo total cambiaría quedan **con los precios anteriores y avisados**: el
+  listado dice «Precios anteriores: revisar» y la consulta muestra un cartel con un **comparativo**
+  (cada línea que cambia y el total sin IVA, antes y hoy). El Responsable de Eventos elige:
+  - **Recalcular con los de hoy**: toma los precios del catálogo de hoy (un precio ajustado a mano en
+    una línea del catálogo vuelve al del catálogo). Es una modificación: **reinicia la vigencia** de
+    10 días (RN-08). Si el PDF ya se había mandado y el total cambió, la consulta queda marcada: el
+    listado dice «Cambió el precio: reenviar PDF» y el detalle muestra el total que tiene el cliente
+    y el de ahora, con **cada línea que cambió** desde el PDF. La marca se borra al descargar el PDF
+    de nuevo o con «Ya lo reenvié», y la fecha del envío pasa a ser la de ese reenvío (Franco,
+    01/12/2026).
+  - **Mantener precios anteriores**: el presupuesto queda como está y el aviso se va. Ese mismo
+    cambio no lo vuelve a avisar; otro cambio del catálogo, sí.
+
+  Al cambiar un servicio o un salón solo se avisan las consultas que lo usan. Los `Confirmado` (con
+  seña) no cambian nunca por el catálogo, y los `Expirado` esperan a que se les cambie la fecha. El
+  día 1, como la proyección de RN-13 cuenta un mes menos y el precio de lista ya trae ese mes (con
+  el mismo redondeo mes a mes), el total no cambia y no se avisa nada; sí se avisa una consulta
+  armada con precios del mes anterior.
 
 Si el recálculo cambia el total de un evento con pagos, valen las reglas de siempre: si lo pagado
 no cubre el total nuevo, un `Cobrado` vuelve a `Reservado` (como al modificar, HU-12 del Sprint 2);
@@ -86,8 +111,8 @@ Construido con HU-54 (Sprint 5). En el detalle de la consulta, al elegir otra fe
 servicios propios del catálogo toman en el momento el precio vigente proyectado a la fecha nueva
 (RN-13); los tercerizados y los adicionales escritos a mano no cambian. Volver a la fecha original
 recupera los precios guardados. La pantalla marca cada precio que cambió con el anterior, muestra el
-total antes y después, y al guardar pide confirmar los precios nuevos. Lo calcula la pantalla y la
-API guarda los precios que recibe. **No hay botón Recalcular** (reunión 05/11/2026): sin cambio de
+total antes y después, y al guardar pide elegir entre los precios nuevos y los anteriores
+(11/12/2026). Lo calcula la pantalla y la API guarda los precios que recibe. **No hay botón Recalcular** (reunión 05/11/2026): sin cambio de
 fecha no hay recálculo. Al cambiar el porcentaje, el recálculo masivo corre en la misma
 transacción que lo guarda. **Un precio ajustado a mano (RN-03) en una línea del catálogo se pisa**
 con el recálculo: el modelo no distingue un precio ajustado de uno tomado del catálogo.
@@ -114,22 +139,27 @@ Definido en la entrevista del 24/09/2026. Es el recorrido completo que hace el c
    personal. No se pidió validación de correo; no se implementa salvo que se defina.
 3. **Vista con precios.** El cliente registrado ve salones y servicios **con precio** y un
    formulario para armar su evento.
-4. **Formulario con presupuesto dinámico.** Primero carga **sus datos y la fecha del evento**;
-   recién entonces se muestran los precios, **proyectados a esa fecha** con el incremento mensual
-   vigente (RN-10). Después elige salón, distribución, jornada, cantidad de personas, servicios
-   (con modalidad continuo o en mesa cuando aplique, RN-11) y audiovisual. El presupuesto
-   estimado se recalcula en pantalla con cada selección y muestra **subtotal sin IVA, IVA (21%) y
-   total** (RN-05).
+4. **Formulario con presupuesto dinámico.** El **paso 1, «Tu evento»**, junta las fechas (primero
+   «1 día» o «Más de 1 día»; ver «Evento de varios días») y el **tipo de evento**. Con «Seguir»
+   aparece el paso 2, que ya no se oculta aunque se cambien las fechas. Los precios se muestran
+   **proyectados a la fecha del evento** con el incremento mensual vigente (RN-10, RN-13).
 
-   **Social o corporativo (decisión del PO, 07/10/2026, ADR 0008).** El formulario pide primero el
-   evento: fecha, cantidad de personas, media o jornada completa y una hora de inicio estimada
-   (opcional). Después, el **tipo de evento**:
-   - **Corporativo**: sigue el recorrido de arriba (salón según la cantidad de invitados,
-     servicios y presupuesto estimado en vivo).
+   **Social o corporativo (decisión del PO, 07/10/2026, ADR 0008).**
+   - **Corporativo**: el **paso 2, «Armá cada día»**, muestra una tarjeta por día. En cada una el
+     cliente carga la cantidad de personas, el **horario** (desde y hasta), los salones (con foto) y
+     la gastronomía, con la modalidad continuo o en mesa cuando aplique (RN-11), y la hora esperada
+     de cada servicio. La **jornada sale del horario** del día y se muestra en un cartel: no hay
+     botones de media o jornada completa. Un día está **listo** con personas, al menos un salón, su
+     horario y cada servicio dentro de ese horario; la tarjeta lista se resume en chips con su
+     subtotal y «Editar». «Copiar día cargado» copia cualquier día ya completo. El botón de enviar
+     dice «Completá el día N para enviar» mientras falte alguno. El presupuesto estimado se recalcula
+     en pantalla con cada selección y muestra **subtotal sin IVA, IVA (21%) y total** (RN-05).
    - **Social**: el cliente elige qué celebra (cumpleaños, casamiento, fiesta de 15, bautismo,
-     fiesta empresarial u otro, contando cuál) y manda la consulta. **No ve salones, servicios ni
-     precios y no se genera presupuesto**: los eventos sociales son muy variables y el Responsable
-     de Eventos lo arma con el cliente.
+     fiesta empresarial u otro, contando cuál), carga la cantidad de personas, una hora estimada de
+     inicio y de fin (opcionales) y, si quiere, **comentarios** (hasta 1000 caracteres: pedidos,
+     ideas, dudas), y manda la consulta. **No ve salones, servicios ni precios y no se genera
+     presupuesto**: los eventos sociales son muy variables y el Responsable de Eventos lo arma con el
+     cliente. Los comentarios se ven en la consulta como «Comentarios del cliente».
 5. **Confirmación del cliente.** El cliente confirma el formulario: se crea la **Solicitud** con
    todo lo elegido y el sistema le **envía un correo** confirmando que la consulta fue recibida.
    Esto **no reserva nada**: es una consulta.
@@ -151,7 +181,8 @@ De ellos sale el nombre del producto. Tiene capacidad máxima, superficie y dos 
 completa y media jornada. Capacidades y precios reales en `../negocio/tarifario-2026.md`.
 
 **Jornada.** **Media jornada: hasta 4 horas inclusive** (un alquiler de exactamente 4 horas es
-media jornada). **Jornada completa: más de 4 horas.** Se deriva del horario del evento.
+media jornada). **Jornada completa: más de 4 horas.** Se deriva del horario **de cada día**, en el
+cotizador y en el panel: nadie la elige a mano, se muestra en un cartel (PR #150 y #151).
 
 **Distribución.** Forma de armado de un salón con su propia capacidad: conferencia, mesas de
 trabajo, banquete. Nombre único por salón. Su capacidad nunca supera la del salón. **Baja lógica**
@@ -167,9 +198,19 @@ historial.
 **Teléfono del cliente.** Es el canal de contacto principal (WhatsApp, `wa.me`), así que en el
 registro tiene que ser un **celular válido** y se guarda en formato internacional E.164
 (`+5493516123456`). El cliente elige el país en un selector (Argentina por defecto) y escribe solo
-el número nacional (`3516167991`): el código del país y el 9 de los celulares argentinos los
-agrega el sistema. También se aceptan el 0 y el 15 si el cliente los escribe. Verificar que el número exista con un proveedor (código por SMS o WhatsApp)
-queda para una iteración futura. Decisión del equipo, 04/10/2026.
+el número nacional (`3515550123`): el código del país y el 9 de los celulares argentinos los
+agrega el sistema. También se aceptan el 0 y el 15 si el cliente los escribe. Decisión del equipo, 04/10/2026.
+El mismo campo, con el selector de país y la misma validación, lo usan la ficha del cliente y el
+alta de un cliente en la consulta manual (A2 del Sprint 6). La ficha abre con el celular guardado
+separado en su país y su número; si es un teléfono viejo que no es un celular válido, hay que
+corregirlo para poder guardar.
+
+**Verificación del celular** (PO, 29/11/2026; ADR 0015). Al iniciar sesión o registrarse, si el
+celular del cliente no está verificado, se le manda un código de 6 dígitos con Bird Verify: por
+WhatsApp y, si no se puede, por SMS. Hasta que lo carga no puede hacer nada en la web; solo pedir
+otro código, corregir el número o salir. Se pide **una sola vez por número**: vuelve a pedirse si el
+celular cambia, lo cambie él o el personal. Los clientes que ya existían lo verifican en su próximo
+ingreso. El personal no verifica su celular.
 
 **Correo de la cuenta.** Se guarda en minúsculas y sin espacios: `Juan@Mail.com` y
 `juan@mail.com` son la misma cuenta.
@@ -194,14 +235,31 @@ misma exista o no una cuenta con ese correo, para no revelar qué correos están
 guardar la contraseña nueva queda la sesión iniciada.
 
 **Es usuario del sistema**: para ver precios y armar un presupuesto en el canal público debe
-registrarse e iniciar sesión (ver "Canal público"). Planificado para el Sprint 2.
+registrarse e iniciar sesión (ver "Canal público"). Construido en el Sprint 2.
 
-**El personal no crea clientes.** El cliente se da de alta solo, registrándose en la landing;
-ningún rol del personal carga clientes a mano. Decisión del equipo, 04/10/2026. Las fichas de
-Cliente cargadas por el personal antes de esa decisión (al tomar consultas o generar presupuestos
-en el Sprint 1) pueden no tener usuario: si esa persona se registra con el mismo correo, su cuenta
-se vincula a la ficha existente en lugar de crear otra, y el teléfono pasa a ser el celular
-validado del registro (C7 de HU-09 del Sprint 2).
+**Alta de clientes por el personal.** El cliente se da de alta solo, registrándose en la landing,
+o lo da de alta el personal al **cargar a mano una consulta** que llegó por teléfono, WhatsApp o en
+persona (Consultas → «Nueva consulta»). En ese formulario el personal primero busca al cliente
+(nombre, apellido, correo, teléfono o etiqueta) y lo elige; si no está, carga uno nuevo con nombre
+(o razón social), apellido opcional, celular y correo. Decisión de Franco, 09/11/2026, que
+reemplaza a la del 04/10/2026 («el personal no crea clientes»).
+- El cliente nuevo nace **sin cuenta**, con el celular en E.164 y el correo en minúsculas, igual
+  que en el registro.
+- Si ya hay un cliente con ese correo, sin distinguir mayúsculas, no se crea otro: hay que buscarlo
+  y elegirlo.
+- El cliente y la consulta se crean juntos: si la consulta no se puede crear, tampoco queda el
+  cliente.
+- La consulta es la misma que arma el cliente en el cotizador: corporativa, con salones, servicios
+  y el presupuesto `Estimado` con sus 10 días, o social, sin salón y con el presupuesto sin armar.
+  Con el cotizador por días (HU-50), la corporativa se arma día por día, igual que la del cliente.
+  No genera una Solicitud: no la pidió el cliente desde el canal público.
+- No le manda al cliente el correo de «consulta recibida»: la cargó el personal, que ya habló con
+  él (Franco, 30/11/2026).
+
+Una ficha sin usuario (las de esta alta y las que el personal cargó en el Sprint 1) se completa
+cuando esa persona se registra con el mismo correo: su cuenta se vincula a la ficha existente en
+lugar de crear otra, y el teléfono pasa a ser el celular validado del registro (C7 de HU-09 del
+Sprint 2).
 
 **Datos de contacto del cliente.** El personal puede corregir **nombre, apellido y teléfono** de
 cualquier cliente desde su ficha (por ejemplo, cuando avisa que cambió de celular). El **correo**
@@ -218,6 +276,12 @@ puede descartarse sin convertirse en nada.
 
 **Servicio.** Ítem del catálogo: nombre, descripción, unidad de medida y precio sin IVA. Puede
 cobrarse por persona y contratarse para una cantidad menor a la de asistentes (RN-04).
+**Baja lógica** (HU-35 del backlog, Sprint 6): dado de baja, deja de ofrecerse en el cotizador, en el
+panel y en la landing; los presupuestos y eventos que ya lo tienen lo conservan con su precio
+(RN-03) y lo siguen mostrando. Se da de baja (con confirmación) y se reactiva desde Servicios y
+precios, que muestra también los dados de baja; lo hace cualquier rol del personal. El cliente nunca
+ve un servicio dado de baja. En la auditoría queda como baja, pero no es un cambio sensible (solo lo
+es el precio).
 
 **Servicio tercerizado.** Lo provee un tercero (hoy: el audiovisual de Mediterráneo Eventos y las
 pantallas LED del Auditorio). **Se muestra con precio, el cliente lo puede seleccionar y entra en
@@ -239,9 +303,13 @@ al reutilizar un evento. Mientras S-09 siga abierto, **una sola modalidad por se
 13:00. La carga el cliente en el cotizador, al elegir cada servicio, o el Responsable de Eventos al
 armar o modificar el presupuesto, y también la pueden llevar los adicionales escritos a mano. El
 salón no: su horario es el del evento. **Es una preferencia, no una obligación**: un servicio sin
-hora es válido y no cambia nada del cálculo. Mientras el evento está `EnConsulta` todavía no tiene
-horario cargado, así que se acepta cualquier hora; una vez **agendado** (con `inicio` y `fin`), una
-hora fuera de esa franja se rechaza. Decisión del equipo, 08/10/2026.
+hora es válido y no cambia nada del cálculo. **Tiene que caer dentro del horario de su día**
+(desde el 15/11/2026): en el cotizador el selector no deja elegir una hora afuera, y si después se
+achica el horario el servicio avisa y el día no cuenta como completo; en el panel una hora afuera se
+marca en rojo y no deja guardar. La API la controla contra el horario que llega en el pedido (o el
+guardado, si el pedido no trae uno) y, en un evento de varios días, día por día; el error dice de qué
+día es. Sin horario cargado en el día se acepta cualquier hora. Decisión del equipo, 08/10/2026;
+control por día, PR #150 a #153.
 
 **Eventos que terminan después de la medianoche** (PO, 07/11/2026). Un evento puede seguir pasada
 la medianoche: lo que cae después de las 00:00 se toma como del **día siguiente**, y el evento
@@ -262,12 +330,17 @@ fuera de ese evento.
   cotizar»—, sale en el presupuesto y no suma al total. Vale para los adicionales escritos a mano, que
   son la base de esta funcionalidad.
 
-**Reunión 05/11/2026 → HU-51.** Hasta entonces los adicionales no llevan observación propia.
+**Construido con HU-51** (reunión 05/11/2026). En la consulta se agrega como «Servicio propio del
+evento (escribirlo a mano)», con su observación opcional de hasta 300 caracteres; la API rechaza una
+observación con un importe (un `$` seguido de un número). En el PDF la observación va debajo del
+servicio y una línea de $0 dice «Sin cargo»; en la comanda van en «Servicios propios del evento».
+La caja de texto única del evento social ya no estaba en la pantalla de la consulta: no hubo nada
+que migrar.
 
 **Presupuesto.** Valorización del evento, detallada línea por línea. Guarda los importes **sin
 IVA** y se presenta con **subtotal sin IVA, IVA 21% y total**. Al emitirse congela los precios de
-sus líneas, aunque después cambie el catálogo; solo los mueve el recálculo automático (ver
-«Recálculo automático» en Estados). Lleva la leyenda **"Este presupuesto tiene una validez de 10
+sus líneas, aunque después cambie el catálogo; solo los mueven el cambio de fecha y el recálculo que
+elige el Responsable de Eventos (ver «Recálculo» en Estados). Lleva la leyenda **"Este presupuesto tiene una validez de 10
 días"**.
 
 **Requiere factura.** Marca del presupuesto que define la **base de cobro** (ver RN-01). **Por
@@ -286,8 +359,8 @@ factura. Desde HU-53, la de todo presupuesto nuevo es el total con IVA.
 
 **Varios salones.** Un evento puede realizarse en **más de un salón a la vez**, hasta los cinco:
 se reparte la gente entre varios espacios según cómo convenga armarlos. Todos comparten el horario
-del evento —la cantidad de salones no cambia cuándo empieza ni cuándo termina— y cada uno lleva su
-propia distribución. La **capacidad de un salón no limita la elección**: es un dato que se informa,
+del día —la cantidad de salones no cambia cuándo empieza ni cuándo termina— y cada uno lleva su
+propia distribución, que puede ser distinta en cada día de un evento de varios días. La **capacidad de un salón no limita la elección**: es un dato que se informa,
 no un tope, porque la misma cantidad de gente se reparte de maneras muy distintas. El no
 solapamiento de RN-12 se mide por cada salón que el evento ocupa. Decisión del equipo, 09/10/2026.
 
@@ -296,7 +369,10 @@ cantidad de personas, servicios, presupuesto y pagos. El salón es obligatorio p
 consulta social puede estar `EnConsulta` sin salón hasta que el Responsable de Eventos lo carga
 (ADR 0008). El personal puede modificarlo **aunque su fecha ya haya pasado** (por ejemplo, sumar un
 servicio de último momento): ningún control bloquea un evento por su fecha, y el evento se cierra
-por pago (`Cobrado`), nunca por fecha (reunión 05/11/2026).
+por pago (`Cobrado`), nunca por fecha (reunión 05/11/2026). Se edita **en su propio detalle**, con la
+misma pantalla que una consulta: un evento `Reservado` o `Cobrado` se abre con los datos fijos y
+«Editar» los desbloquea; «Descartar cambios» vuelve a lo guardado, y lo que no se guardó se descarta
+al cambiar de pestaña, con un aviso.
 
 **Evento de varios días** (reunión 05/11/2026; definido por el PO el 12/11/2026). Un evento se
 puede reservar por varios **días consecutivos**, sin días libres en el medio:
@@ -337,12 +413,22 @@ puede reservar por varios **días consecutivos**, sin días libres en el medio:
   de la franja, y lo aplica a todo el presupuesto.
 - Los eventos que ya existen son de un solo día y no cambian. Los **eventos nuevos** pueden durar
   varios días.
+- **Horario estimado de cada día** (S-16, resuelto el 15/11/2026): en el cotizador corporativo el
+  cliente carga el horario de cada día, que se guarda como referencia
+  (`EventoDia.horaInicioEstimada` y `horaFinEstimada`). El horario real lo fija el personal al
+  agendar, y cada día se precarga con el que pidió el cliente.
+- **En el panel**, la consulta y el evento muestran una **cinta de días** y, debajo, el día elegido
+  con su horario, personas, salones con su distribución y servicios. Al guardar con **todos los días
+  completos** el evento queda agendado (horario y distribución); si falta algo, el presupuesto se
+  guarda igual y un aviso dice qué falta en cada día. Un choque con otro evento reservado se marca en
+  rojo en el día y en la cinta (RN-12), comparando el horario y los salones que se están cargando.
 
-Cambia el modelo del evento. **Reunión 05/11/2026 → HU-50**: definida por el PO el 12/11/2026,
-falta estimarla y resolver las preguntas abiertas de `backlog.md`. Hasta que se construya, un evento
-ocupa un solo día.
+Construido con HU-50 en el Sprint 5 (ADR 0014): en `main` desde el 19/11/2026. La migración pasó cada
+evento existente a un evento de un día.
 
-**Pago.** Importe recibido con fecha y medio de pago. Monto libre, sin mínimo. Un pago que excede
+**Pago.** Importe recibido con fecha y medio de pago. Monto libre, sin mínimo. Se registra desde la
+pestaña **Pagos** de la consulta o del evento (monto, fecha, medio de pago y observación), junto a la
+cuenta y el seguimiento; el horario y la distribución ya no se cargan ahí, sino en el detalle. Un pago que excede
 el saldo se rechaza: un pago nunca genera saldo a favor.
 - **Tope por pago: $500.000.000** (PO, 08/11/2026; antes era de 100 millones y lo subió «por las
   dudas»). No es una regla del negocio sino una red de seguridad contra un cero de más al tipear.
@@ -382,13 +468,40 @@ habitación. El Responsable de Finanzas puede dar de alta otros. Baja lógica: u
 se sigue viendo en los pagos ya registrados. **Todos los medios activos se pueden usar en todos los
 cobros** (RN-14, reunión 05/11/2026): deja de elegirse si un medio va con factura, sin factura o en
 los dos casos. Construido con HU-53: las marcas de habilitación de cada medio siguen en la base,
-sin uso.
+sin uso. **Baja y reactivación** (HU-39 del backlog, Sprint 6): desde Medios de pago, con
+confirmación, las hacen el RF, el GG y el ADM. Un medio dado de baja no se ofrece ni se acepta en un
+cobro nuevo. **No se puede dar de baja el único medio activo**, porque sin medios no hay cobros
+(`422`). La baja es un cambio sensible de la auditoría.
+
+**Reporte de ingresos** (HU-21 del backlog, Sprint 6; decisiones del 29/11/2026, a confirmar con el
+PO). Lo cobrado en un período, por tipo de evento y por salón, con el detalle de los pagos y
+exportación a Excel (.xlsx). Lo ven solo el GG y el ADM, en Configuración de negocio.
+- Cuenta los **pagos por su fecha** (`Pago.fecha`), con el «desde» y el «hasta» incluidos. Los
+  anulados no suman; los de un evento cancelado sí, porque no se reintegran (RN-06).
+- Un pago es del evento, no de un salón: **suma entero en cada salón** que ocupa el evento, en
+  cualquiera de sus días, así que la suma por salón puede superar el total. Un evento sin salón va a
+  «Sin salón».
+- Los montos son lo que entregó el cliente: **incluyen el IVA** si el presupuesto lleva factura
+  (RN-01).
 
 **Auditoría.** Registro inmutable de usuario, fecha, entidad, valor anterior y valor nuevo, solo
 de los campos que cambiaron. Nadie lo edita ni lo borra (la base lo rechaza). Se audita todo el panel
 interno; lo que hace el cliente desde el canal público no (PO, 07/11/2026). Lo que hace el Sistema
 (tareas programadas, el recálculo por el incremento) queda con usuario vacío. Se escribe en la misma
 transacción que el cambio, con un helper común sobre `audit_log` (HU-25 del backlog, ADR 0013).
+- **Dónde se ve** (solo el GG y el ADM): la pestaña Auditoría de Configuración de negocio, con un
+  **Resumen** (indicadores de los últimos días y lo que queda «para revisar») y un **Registro**
+  filtrable por parte del sistema, usuario, fechas, campo, tipo (alta, baja o modificación) y
+  sensibles, con un panel de detalle y exportación a Excel (.xlsx); y la pestaña **Historial** de cada consulta
+  y evento, con los cambios de su presupuesto, sus pagos y su solicitud.
+- **Cambios sensibles** (15/11/2026): el incremento de precios, el precio de un servicio, los precios
+  de un salón, el total de un presupuesto, el rol, la baja o la contraseña de un usuario y la baja de
+  un medio de pago. La lista está en `packages/shared/src/dominio/auditoria-sensible.ts`.
+- **Revisión:** un cambio sensible que no hizo el GG espera que **el GG** lo marque como revisado; los
+  del propio GG y los del Sistema se muestran como sensibles pero no piden revisión. El ADM ve el
+  estado y no lo marca. La revisión se guarda aparte (`RevisionAuditoria`), porque el registro es
+  inmutable.
+- **No** guarda la IP ni el origen del cambio, y **no** restaura versiones anteriores.
 
 **Solapamiento.** Dos eventos **`Reservado` o `Cobrado`** en el mismo salón, fecha y horario.
 Prohibido. Se valida en la aplicación **y** con una restricción de exclusión de PostgreSQL
@@ -418,6 +531,11 @@ comanda por día** (HU-50).
 
 **Observaciones del evento.** Texto libre (`EventoDia.observaciones`, hasta 2000 caracteres) para dejar anotado lo que el personal quiere tener presente de un evento: pedidos del cliente, acuerdos, avisos al equipo. **Son de cada día:** un evento de varios días tiene las suyas en cada uno, porque cada día puede tener una observación distinta (decisión del PO, 13/11/2026); un evento de un solo día tiene un solo texto, como antes. Son **internas**: no salen en el presupuesto ni en la comanda y el cliente nunca las ve. No son las observaciones de la comanda (`observacionesComanda`), que son las notas operativas de cocina y salen solo en esa hoja. Las edita cualquier rol del personal, en cualquier estado salvo `Cancelado`, donde quedan de solo lectura. Decisión del PO, 12/11/2026.
 
+**Comentarios del cliente.** Texto libre y opcional (`Evento.comentariosCliente`, hasta 1000
+caracteres) que el cliente escribe al mandar la consulta de un evento social: pedidos, ideas, dudas.
+El personal lo ve en la consulta como «Comentarios del cliente» y no lo edita. No son las
+observaciones del evento, que escribe el personal en cada día (PR #150, 15/11/2026).
+
 **Comedor.** Servicio gastronómico del hotel, con sistema propio. Fuera de alcance (EXC-04).
 
 ---
@@ -429,7 +547,7 @@ comanda por día** (HU-50).
 | Responsable de Eventos | `RE` | Ve todo el panel interno. Consulta, presupuesto, agenda y reserva. **También administra los precios**: porcentaje de incremento, ajustes por servicio, precios de los tercerizados y precios de los salones. En Configuración de negocio solo accede a Salones y a Servicios y precios. Mayor uso diario. En las entrevistas es "Fran". |
 | Responsable de Finanzas | `RF` | Cobros, medios de pago, seguimiento de deuda. **Por ahora ve y hace lo mismo que el RE, más Medios de pago**, porque todavía no tiene sus módulos definidos. |
 | Gerente General | `GG` | Ve y hace todo, incluidos los reportes y la auditoría. Administra al personal desde **Personal**. **También registra pagos**, igual que el RE y el RF (HU-14 del Sprint 2). |
-| Administrador del Sistema | `ADM` | A la par del Gerente General: ve y hace todo, incluida Personal. Además es el **único que modifica el contenido de la landing** (qué salones se publican y sus textos); las fotos las cambia también el GG. |
+| Administrador del Sistema | `ADM` (en el Seguimiento y en la Definición del Producto, «AS») | A la par del Gerente General: ve y hace todo, incluida Personal. Además es el **único que modifica el contenido de la landing** (qué salones se publican y sus textos); las fotos las cambia también el GG. |
 | Sistema | `SYS` | Actor no humano: tareas programadas, cálculos, auditoría, envío de correos. |
 | Cliente | `CLI` | Externo a la organización, con credenciales propias. Solo el canal público: ve precios, arma y confirma consultas, consulta las suyas. Nunca accede al panel interno. Se implementa en el Sprint 2. |
 
@@ -446,9 +564,12 @@ sistema está pensado para una estructura jerárquica (reunión 05/11/2026).
 | Medios de pago | ✅ | ✅ | — | ✅ |
 | Landing y fotos | Solo fotos | ✅ | — | — |
 | Personal | ✅ | ✅ | — | — |
+| Reporte de ingresos (HU-21 del backlog) | ✅ | ✅ | — | — |
 
 Fuera de Configuración de negocio, los cuatro ven todo el panel. **La auditoría la ven solo el GG y
-el ADM**, como hasta ahora: la reunión no la mencionó.
+el ADM**, como hasta ahora: la reunión no la mencionó. El reporte de ingresos también es solo de
+ellos: el GG «ve y hace todo, incluidos los reportes», y un RE no ve reportes de ingresos (criterio 3
+de HU-27).
 
 **Personal.** Sección nueva de Configuración de negocio. La usan solo el GG y el ADM, que son los que
 acceden a todo el sistema.
@@ -495,6 +616,9 @@ acceden a todo el sistema.
   (la sesión es una cookie): «conectado» se deduce de la última actividad, así que quien tiene el
   panel abierto sin tocar nada pasa a Ausente a los 5 minutos. Lo ven solo el GG y el ADM, porque
   Personal es de ellos, y se actualiza solo cada 30 segundos mientras la pantalla está a la vista.
+  El color va siempre con su rótulo y un globo dice hace cuánto fue la última actividad. Cerrar sesión,
+  darlo de baja o cambiarle la contraseña lo pasa a Sin sesión al instante. Registrar la actividad no
+  es modificar al usuario: no aparece en la auditoría.
 
 Personal está construido (HU-30 y HU-31 del Sprint 4; HU-30 y HU-31 del backlog en el Sprint 5,
 con `Usuario.activo`). Los permisos por rol (HU-56) también: los cuatro roles del personal entran al
@@ -517,10 +641,10 @@ Cliente sigue sin acceso al panel. La matriz está en `packages/shared/src/domin
 | RN-04 | Los servicios no necesariamente cubren a todos los asistentes: pueden contratarse para menos. |
 | RN-05 | **Todos los importes se guardan sin IVA.** El presupuesto (en pantalla y en PDF) muestra tres renglones: **subtotal sin IVA**, **IVA 21%** calculado sobre ese subtotal, y **total** = subtotal + IVA. La tasa del 21% va en una constante, no desparramada por el código. |
 | RN-06 | La seña es lo que congela el presupuesto (`Confirmado`) y pasa el evento a `Reservado`. **Se puede cobrar aunque el presupuesto esté vencido** (`Expirado`), sin recalcularlo: la vigencia de 10 días es para el cliente (RN-08) y el personal lo resuelve desde el panel (reunión 05/11/2026). Si vencen los 10 días sin seña, **no se cancela nada automáticamente**. Lo abonado no es reembolsable, tampoco lo pagado por encima de la seña ni por encima del total (ver «Saldo»). Construido con HU-55 (Sprint 5). |
-| RN-07 | La cancelación por parte del cliente requiere un mínimo de **48 horas corridas** de anticipación. **Fines de semana y feriados cuentan** (hay eventos todos los días), así que no hace falta calendario de feriados. El plazo aplica a un evento **confirmado** (`Reservado`); una consulta sin seña (`EnConsulta`) se cancela en cualquier momento (decisión del PO, 16/10/2026). |
-| RN-08 | El presupuesto tiene una **vigencia de 10 días** desde su emisión; **cada modificación la reinicia** (decisión del PO, 05/10/2026), también el recálculo por cambio de fecha; el recálculo por cambio de porcentaje **no** la reinicia (ver «Recálculo automático»). **Es una regla para el cliente** (reunión 05/11/2026): ve la leyenda «Este presupuesto tiene una validez de 10 días» en el PDF, en el cotizador, en la landing y en la cláusula o) de las condiciones. En el panel interno **no bloquea nada**: de la vigencia de los precios se encarga el incremento (RN-10) y la seña los congela. Vencida, un control automático lo pasa a `Expirado` y el sistema **muestra un aviso** al Responsable de Eventos («presupuesto vencido»); si le cambia la fecha, se recalcula y el aviso desaparece. El presupuesto **no se borra ni se cancela solo**: solo se da de baja a mano, si el Responsable de Eventos lo decide. |
+| RN-07 | La cancelación por parte del cliente requiere un mínimo de **48 horas hábiles** de anticipación: **no cuentan los sábados, los domingos, los feriados nacionales ni los días puente** (equipo, 09/12 y 11/12/2026; antes eran 48 horas corridas). Se cuentan dos días hábiles hacia atrás desde el inicio, a la misma hora: lunes 10:00 → jueves 10:00; sábado 15:00 → jueves 15:00; con Navidad el viernes, lunes 10:00 → miércoles 10:00. Los feriados salen de `GET /feriados`, que los lee de la API pública ArgentinaDatos (respaldo: Nager.Date, sin puentes) y los guarda un día; si ninguna responde, se cuenta solo de lunes a viernes. No incluye feriados provinciales de Córdoba. Lo calcula `apps/web/src/lib/plazo-de-cancelacion.ts`. **El sistema no bloquea la cancelación fuera de plazo:** la registra siempre el Responsable de Eventos, no el cliente, así que la web le muestra una advertencia con el límite vencido y él decide si cancela igual (equipo, 11/12/2026). El plazo aplica a un evento **confirmado** (`Reservado`); una consulta sin seña (`EnConsulta`) se cancela en cualquier momento (decisión del PO, 16/10/2026). |
+| RN-08 | El presupuesto tiene una **vigencia de 10 días** desde su emisión; **cada modificación la reinicia** (decisión del PO, 05/10/2026), también el recálculo por cambio de fecha; recalcular con los precios de hoy después de un cambio del catálogo también (ver «Recálculo»). **Es una regla para el cliente** (reunión 05/11/2026): ve la leyenda «Este presupuesto tiene una validez de 10 días» en el PDF, en el cotizador, en la landing y en la cláusula o) de las condiciones. En el panel interno **no bloquea nada**: de la vigencia de los precios se encarga el incremento (RN-10) y la seña los congela. Vencida, un control automático lo pasa a `Expirado` y el sistema **muestra un aviso** al Responsable de Eventos («presupuesto vencido»); si le cambia la fecha, se recalcula y el aviso desaparece. El presupuesto **no se borra ni se cancela solo**: solo se da de baja a mano, si el Responsable de Eventos lo decide. |
 | RN-09 | **Modificaciones y plazo de 7 días.** El cliente puede modificar su consulta o evento hasta **7 días antes** de la fecha del evento; después, cualquier modificación del lado del cliente se **bloquea** (no solo se avisa). El Responsable de Eventos puede modificar **en todo momento**, sin límite de plazo. Esto reemplaza la condición del PDF sobre confirmar asistentes 7 días antes y sumar hasta 5 personas a 48 hs. |
-| RN-10 | **Incremento de precios.** El Responsable de Eventos define un **porcentaje de incremento mensual**, modificable en cualquier momento. Se aplica automáticamente al tarifario una vez por mes. Además puede aplicar aumentos **a mitad de mes**, **a todo el catálogo** o **a servicios puntuales**. No afecta a los servicios tercerizados ni a los presupuestos `Confirmado`; los `Estimado` de eventos `EnConsulta` se recalculan solos (ver «Recálculo automático»). **Tramos y porcentaje por servicio** (reunión 05/11/2026): el porcentaje general se carga en **tramos** con fecha de inicio y de fin, con un botón «+» para sumar tramos. Los tramos son **consecutivos**: el inicio de cada uno es el día siguiente al fin del anterior, y el sistema lo completa solo; si se cambia el fin de un tramo, el inicio del siguiente se corre solo, y si el fin nuevo cae después del fin del siguiente, el cambio se rechaza hasta ajustar o borrar ese tramo. **El último tramo no tiene fin**, así nunca queda un período sin porcentaje. Un servicio puede tener **su propio porcentaje**, que **reemplaza** al general (no se suman); al cambiar el general, el sistema avisa qué servicios tienen porcentaje propio y deja elegir rápido, en cada uno, si lo conserva o pasa al general. **Reunión 05/11/2026 → HU-34 del backlog.** Hasta entonces hay un solo porcentaje mensual (`ConfiguracionPrecios`). |
+| RN-10 | **Incremento de precios.** El Responsable de Eventos define un **porcentaje de incremento mensual**, modificable en cualquier momento. Se aplica automáticamente al tarifario una vez por mes: el día 1, cada servicio propio sube con su porcentaje propio o con el general del tramo vigente, y los salones con el general; queda en la auditoría a nombre del Sistema. Si la API estuvo apagada el día 1, lo aplica al levantar, mes por mes (Franco, 01/12/2026). Además puede aplicar aumentos **a mitad de mes**, **a todo el catálogo** o **a servicios puntuales**. No afecta a los servicios tercerizados ni a los presupuestos `Confirmado`; los `Estimado` de eventos `EnConsulta` cuyo precio cambia quedan con los precios anteriores y avisados, y el Responsable de Eventos decide si los recalcula (ver «Recálculo»; Franco, 10/12/2026). **Tramos y porcentaje por servicio** (reunión 05/11/2026): el porcentaje general se carga en **tramos** con fecha de inicio y de fin, con un botón «+» para sumar tramos. Los tramos son **consecutivos**: el inicio de cada uno es el día siguiente al fin del anterior, y el sistema lo completa solo; si se cambia el fin de un tramo, el inicio del siguiente se corre solo, y si el fin nuevo cae después del fin del siguiente, el cambio se rechaza hasta ajustar o borrar ese tramo. **El último tramo no tiene fin**, así nunca queda un período sin porcentaje. Un servicio puede tener **su propio porcentaje**, que **reemplaza** al general (no se suman); al cambiar el general, el sistema avisa qué servicios tienen porcentaje propio y deja elegir rápido, en cada uno, si lo conserva o pasa al general. **Construido con HU-34 del backlog**: el aumento de cada mes entra el día 1 con el porcentaje del tramo vigente ese día (S-10), y un día anterior al primer tramo va en 0%. Al cambiar los tramos, el porcentaje propio o el precio de lista de un servicio, o el precio de un salón, se avisan los `Estimado` de eventos `EnConsulta` que quedaron con los precios anteriores (antes del 10/12/2026 se recalculaban solos, HU-54), y los dos cambios son sensibles en la auditoría. |
 | RN-11 | **Recargo por modalidad.** Continuo en salón: +20%. En mesas con mozo: +30%. Se aplica **sobre el precio base por persona** del servicio, **sin IVA**, y **por cada servicio** en que el cliente elija esa modalidad (si elige tres coffees y marca continuo en dos, el recargo va solo en esos dos). Es opcional: el cliente elige. |
 | RN-12 | **El que seña primero se queda con el salón.** Puede haber varias consultas para el mismo salón, fecha y horario. Cuando una pasa a `Reservado`, las demás `EnConsulta` que se superponen **no se cancelan**: el sistema las marca como "en conflicto" y el Responsable de Eventos gestiona con esos clientes mover la fecha, el horario o el salón. Registrar la seña de una consulta cuyo horario ya está reservado por otro evento se rechaza. En un evento de varios días, el solapamiento se controla **por día y por salón** (HU-50). |
 | RN-13 | **Precios proyectados a la fecha del evento.** Cuando el cliente arma un presupuesto para una fecha futura, los precios de los servicios propios y del salón se proyectan aplicando el porcentaje mensual vigente, **compuesto**, una vez por cada mes entre el mes actual y el mes del evento: `precio_actual × (1 + p)^meses`. Sigue siendo compuesta porque se admiten porcentajes con decimales. Con tramos (RN-10), cada mes que atraviesa usa el porcentaje de su tramo, y un servicio con porcentaje propio usa el suyo (reunión 05/11/2026, HU-34 del backlog). Los tercerizados no se proyectan. Casos particulares los arregla a mano el Responsable de Eventos (RN-03). |

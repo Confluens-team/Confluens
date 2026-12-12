@@ -48,8 +48,8 @@ export function PresupuestoEstimado({
           <div className="text-sm">
             <p className="font-semibold">¡Listo! Generamos tu presupuesto estimado.</p>
             <p>
-              Un responsable de eventos va a revisar la disponibilidad del salón y se va a comunicar
-              con vos al {cliente.telefono}.
+              Es un estimado y está sujeto a cambios: un responsable de eventos va a revisar la
+              disponibilidad del salón y se va a comunicar con vos al {cliente.telefono}.
             </p>
           </div>
         </div>

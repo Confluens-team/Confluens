@@ -7,6 +7,7 @@ import {
 import {
   Building2,
   CalendarDays,
+  ChartColumn,
   CreditCard,
   Globe,
   History,
@@ -40,6 +41,7 @@ import { Personal } from '@/paginas/personal/Personal';
 import { AdministrarLanding } from '@/paginas/salones/AdministrarLanding';
 import { ConsultarSalones } from '@/paginas/salones/ConsultarSalones';
 import { ListadoConsultas } from '@/paginas/presupuestos/ListadoConsultas';
+import { ReporteIngresos } from '@/paginas/reportes/ReporteIngresos';
 import { RegistrarServicio } from '@/paginas/servicios/RegistrarServicio';
 
 type Pestania = 'agenda' | 'eventos' | 'consultas' | 'clientes' | 'configuracion' | 'cuenta';
@@ -56,7 +58,8 @@ const PESTANIAS: { valor: Pestania; texto: string; icono: typeof Inbox; bajada: 
     valor: 'eventos',
     texto: 'Eventos',
     icono: List,
-    bajada: 'Todos los eventos agrupados por mes, con filtros por salón y por estado.',
+    bajada:
+      'Los eventos por mes, del próximo al más lejano (los pasados al final), con filtros por salón y por estado.',
   },
   {
     valor: 'consultas',
@@ -108,6 +111,11 @@ const GRUPOS_DE_CONFIGURACION: {
       { valor: 'personal', texto: 'Personal', icono: ShieldCheck },
       { valor: 'auditoria', texto: 'Auditoría', icono: History },
     ],
+  },
+  // HU-21 del backlog: solo el GG y el ADM (veSeccion la oculta al resto).
+  {
+    titulo: 'Gerencia',
+    secciones: [{ valor: 'reportes', texto: 'Reporte de ingresos', icono: ChartColumn }],
   },
 ];
 
@@ -162,6 +170,7 @@ function ConfiguracionDeNegocio({ sesion }: { sesion: Sesion }) {
         )}
         {seccion === 'personal' && veSeccion(rol, 'personal') && <Personal sesion={sesion} />}
         {seccion === 'auditoria' && veSeccion(rol, 'auditoria') && <Auditoria />}
+        {seccion === 'reportes' && veSeccion(rol, 'reportes') && <ReporteIngresos />}
       </div>
     </div>
   );

@@ -14,10 +14,11 @@ vi.mock('./presupuestos.repositorio.js', () => ({
   reemplazarSalonesDelEvento: vi.fn(),
   buscarServiciosPorIds: vi.fn(),
   crearEnTransaccion: vi.fn((ejecutar: (tx: undefined) => unknown) => ejecutar(undefined)),
-  obtenerPorcentajeMensual: vi.fn(() => Promise.resolve('0')),
+  obtenerTramosIncremento: vi.fn(() => Promise.resolve([])),
   buscarEventoParaReutilizar: vi.fn(),
   buscarSalonesReservadosEseDia: vi.fn(() => Promise.resolve([])),
   buscarPresupuestoDetallado: vi.fn(),
+  presupuestoAlEnviarElPdf: vi.fn(),
   actualizarEvento: vi.fn(),
   actualizarPresupuesto: vi.fn(),
   reemplazarLineas: vi.fn(),
@@ -70,6 +71,7 @@ function servicio(
     porPersona: true,
     tercerizado: false,
     admiteModalidad: false,
+    porcentajeIncremento: null,
     activo: true,
     categoria: null,
     fotoUrl: null,
@@ -94,6 +96,9 @@ function consulta(datos: Record<string, unknown> = {}, evento: Record<string, un
     ocultoEn: null as Date | null,
     avisoRecepcionEn: null as Date | null,
     envioFormalEn: null as Date | null,
+    cambioTrasEnvioEn: null as Date | null,
+    preciosDesactualizadosEn: null as Date | null,
+    recalculoDescartado: null as string | null,
     creadoEn: new Date(),
     actualizadoEn: new Date(),
     evento: {
@@ -130,6 +135,7 @@ function consulta(datos: Record<string, unknown> = {}, evento: Record<string, un
           eventoId: 20,
           salonId: salonParana.id,
           distribucionId: null as number | null,
+          distribucionOtra: null as string | null,
           inicio: null as Date | null,
           fin: null as Date | null,
           estado: 'EnConsulta' as const,
@@ -218,6 +224,43 @@ beforeEach(() => {
 });
 
 describe('GET /api/presupuestos/:id (HU-12)', () => {
+  it('con la marca de reenvío trae cuándo cambió, el total que tiene el cliente y cada línea cambiada', async () => {
+    const enviadoEn = new Date('2026-10-18T13:00:00.000Z');
+    buscarPresupuestoDetalladoMock.mockResolvedValueOnce(
+      consulta({
+        envioFormalEn: enviadoEn,
+        cambioTrasEnvioEn: new Date('2026-10-20T10:00:00.000Z'),
+      }),
+    );
+    // Dos cambios de precio después del PDF: el salón y el coffee. Las dos líneas aparecen.
+    vi.mocked(repo.presupuestoAlEnviarElPdf).mockResolvedValueOnce({
+      total: '200000.00',
+      lineas: [
+        { descripcion: 'Salón Paraná (jornada completa)', subtotal: '130000.00' },
+        { descripcion: 'Coffee Refresh', subtotal: '70000.00' },
+      ],
+    });
+
+    const respuesta = await request(app).get('/api/presupuestos/31').set('Cookie', [cookieRE]);
+
+    expect(respuesta.body.data.cambioTrasEnvio).toEqual({
+      en: '2026-10-20T10:00:00.000Z',
+      totalEnviado: '200000.00',
+      lineas: [
+        { descripcion: 'Salón Paraná (jornada completa)', antes: '130000.00', ahora: '142200.00' },
+        { descripcion: 'Coffee Refresh', antes: '70000.00', ahora: '80000.00' },
+      ],
+    });
+    expect(repo.presupuestoAlEnviarElPdf).toHaveBeenCalledWith(31, enviadoEn);
+  });
+
+  it('sin la marca no busca el total enviado', async () => {
+    const respuesta = await request(app).get('/api/presupuestos/31').set('Cookie', [cookieRE]);
+
+    expect(respuesta.body.data.cambioTrasEnvio).toBeNull();
+    expect(repo.presupuestoAlEnviarElPdf).not.toHaveBeenCalled();
+  });
+
   it('devuelve la consulta con su jornada, cliente, salón y líneas', async () => {
     const respuesta = await request(app).get('/api/presupuestos/31').set('Cookie', [cookieRE]);
 
@@ -620,9 +663,56 @@ describe('PATCH /api/presupuestos/:id (HU-12)', () => {
       modalidad: 'Normal' as const,
       precioBase: null,
       horaEstimada: null,
+      observacion: null,
     });
     // 142200 + 12 × 8000 + 2 × 12500
     expect((datosDelPresupuesto() as { total: string }).total).toBe('263200.00');
+  });
+
+  // HU-51: cada servicio propio del evento lleva su observación, sin importes.
+  it('guarda la observación de un servicio propio, sin espacios de más', async () => {
+    await request(app)
+      .patch('/api/presupuestos/31')
+      .set('Cookie', [cookieRE])
+      .send({
+        ...bodyBase,
+        adicionales: [
+          {
+            descripcion: 'Decoración con globos',
+            cantidad: 1,
+            precioUnitario: '12500',
+            observacion: '  Colores del club, en la mesa principal ',
+          },
+          { descripcion: 'Torta', cantidad: 1, precioUnitario: '9000', observacion: '   ' },
+        ],
+      });
+
+    expect(lineasGuardadas()[2]).toMatchObject({
+      descripcion: 'Decoración con globos',
+      observacion: 'Colores del club, en la mesa principal',
+    });
+    // Vacía cuenta como sin observación.
+    expect(lineasGuardadas()[3]).toMatchObject({ descripcion: 'Torta', observacion: null });
+  });
+
+  it('responde 400 si la observación de un servicio propio lleva un importe', async () => {
+    const respuesta = await request(app)
+      .patch('/api/presupuestos/31')
+      .set('Cookie', [cookieRE])
+      .send({
+        ...bodyBase,
+        adicionales: [
+          {
+            descripcion: 'Decoración',
+            cantidad: 1,
+            precioUnitario: '12500',
+            observacion: 'Incluye flores por $ 3000',
+          },
+        ],
+      });
+
+    expect(respuesta.status).toBe(400);
+    expect(respuesta.body.error.details[0].campo).toBe('adicionales.0.observacion');
   });
 
   it('responde 400 VALIDATION_ERROR si un adicional no tiene descripción o precio', async () => {
@@ -1497,7 +1587,36 @@ describe('PATCH /api/presupuestos/:id/seguimiento', () => {
     expect(actualizarPresupuestoMock).toHaveBeenCalledWith(31, {
       avisoRecepcionEn: avisadoEn,
       envioFormalEn: expect.any(Date),
+      cambioTrasEnvioEn: null,
     });
+  });
+
+  it('volver a mandar el PDF después de un recálculo borra la marca y renueva la fecha del envío', async () => {
+    const enviadoEn = new Date('2026-10-18T13:00:00.000Z');
+    buscarPresupuestoDetalladoMock.mockResolvedValue(
+      consulta({
+        envioFormalEn: enviadoEn,
+        cambioTrasEnvioEn: new Date('2026-10-20T10:00:00.000Z'),
+      }),
+    );
+
+    await seguimiento({ envioFormal: true });
+
+    const [, datos] = actualizarPresupuestoMock.mock.calls[0]!;
+    expect(datos).toMatchObject({ cambioTrasEnvioEn: null });
+    expect((datos as { envioFormalEn: Date }).envioFormalEn.getTime()).toBeGreaterThan(
+      enviadoEn.getTime(),
+    );
+  });
+
+  it('el aviso de recepción solo no toca la marca de reenvío', async () => {
+    buscarPresupuestoDetalladoMock.mockResolvedValue(
+      consulta({ cambioTrasEnvioEn: new Date('2026-10-20T10:00:00.000Z') }),
+    );
+
+    await seguimiento({ avisoRecepcion: true });
+
+    expect(actualizarPresupuestoMock.mock.calls[0]![1]).not.toHaveProperty('cambioTrasEnvioEn');
   });
 
   it('destildar lo deja en null', async () => {
@@ -1510,6 +1629,7 @@ describe('PATCH /api/presupuestos/:id/seguimiento', () => {
     expect(actualizarPresupuestoMock).toHaveBeenCalledWith(31, {
       avisoRecepcionEn: undefined,
       envioFormalEn: null,
+      cambioTrasEnvioEn: null,
     });
   });
 
@@ -1694,7 +1814,7 @@ describe('PATCH /api/presupuestos/:id — varios salones', () => {
 
 describe('PATCH /api/presupuestos/:id — modalidad (RN-11) y proyección (RN-13)', () => {
   const lineasGuardadas = () => reemplazarLineasMock.mock.calls[0]![1];
-  const obtenerPorcentajeMensualMock = vi.mocked(repo.obtenerPorcentajeMensual);
+  const obtenerTramosMock = vi.mocked(repo.obtenerTramosIncremento);
   const coffeeConModalidad = servicio({
     id: 1,
     nombre: 'Coffee Refresh',
@@ -1742,7 +1862,7 @@ describe('PATCH /api/presupuestos/:id — modalidad (RN-11) y proyección (RN-13
   });
 
   it('proyecta a la fecha del evento el precio de un servicio nuevo, pero no el de un tercerizado', async () => {
-    obtenerPorcentajeMensualMock.mockResolvedValue('10');
+    obtenerTramosMock.mockResolvedValue([{ desde: '2000-01-01', hasta: null, porcentaje: '10' }]);
     buscarServiciosPorIdsMock.mockResolvedValue([lunch, audiovisual]);
 
     const respuesta = await request(app)
@@ -1761,13 +1881,13 @@ describe('PATCH /api/presupuestos/:id — modalidad (RN-11) y proyección (RN-13
     expect(respuesta.status).toBe(200);
     expect(lineasGuardadas()[1]).toMatchObject({ servicioId: 3, precioUnitario: '1210.00' });
     expect(lineasGuardadas()[2]).toMatchObject({ servicioId: 4, precioUnitario: '1000.00' });
-    obtenerPorcentajeMensualMock.mockResolvedValue('0');
+    obtenerTramosMock.mockResolvedValue([]);
   });
 
   // HU-54: con otra fecha, lo que no trae precio deja de usar el congelado y toma el de la fecha
   // nueva, proyectado (RN-13). El salón y el coffee estaban a 142200 y 8000.
   it('si cambia la fecha, el salón y los servicios sin precio toman el de la fecha nueva (HU-54)', async () => {
-    obtenerPorcentajeMensualMock.mockResolvedValue('10');
+    obtenerTramosMock.mockResolvedValue([{ desde: '2000-01-01', hasta: null, porcentaje: '10' }]);
     buscarServiciosPorIdsMock.mockResolvedValue([coffeeConModalidad]);
 
     const respuesta = await request(app)
@@ -1782,11 +1902,11 @@ describe('PATCH /api/presupuestos/:id — modalidad (RN-11) y proyección (RN-13
       precioUnitario: (Number(salonParana.precioJornadaCompleta) * 1.1).toFixed(2),
     });
     expect(lineasGuardadas()[1]).toMatchObject({ servicioId: 1, precioUnitario: '9603.00' });
-    obtenerPorcentajeMensualMock.mockResolvedValue('0');
+    obtenerTramosMock.mockResolvedValue([]);
   });
 
   it('con la misma fecha conserva los precios congelados aunque el catálogo haya cambiado (HU-54)', async () => {
-    obtenerPorcentajeMensualMock.mockResolvedValue('10');
+    obtenerTramosMock.mockResolvedValue([{ desde: '2000-01-01', hasta: null, porcentaje: '10' }]);
     buscarServiciosPorIdsMock.mockResolvedValue([coffeeConModalidad]);
 
     const respuesta = await request(app)
@@ -1796,7 +1916,7 @@ describe('PATCH /api/presupuestos/:id — modalidad (RN-11) y proyección (RN-13
 
     expect(respuesta.status).toBe(200);
     expect(lineasGuardadas()[1]).toMatchObject({ servicioId: 1, precioUnitario: '8000.00' });
-    obtenerPorcentajeMensualMock.mockResolvedValue('0');
+    obtenerTramosMock.mockResolvedValue([]);
   });
 
   it('acepta el mismo servicio dos veces con distinta modalidad y cada línea conserva su base', async () => {

@@ -3,14 +3,10 @@ import type {
   ModalidadServicio,
   TipoEventoSocial,
   TipoJornada,
+  TramoDeIncremento,
 } from '@confluens/shared';
 
-import {
-  calcularDiferencia,
-  enTransaccion,
-  registrarAuditoria,
-  registrarAuditorias,
-} from '../../lib/auditoria.js';
+import { enTransaccion, registrarAuditoria } from '../../lib/auditoria.js';
 import { correspondenciaDeDias } from '../../lib/correspondencia-de-dias.js';
 import { prisma } from '../../lib/prisma.js';
 import type { Prisma } from '../../generated/prisma/client.js';
@@ -30,8 +26,21 @@ export async function buscarClientePorCorreo(
   return tx.cliente.findFirst({ where: { correo } });
 }
 
+// El correo no tiene índice único (hay fichas viejas cargadas a mano), así que antes de dar de alta
+// un cliente desde la consulta manual se busca sin distinguir mayúsculas, como en HU-17.
+export async function buscarClientePorCorreoSinMayusculas(
+  correo: string,
+  tx: Prisma.TransactionClient = prisma,
+) {
+  return tx.cliente.findFirst({ where: { correo: { equals: correo, mode: 'insensitive' } } });
+}
+
+export async function buscarClientePorId(id: number, tx: Prisma.TransactionClient = prisma) {
+  return tx.cliente.findUnique({ where: { id } });
+}
+
 export async function crearCliente(
-  datos: { nombre: string; telefono: string; correo: string },
+  datos: { nombre: string; apellido?: string | null; telefono: string; correo: string },
   tx: Prisma.TransactionClient = prisma,
 ) {
   return enTransaccion(tx, async (t) => {
@@ -46,8 +55,7 @@ export async function crearCliente(
   });
 }
 
-// ADR 0008: la consulta social toma el cliente de la sesión. Nunca crea una ficha: los clientes
-// solo se dan de alta registrándose (dominio.md).
+// ADR 0008: la consulta social del cliente toma el cliente de la sesión y nunca crea una ficha.
 export async function buscarClientePorUsuarioId(
   usuarioId: number,
   tx: Prisma.TransactionClient = prisma,
@@ -63,6 +71,43 @@ export async function buscarSalon(salonId: number, tx: Prisma.TransactionClient 
 // recibe, no por id, así la primera línea del presupuesto es el primer salón elegido.
 export async function buscarSalonesPorIds(ids: number[], tx: Prisma.TransactionClient = prisma) {
   return tx.salon.findMany({ where: { id: { in: ids } } });
+}
+
+export async function buscarDistribucionesPorIds(
+  ids: number[],
+  tx: Prisma.TransactionClient = prisma,
+) {
+  return tx.distribucion.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, salonId: true, nombre: true },
+  });
+}
+
+/**
+ * Fija la distribución de cada salón de un día (pruebas manuales, 08/12/2026): en una consulta se
+ * guarda día por día, sin pasar por agendar. Va después de `reemplazarSalonesDelEvento`, así el
+ * renglón del salón ya existe. Se audita como los salones, un campo del evento con la distribución
+ * entre paréntesis; si no cambió nada, no queda registro.
+ */
+export async function fijarDistribucionesDelDia(
+  eventoId: number,
+  diaId: number,
+  // Por salón, su distribución o «Otro» (distribucionId null y el armado escrito a mano).
+  distribuciones: Map<number, { distribucionId: number | null; distribucionOtra: string | null }>,
+  tx: Prisma.TransactionClient = prisma,
+) {
+  await enTransaccion(tx, async (t) => {
+    const antes = await salonesDelEvento(eventoId, t);
+    for (const [salonId, armado] of distribuciones) {
+      await t.eventoSalon.updateMany({ where: { diaId, salonId }, data: armado });
+    }
+    await registrarAuditoria(t, {
+      entidad: 'Evento',
+      entidadId: eventoId,
+      anterior: { salones: antes },
+      nuevo: { salones: await salonesDelEvento(eventoId, t) },
+    });
+  });
 }
 
 /**
@@ -174,12 +219,17 @@ export async function crearSalonesDeLosDias(
 export async function salonesDelEvento(eventoId: number, tx: Prisma.TransactionClient) {
   const filas = await tx.eventoSalon.findMany({
     where: { eventoId },
-    select: { salon: { select: { nombre: true } }, distribucion: { select: { nombre: true } } },
+    select: {
+      salon: { select: { nombre: true } },
+      distribucion: { select: { nombre: true } },
+      distribucionOtra: true,
+    },
     orderBy: { salonId: 'asc' },
   });
-  return filas.map((fila) =>
-    fila.distribucion ? `${fila.salon.nombre} (${fila.distribucion.nombre})` : fila.salon.nombre,
-  );
+  return filas.map((fila) => {
+    const armado = fila.distribucion?.nombre ?? fila.distribucionOtra;
+    return armado ? `${fila.salon.nombre} (${armado})` : fila.salon.nombre;
+  });
 }
 
 // No filtra por `activo`: el servicio necesita distinguir "no existe" (404) de "existe pero no
@@ -337,6 +387,8 @@ export interface LineaNueva {
   subtotal: string;
   aCotizar: boolean;
   horaEstimada: string | null;
+  // HU-51: la observación de un servicio propio del evento. Las demás líneas no la llevan.
+  observacion?: string | null;
   // HU-50: el día del evento al que pertenece la línea. Si no viene, el repositorio usa el único día
   // del evento (hoy todos los eventos tienen uno; las partes siguientes lo mandan).
   diaId?: number;
@@ -448,8 +500,11 @@ export async function obtenerPresupuestos(filtros: FiltrosPresupuestos) {
       total: true,
       avisoRecepcionEn: true,
       envioFormalEn: true,
+      cambioTrasEnvioEn: true,
+      preciosDesactualizadosEn: true,
       evento: {
         select: {
+          estado: true,
           fecha: true,
           fechaFin: true,
           tipo: true,
@@ -822,86 +877,72 @@ export async function buscarDistribucionPorNombre(
   return tx.distribucion.findFirst({ where: { salonId, nombre, activo: true } });
 }
 
-// RN-13: el porcentaje de incremento mensual. La fila la crea la migración; si faltara (una base
-// armada a mano), es 0 y no se proyecta nada.
-export async function obtenerPorcentajeMensual(tx: Prisma.TransactionClient = prisma) {
-  const configuracion = await tx.configuracionPrecios.findUnique({ where: { id: 1 } });
-  return configuracion?.porcentajeMensual.toString() ?? '0';
+// RN-13 con tramos (HU-34): el porcentaje general de incremento por tramos, en orden. La migración
+// crea el primero; sin tramos (una base armada a mano) no se proyecta nada.
+export async function obtenerTramosIncremento(
+  tx: Prisma.TransactionClient = prisma,
+): Promise<TramoDeIncremento[]> {
+  const tramos = await tx.tramoIncremento.findMany({ orderBy: { desde: 'asc' } });
+  return tramos.map((tramo) => ({
+    desde: tramo.desde.toISOString().slice(0, 10),
+    hasta: tramo.hasta?.toISOString().slice(0, 10) ?? null,
+    porcentaje: tramo.porcentaje.toFixed(2),
+  }));
 }
 
-// HU-54: los presupuestos que se recalculan al cambiar el porcentaje de incremento: Estimado, de un
-// evento EnConsulta y ya armados (con vencimiento; una consulta social sin armar no tiene líneas).
-// Quedan afuera los Expirado (esperan un cambio de fecha), los Confirmado (congelados por la seña)
-// y los Estimado sobrantes de un evento ya confirmado con otro presupuesto.
+// Lo que hace falta para recalcular un presupuesto con los precios de hoy (HU-54): sus líneas con el
+// servicio y el salón del catálogo, la fecha del evento (la referencia de RN-13 es el último día) y
+// las marcas del aviso de precios (Franco, 10/12/2026).
+const seleccionParaRecalcular = {
+  id: true,
+  estado: true,
+  total: true,
+  envioFormalEn: true,
+  preciosDesactualizadosEn: true,
+  recalculoDescartado: true,
+  evento: { select: { estado: true, fecha: true, fechaFin: true } },
+  lineas: { include: { servicio: true, salon: true }, orderBy: { id: 'asc' } },
+} satisfies Prisma.PresupuestoSelect;
+
+// Los presupuestos que un cambio del catálogo puede dejar con los precios anteriores: Estimado, de
+// un evento EnConsulta y ya armados (con vencimiento; una consulta social sin armar no tiene líneas).
+// Quedan afuera los Expirado (se recalculan al cambiarles la fecha), los Confirmado (la seña congela
+// los precios) y los Estimado sobrantes de un evento ya confirmado con otro presupuesto.
 export async function listarEstimadosParaRecalcular(tx: Prisma.TransactionClient = prisma) {
   return tx.presupuesto.findMany({
     where: { estado: 'Estimado', venceEn: { not: null }, evento: { estado: 'EnConsulta' } },
-    select: {
-      id: true,
-      // El total y las líneas de antes sirven también para auditar sin volver a leerlos.
-      total: true,
-      // HU-50: el recálculo se proyecta al último día del evento, que es la referencia (RN-13).
-      evento: { select: { fecha: true, fechaFin: true } },
-      lineas: { include: { servicio: true, salon: true }, orderBy: { id: 'asc' } },
-    },
+    select: seleccionParaRecalcular,
   });
 }
 
-// Un presupuesto recalculado (HU-54), con lo que tenía antes, ya leído por listarEstimadosParaRecalcular.
-export interface PresupuestoRecalculado {
-  id: number;
-  totalAnterior: Prisma.Decimal;
-  lineasAnteriores: Parameters<typeof resumenDeLineas>[0];
-  lineas: LineaNueva[];
-  total: string;
+// Un presupuesto, con lo mismo que listarEstimadosParaRecalcular: para mostrar el comparativo y para
+// recalcularlo o mantener sus precios.
+export async function buscarParaRecalcular(id: number, tx: Prisma.TransactionClient = prisma) {
+  return tx.presupuesto.findUnique({ where: { id }, select: seleccionParaRecalcular });
 }
 
 /**
- * HU-54 con HU-25 del backlog: guarda el recálculo masivo y lo audita a nombre del Sistema, con el
- * menor número de consultas posible porque corre dentro de una sola transacción. El estado anterior
- * ya viene leído, los presupuestos que no cambian no se escriben y la auditoría de todos va en un
- * solo insert al final. Devuelve cuántos cambiaron.
+ * Franco, 10/12/2026: deja marcados con los precios anteriores los presupuestos de `marcar` (los que
+ * ya estaban marcados conservan la fecha de la primera vez) y saca la marca de los de `desmarcar`,
+ * que volvieron a coincidir con el catálogo. No toca las líneas ni el total, así que no hay nada
+ * que auditar: los precios del presupuesto no cambian hasta que el Responsable de Eventos decide.
  */
-export async function guardarRecalculo(
-  recalculados: PresupuestoRecalculado[],
-  tx: Prisma.TransactionClient,
-): Promise<number> {
-  const cambios = recalculados.flatMap((recalculado) => {
-    const anterior = {
-      total: recalculado.totalAnterior,
-      lineas: resumenDeLineas(recalculado.lineasAnteriores),
-    };
-    const nuevo = { total: recalculado.total, lineas: resumenDeLineas(recalculado.lineas) };
-    return calcularDiferencia(anterior, nuevo) ? [{ recalculado, anterior, nuevo }] : [];
-  });
-  for (const { recalculado } of cambios) {
-    await tx.lineaPresupuesto.deleteMany({ where: { presupuestoId: recalculado.id } });
-    await tx.lineaPresupuesto.createMany({
-      data: recalculado.lineas.map((linea) => {
-        if (linea.diaId === undefined) {
-          throw new Error(
-            `La línea «${linea.descripcion}» del presupuesto ${recalculado.id} no trae su día`,
-          );
-        }
-        return { ...linea, presupuestoId: recalculado.id, diaId: linea.diaId };
-      }),
-    });
-    await tx.presupuesto.update({
-      where: { id: recalculado.id },
-      data: { total: recalculado.total },
+export async function marcarPreciosDesactualizados(
+  marcas: { marcar: number[]; desmarcar: number[] },
+  tx: Prisma.TransactionClient = prisma,
+): Promise<void> {
+  if (marcas.marcar.length > 0) {
+    await tx.presupuesto.updateMany({
+      where: { id: { in: marcas.marcar }, preciosDesactualizadosEn: null },
+      data: { preciosDesactualizadosEn: new Date() },
     });
   }
-  await registrarAuditorias(
-    tx,
-    cambios.map(({ recalculado, anterior, nuevo }) => ({
-      usuarioId: null,
-      entidad: 'Presupuesto' as const,
-      entidadId: recalculado.id,
-      anterior,
-      nuevo,
-    })),
-  );
-  return cambios.length;
+  if (marcas.desmarcar.length > 0) {
+    await tx.presupuesto.updateMany({
+      where: { id: { in: marcas.desmarcar }, preciosDesactualizadosEn: { not: null } },
+      data: { preciosDesactualizadosEn: null },
+    });
+  }
 }
 
 // HU-24: el evento que se reutiliza, con sus salones (y la distribución de cada uno) y sus
@@ -1006,14 +1047,55 @@ export async function buscarSalonesOcupadosPorDia(
 export { buscarChoquesPorDia } from '../eventos/eventos.repositorio.js';
 import type { buscarChoquesPorDia } from '../eventos/eventos.repositorio.js';
 
+// Una línea del presupuesto como quedó en la auditoría: solo lo que muestra el aviso de reenvío.
+export interface LineaEnviada {
+  descripcion: string;
+  subtotal: string;
+}
+
+// El presupuesto que tiene el cliente, como estaba cuando se mandó el PDF: el anterior del primer
+// cambio de total auditado desde el envío (un recálculo o una modificación a mano), con su total y
+// sus líneas. Null si no hay ninguno.
+export async function presupuestoAlEnviarElPdf(
+  presupuestoId: number,
+  enviadoEn: Date,
+): Promise<{ total: string; lineas: LineaEnviada[] } | null> {
+  const cambio = await prisma.auditLog.findFirst({
+    where: {
+      entidad: 'Presupuesto',
+      entidadId: String(presupuestoId),
+      fecha: { gte: enviadoEn },
+      campos: { has: 'total' },
+    },
+    orderBy: { fecha: 'asc' },
+    select: { valorAnterior: true },
+  });
+  const anterior = cambio?.valorAnterior as { total?: unknown; lineas?: unknown } | null;
+  if (typeof anterior?.total !== 'string') return null;
+  const lineas = Array.isArray(anterior.lineas)
+    ? (anterior.lineas as Record<string, unknown>[])
+    : [];
+  return {
+    total: anterior.total,
+    lineas: lineas.map((linea) => ({
+      descripcion: String(linea['descripcion'] ?? ''),
+      subtotal: String(linea['subtotal'] ?? '0'),
+    })),
+  };
+}
+
 export type PresupuestosRepositorio = {
   buscarClientePorCorreo: typeof buscarClientePorCorreo;
   buscarClientePorUsuarioId: typeof buscarClientePorUsuarioId;
+  buscarClientePorCorreoSinMayusculas: typeof buscarClientePorCorreoSinMayusculas;
+  buscarClientePorId: typeof buscarClientePorId;
   crearCliente: typeof crearCliente;
   buscarSalon: typeof buscarSalon;
   buscarSalonesPorIds: typeof buscarSalonesPorIds;
   quitarSalonesDelEvento: typeof quitarSalonesDelEvento;
   reemplazarSalonesDelEvento: typeof reemplazarSalonesDelEvento;
+  buscarDistribucionesPorIds: typeof buscarDistribucionesPorIds;
+  fijarDistribucionesDelDia: typeof fijarDistribucionesDelDia;
   crearSalonesDeLosDias: typeof crearSalonesDeLosDias;
   crearDiasDelEvento: typeof crearDiasDelEvento;
   buscarServiciosPorIds: typeof buscarServiciosPorIds;
@@ -1031,9 +1113,11 @@ export type PresupuestosRepositorio = {
   reemplazarDiasYLineas: typeof reemplazarDiasYLineas;
   sumarPagos: typeof sumarPagos;
   buscarDistribucionPorNombre: typeof buscarDistribucionPorNombre;
-  obtenerPorcentajeMensual: typeof obtenerPorcentajeMensual;
+  obtenerTramosIncremento: typeof obtenerTramosIncremento;
   listarEstimadosParaRecalcular: typeof listarEstimadosParaRecalcular;
-  guardarRecalculo: typeof guardarRecalculo;
+  buscarParaRecalcular: typeof buscarParaRecalcular;
+  marcarPreciosDesactualizados: typeof marcarPreciosDesactualizados;
+  presupuestoAlEnviarElPdf: typeof presupuestoAlEnviarElPdf;
   buscarEventoParaReutilizar: typeof buscarEventoParaReutilizar;
   buscarSalonesReservadosEseDia: typeof buscarSalonesReservadosEseDia;
   buscarSalonesOcupadosPorDia: typeof buscarSalonesOcupadosPorDia;

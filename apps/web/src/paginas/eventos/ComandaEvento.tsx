@@ -134,6 +134,12 @@ function TablaServicios({
                   · {NOMBRE_MODALIDAD[linea.modalidad]}
                 </span>
               )}
+              {/* HU-51: la observación del servicio propio, para saber a qué corresponde. */}
+              {linea.observacion && (
+                <span className="block text-sm text-muted-foreground print:text-black">
+                  {linea.observacion}
+                </span>
+              )}
             </td>
             <td
               className={cn('text-right font-serif font-semibold tabular-nums', densidad.cantidad)}
@@ -329,7 +335,7 @@ function Hoja({
       {aMano.length > 0 && (
         <section className="mt-6 break-inside-avoid">
           <h3 className="text-[0.65rem] font-semibold tracking-[0.2em] text-muted-foreground uppercase">
-            Otros ítems cargados a mano
+            Servicios propios del evento
           </h3>
           <TablaServicios lineas={aMano} densidad={densidad} />
         </section>

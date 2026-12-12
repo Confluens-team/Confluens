@@ -63,6 +63,12 @@ export const esquemaPresupuestoListado = z.object({
   // Seguimiento con el cliente. Sin aviso de recepción, la consulta se lista como «Nuevo».
   avisoRecepcionEn: esquemaFechaHora.nullable(),
   envioFormalEn: esquemaFechaHora.nullable(),
+  // Un recálculo automático cambió el total después de mandar el PDF: hay que reenviarlo (Franco,
+  // 01/12/2026). Null: nada que reenviar.
+  cambioTrasEnvioEn: esquemaFechaHora.nullable(),
+  // Un cambio del catálogo lo dejó con los precios anteriores y el Responsable de Eventos todavía no
+  // decidió si recalcular o mantenerlos (Franco, 10/12/2026). Null: nada que decidir.
+  preciosDesactualizadosEn: esquemaFechaHora.nullable(),
 });
 export type PresupuestoListado = z.infer<typeof esquemaPresupuestoListado>;
 
@@ -93,3 +99,11 @@ export const esquemaSeguimientoConsulta = z
     message: 'Indicá el aviso de recepción o el envío formal',
   });
 export type SeguimientoConsulta = z.infer<typeof esquemaSeguimientoConsulta>;
+
+// Body de POST /presupuestos/:id/precios (Franco, 10/12/2026): qué hace el Responsable de Eventos con
+// un presupuesto que quedó con los precios anteriores. `recalcular` toma los de hoy (y reinicia la
+// vigencia, RN-08); `mantener` conserva los anteriores y saca el aviso hasta el próximo cambio.
+export const esquemaDecisionDePrecios = z.object({
+  accion: z.enum(['recalcular', 'mantener'], 'Indicá si recalculás o mantenés los precios'),
+});
+export type DecisionDePrecios = z.infer<typeof esquemaDecisionDePrecios>;

@@ -2,13 +2,12 @@ import {
   aplicarModalidad,
   DIAS_VIGENCIA_PRESUPUESTO,
   desglosarIva,
+  esquemaObservacionLinea,
   ETIQUETAS_TIPO_EVENTO_SOCIAL,
   fechasDeLaFranja,
-  hoyEnZonaEventos,
+  MAXIMO_OBSERVACION_LINEA,
   MAXIMO_PERSONAS_EVENTO,
   MODALIDADES_SERVICIO,
-  mesesHastaEvento,
-  proyectarPrecio,
   sumarDias,
   type ConsultaDetallada,
   type ModalidadServicio,
@@ -17,6 +16,7 @@ import {
   type TipoEvento,
   type TipoEventoSocial,
   type TipoJornada,
+  type TramoDeIncremento,
 } from '@confluens/shared';
 import {
   AlertTriangle,
@@ -31,7 +31,7 @@ import {
   X,
 } from 'lucide-react';
 import { Dialog } from 'radix-ui';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 
 import { CintaDeDias, type DiaDeLaCinta } from '@/components/CintaDeDias';
 import {
@@ -59,6 +59,7 @@ import { agruparPorCategoria } from '@/lib/catalogo';
 import { nombreDeJornada } from '@/lib/dias-del-evento';
 import { formatearFechaNumerica, formatearPesos, nombreCompleto } from '@/lib/formato';
 import {
+  DISTRIBUCION_OTRA,
   type DiaParaAgendar,
   diaListoParaAgendar,
   horaFueraDelHorario,
@@ -77,12 +78,19 @@ import {
   diaDeSemanaCorto,
   resumenDelDia,
 } from '@/lib/cinta-de-dias';
+import { proyectorDePrecios, textoDelIncremento } from '@/lib/incremento';
 import { cn } from '@/lib/utils';
 import { ObservacionesDelEvento } from '@/paginas/eventos/ObservacionesDelEvento';
-import { type CambioDePrecio, cambiosDePrecio, preciosParaFecha } from './recalculo-por-fecha';
+import {
+  type CambioDePrecio,
+  cambiosDePrecio,
+  conPreciosGuardados,
+  preciosParaFecha,
+} from './recalculo-por-fecha';
 import { ComentariosDelCliente } from './ComentariosDelCliente';
 import { CopiarDiaCargado, type OpcionDeCopia } from './cotizador/CopiarDiaCargado';
 import { EncabezadoDeConsulta, type PestaniaDeConsulta } from './EncabezadoDeConsulta';
+import { AvisoPreciosDesactualizados } from './AvisoPreciosDesactualizados';
 import { SeguimientoConsulta } from './SeguimientoConsulta';
 import { DisposicionConPagos } from '@/paginas/eventos/DisposicionConPagos';
 import { HistorialDelRegistro } from '@/paginas/auditoria/HistorialDelRegistro';
@@ -107,6 +115,9 @@ interface LineaEditable {
   tercerizado: boolean;
   modalidad: ModalidadServicio;
   admiteModalidad: boolean;
+  // HU-51: la observación de un servicio propio del evento ('' sin observación). Las líneas del
+  // catálogo no la llevan.
+  observacion: string;
 }
 
 interface SalonEditable {
@@ -124,14 +135,28 @@ interface DiaEditable {
   inicio: string;
   fin: string;
   salonesSel: SalonEditable[];
-  // La distribución de cada salón del día: id del salón → id de la distribución ('' sin elegir).
+  // La distribución de cada salón del día: id del salón → id de la distribución ('' sin elegir,
+  // DISTRIBUCION_OTRA para «Otro»). El texto de «Otro», aparte, por salón (Franco, 10/12/2026).
   distribuciones: Record<number, string>;
+  distribucionesOtras: Record<number, string>;
   lineas: LineaEditable[];
+  // La fecha con la que este día está guardado; sin día guardado (uno nuevo de la franja o una
+  // copia), undefined. Contra lo guardado de esa fecha se comparan los precios al mover la franja
+  // (pruebas manuales, 08/12/2026): buscarlo por la fecha nueva no encontraba nada y el aviso de
+  // precios recalculados no salía.
+  fechaGuardada?: string;
 }
 
 const OTRO = 'otro';
+// El servicio propio que se está por agregar (HU-51), vacío.
+const OTRO_VACIO = { descripcion: '', cantidad: '1', precio: '', observacion: '' };
 const esEntero = (valor: string) => /^\d+$/.test(valor) && Number(valor) > 0;
 const esImporte = (valor: string) => /^\d{1,10}(\.\d{1,2})?$/.test(valor);
+// HU-51: el mismo control que hace la API (largo y sin importes); null si está bien.
+const errorDeObservacion = (texto: string): string | null => {
+  const resultado = esquemaObservacionLinea.safeParse(texto);
+  return resultado.success ? null : (resultado.error.issues[0]?.message ?? 'Observación inválida');
+};
 const subtotal = (cantidad: string, precio: string) =>
   esEntero(cantidad) && esImporte(precio) ? Number(cantidad) * Number(precio) : 0;
 const precioConRecargo = (linea: LineaEditable) =>
@@ -154,6 +179,7 @@ const diaVacio = (): DiaEditable => ({
   fin: '',
   salonesSel: [],
   distribuciones: {},
+  distribucionesOtras: {},
   lineas: [],
 });
 
@@ -161,8 +187,11 @@ const copiaDeDia = (dia: DiaEditable): DiaEditable => ({
   ...dia,
   salonesSel: dia.salonesSel.map((s) => ({ ...s })),
   distribuciones: { ...dia.distribuciones },
+  distribucionesOtras: { ...dia.distribucionesOtras },
   // Cada línea copiada es una nueva: su clave no puede repetir la del día de origen.
   lineas: dia.lineas.map((l, i) => ({ ...l, clave: `copia-${Date.now()}-${i}` })),
+  // La copia no está guardada: no tiene precios anteriores contra los que compararse.
+  fechaGuardada: undefined,
 });
 
 // El horario de un día al abrir la consulta: lo agendado o, si no, lo que pidió el cliente (el del día,
@@ -198,12 +227,28 @@ function diaEditableDe(consulta: ConsultaDetallada, fecha: string): DiaEditable 
   if (!dia) return diaVacio();
   const delDia = consulta.lineas.filter((l) => l.diaId === dia.id);
   return {
+    fechaGuardada: fecha,
     personas: String(dia.cantidadPersonas),
     jornada: dia.tipoJornada ?? consulta.tipoJornada,
     ...horasIniciales(consulta, dia),
+    // «Otro» llega con id null y el texto como nombre.
     distribuciones: Object.fromEntries(
       dia.salones.flatMap((salon) =>
-        salon.distribucion ? [[salon.id, String(salon.distribucion.id)]] : [],
+        salon.distribucion
+          ? [
+              [
+                salon.id,
+                salon.distribucion.id === null ? DISTRIBUCION_OTRA : String(salon.distribucion.id),
+              ],
+            ]
+          : [],
+      ),
+    ),
+    distribucionesOtras: Object.fromEntries(
+      dia.salones.flatMap((salon) =>
+        salon.distribucion && salon.distribucion.id === null
+          ? [[salon.id, salon.distribucion.nombre]]
+          : [],
       ),
     ),
     salonesSel: delDia
@@ -221,6 +266,7 @@ function diaEditableDe(consulta: ConsultaDetallada, fecha: string): DiaEditable 
         tercerizado: l.tercerizado,
         modalidad: l.modalidad,
         admiteModalidad: l.admiteModalidad,
+        observacion: l.observacion ?? '',
       })),
   };
 }
@@ -241,7 +287,11 @@ function firmaDeLaConsulta(
     tipo,
     tipoSocial,
     detalleOtro,
-    dias.map((d) => ({ ...d, lineas: d.lineas.map(({ clave: _clave, ...linea }) => linea) })),
+    // La fecha guardada no es algo que se edite: queda afuera de la firma.
+    dias.map(({ fechaGuardada: _fechaGuardada, ...d }) => ({
+      ...d,
+      lineas: d.lineas.map(({ clave: _clave, ...linea }) => linea),
+    })),
   ]);
 }
 
@@ -249,7 +299,7 @@ export function EditarConsultaPorDias({
   consulta,
   salones,
   catalogo,
-  porcentajeMensual,
+  tramos,
   onGuardada,
   onDadaDeBaja,
   onDescargarPresupuesto,
@@ -264,7 +314,8 @@ export function EditarConsultaPorDias({
   consulta: ConsultaDetallada;
   salones: SalonConDistribuciones[];
   catalogo: Servicio[];
-  porcentajeMensual: string;
+  // HU-34: los tramos del incremento general, para proyectar los precios como la API (RN-13).
+  tramos: TramoDeIncremento[];
   // Lo que hace el botón «Volver» del aviso de guardado. Sin esto el aviso solo confirma.
   onGuardada?: (consulta: ConsultaDetallada) => void;
   onDadaDeBaja?: (consulta: ConsultaDetallada) => void;
@@ -290,9 +341,6 @@ export function EditarConsultaPorDias({
   const agendar = useAgendarEvento(consulta.evento.id);
   // El evento, para las observaciones de cada día (son del evento, no del presupuesto).
   const evento = useEvento(consulta.evento.id);
-  const choques = useChoquesDeConsulta(
-    consulta.estado === 'Estimado' || consulta.estado === 'Expirado' ? consulta.id : undefined,
-  );
 
   const [guardada, setGuardada] = useState<ConsultaDetallada | null>(null);
   const refAviso = useRef<HTMLDivElement>(null);
@@ -308,6 +356,15 @@ export function EditarConsultaPorDias({
   const [dias, setDias] = useState<DiaEditable[]>(() =>
     fechasDeLaFranja(inicio, fin).map((fecha) => diaEditableDe(consulta, fecha)),
   );
+  // El aviso de choques se pide con los salones que están en pantalla, guardados o no (A5 del
+  // Sprint 6): un salón recién agregado avisa sin esperar a guardar.
+  const choques = useChoquesDeConsulta(
+    consulta.estado === 'Estimado' || consulta.estado === 'Expirado' ? consulta.id : undefined,
+    fechas.map((fecha, i) => ({
+      fecha,
+      salonIds: (dias[i]?.salonesSel ?? []).map((s) => s.salonId),
+    })),
+  );
   const [activo, setActivo] = useState(0);
   const [tipo, setTipo] = useState<TipoEvento>(consulta.evento.tipo);
   const [tipoSocial, setTipoSocial] = useState<TipoEventoSocial | ''>(
@@ -315,7 +372,7 @@ export function EditarConsultaPorDias({
   );
   const [detalleOtro, setDetalleOtro] = useState(consulta.evento.tipoSocialDetalle ?? '');
   const [agregar, setAgregar] = useState('');
-  const [otro, setOtro] = useState({ descripcion: '', cantidad: '1', precio: '' });
+  const [otro, setOtro] = useState(OTRO_VACIO);
   const [confirmandoPrecios, setConfirmandoPrecios] = useState(false);
   // Un evento confirmado o cobrado se muestra con los datos fijos: «Editar» los desbloquea.
   const [desbloqueado, setDesbloqueado] = useState(false);
@@ -385,23 +442,30 @@ export function EditarConsultaPorDias({
 
   // RN-13: con varios días, los precios se proyectan al ÚLTIMO día de la franja (PO, 12/11/2026).
   const referencia = fechas[fechas.length - 1] ?? fin;
-  const proyectarA = (precio: string, fechaDeReferencia: string) =>
-    proyectarPrecio(
-      precio,
-      porcentajeMensual,
-      mesesHastaEvento(hoyEnZonaEventos(), fechaDeReferencia),
-    );
+  // HU-34: cada mes con el porcentaje de su tramo; un servicio con el suyo propio si tiene.
+  const proyector = proyectorDePrecios(tramos);
+  const proyectarA = proyector.general;
+  const proyectarServicioA = (servicioId: number, precio: string, fechaDeReferencia: string) => {
+    const servicio = catalogo.find((s) => s.id === servicioId);
+    return servicio
+      ? proyector.servicio(servicio, precio, fechaDeReferencia)
+      : proyectarA(precio, fechaDeReferencia);
+  };
   const precioDeSalon = (salon: SalonConDistribuciones, jornada: TipoJornada) =>
     jornada === 'completa' ? salon.precioJornadaCompleta : salon.precioMediaJornada;
   const precioVigente = (servicio: Servicio) =>
     servicio.precio === null || servicio.tercerizado
       ? servicio.precio
-      : proyectarA(servicio.precio, referencia);
+      : proyector.servicio(servicio, servicio.precio, referencia);
 
-  // Lo guardado de cada día, por su fecha: a eso vuelven los precios si se vuelve a la referencia
-  // original, y contra eso se muestra qué cambió.
-  const originalesDelDia = (fecha: string) => {
-    const guardadoDelDia = guardado.dias.find((d) => d.fecha === fecha);
+  // Lo guardado de cada día, por la fecha con la que se guardó (no la que tiene ahora en pantalla):
+  // a eso vuelven los precios si se vuelve a la referencia original, y contra eso se muestra qué
+  // cambió. Un día sin guardar no tiene nada.
+  const originalesDelDia = (fechaGuardada: string | undefined) => {
+    const guardadoDelDia =
+      fechaGuardada === undefined
+        ? undefined
+        : guardado.dias.find((d) => d.fecha === fechaGuardada);
     const lineasGuardadas = guardado.lineas.filter((l) => l.diaId === guardadoDelDia?.id);
     return {
       jornada: guardadoDelDia?.tipoJornada ?? guardado.tipoJornada,
@@ -420,8 +484,8 @@ export function EditarConsultaPorDias({
 
   // Un día con los precios de la referencia nueva (HU-54): el salón y los servicios propios toman el
   // vigente proyectado; si se vuelve a la referencia original, cada línea recupera lo guardado.
-  function conPreciosPara(d: DiaEditable, fecha: string, nuevaReferencia: string): DiaEditable {
-    const originales = originalesDelDia(fecha);
+  function conPreciosPara(d: DiaEditable, nuevaReferencia: string): DiaEditable {
+    const originales = originalesDelDia(d.fechaGuardada);
     const recalculado = preciosParaFecha(nuevaReferencia, d.salonesSel, d.lineas, {
       originalesSalon: originales.salon,
       originalesLinea: originales.linea,
@@ -434,6 +498,7 @@ export function EditarConsultaPorDias({
       precioServicioCatalogo: (servicioId) =>
         catalogo.find((s) => s.id === servicioId)?.precio ?? null,
       proyectar: proyectarA,
+      proyectarServicio: proyectarServicioA,
     });
     return { ...d, salonesSel: recalculado.salones, lineas: recalculado.lineas };
   }
@@ -452,16 +517,17 @@ export function EditarConsultaPorDias({
       corrimiento !== null &&
       nuevas[nuevas.length - 1] === sumarDias(fechas[fechas.length - 1]!, corrimiento / 86_400_000);
     const porFecha = new Map(fechas.map((f, i) => [f, dias[i]!]));
-    const siguientes = nuevas.map((f, i) => (corrida ? dias[i]! : (porFecha.get(f) ?? diaVacio())));
+    // Pasada a fechas que no comparten ningún día con las de antes (pruebas manuales, 08/12/2026):
+    // cada día va a su lugar, como en una corrida, en vez de quedar todos vacíos.
+    const sinDiasEnComun = !nuevas.some((f) => porFecha.has(f));
+    const siguientes = nuevas.map((f, i) =>
+      corrida || sinDiasEnComun ? (dias[i] ?? diaVacio()) : (porFecha.get(f) ?? diaVacio()),
+    );
     const nuevaReferencia = nuevas[nuevas.length - 1]!;
     const recalcular = nuevaReferencia !== referencia;
     setInicio(nuevoInicio);
     setFin(nuevoFin);
-    setDias(
-      recalcular
-        ? siguientes.map((d, i) => conPreciosPara(d, nuevas[i]!, nuevaReferencia))
-        : siguientes,
-    );
+    setDias(recalcular ? siguientes.map((d) => conPreciosPara(d, nuevaReferencia)) : siguientes);
     setActivo((anterior) => Math.min(anterior, nuevas.length - 1));
   }
 
@@ -536,6 +602,10 @@ export function EditarConsultaPorDias({
     cambiarDia((d) => ({ distribuciones: { ...d.distribuciones, [salonId]: distribucionId } }));
   }
 
+  function escribirDistribucionOtra(salonId: number, texto: string) {
+    cambiarDia((d) => ({ distribucionesOtras: { ...d.distribucionesOtras, [salonId]: texto } }));
+  }
+
   // El día como lo pide agendar: cada salón con su distribución y la capacidad de esa distribución.
   const paraAgendar = (d: DiaEditable, fecha: string): DiaParaAgendar => ({
     fecha,
@@ -547,7 +617,12 @@ export function EditarConsultaPorDias({
       const distribucion = salonDe(salonId)?.distribuciones.find(
         (opcion) => String(opcion.id) === distribucionId,
       );
-      return { salonId, distribucionId, capacidad: distribucion?.capacidad ?? null };
+      return {
+        salonId,
+        distribucionId,
+        distribucionOtra: d.distribucionesOtras[salonId],
+        capacidad: distribucion?.capacidad ?? null,
+      };
     }),
   });
 
@@ -568,8 +643,13 @@ export function EditarConsultaPorDias({
       (!dia.lineas.some((l) => l.servicioId === s.id) ||
         (s.admiteModalidad && modalidadesLibres(s.id).length > 0)),
   );
+  const errorObservacionOtro = errorDeObservacion(otro.observacion);
+  // HU-51: puede valer $0, una cortesía de la casa.
   const otroValido =
-    otro.descripcion.trim().length > 0 && esEntero(otro.cantidad) && esImporte(otro.precio);
+    otro.descripcion.trim().length > 0 &&
+    esEntero(otro.cantidad) &&
+    esImporte(otro.precio) &&
+    !errorObservacionOtro;
   const puedeAgregar = agregar === OTRO ? otroValido : !!agregar;
 
   function agregarLinea() {
@@ -587,10 +667,11 @@ export function EditarConsultaPorDias({
             tercerizado: false,
             modalidad: 'Normal',
             admiteModalidad: false,
+            observacion: otro.observacion.trim(),
           },
         ],
       }));
-      setOtro({ descripcion: '', cantidad: '1', precio: '' });
+      setOtro(OTRO_VACIO);
     } else {
       const servicio = catalogo.find((s) => s.id === Number(agregar));
       if (!servicio) return;
@@ -607,6 +688,7 @@ export function EditarConsultaPorDias({
             tercerizado: servicio.tercerizado,
             modalidad: modalidadesLibres(servicio.id)[0] ?? 'Normal',
             admiteModalidad: servicio.admiteModalidad,
+            observacion: '',
           },
         ],
       }));
@@ -634,9 +716,10 @@ export function EditarConsultaPorDias({
 
   const tipoValido =
     tipo === 'Corporativo' || (!!tipoSocial && (tipoSocial !== 'Otro' || !!detalleOtro.trim()));
-  // El horario es opcional mientras es una consulta, pero va completo: las dos horas, distintas.
+  // El horario es opcional mientras es una consulta, pero va completo: las dos horas, distintas. Un
+  // evento confirmado lo necesita en cada día: el salón está reservado en ese horario (11/12/2026).
   const horarioValido = (d: DiaEditable) =>
-    !d.inicio === !d.fin && (!d.inicio || d.inicio !== d.fin);
+    !d.inicio === !d.fin && (!d.inicio || d.inicio !== d.fin) && (!confirmado || !!d.inicio);
   // Un día está completo cuando se puede guardar: personas, salón (en un corporativo) y líneas válidas.
   // La hora de un servicio tiene que caer dentro del horario del día que se está cargando: se compara
   // con lo del formulario, no con lo guardado (la API solo conoce el horario ya agendado).
@@ -654,7 +737,8 @@ export function EditarConsultaPorDias({
         !repetida(d, l) &&
         precioValido(l) &&
         !horaFuera(d, l) &&
-        l.descripcion.trim(),
+        l.descripcion.trim() &&
+        !errorDeObservacion(l.observacion),
     );
   const valido = fechas.length > 0 && tipoValido && dias.every(diaValido);
 
@@ -670,7 +754,7 @@ export function EditarConsultaPorDias({
   const referenciaCambiada = !!referencia && referencia !== guardado.evento.fechaFin;
   const cambiosPorFecha: CambioDePrecio[] = referenciaCambiada
     ? dias.flatMap((d, i) => {
-        const originales = originalesDelDia(fechas[i] ?? '');
+        const originales = originalesDelDia(d.fechaGuardada);
         return cambiosDePrecio(
           d.salonesSel,
           d.lineas,
@@ -695,11 +779,26 @@ export function EditarConsultaPorDias({
     enviar();
   }
 
-  // Se mandan los precios que se ven: lo que se guarda es exactamente lo que está en pantalla.
-  function enviar() {
+  // Se mandan los precios que se ven: lo que se guarda es exactamente lo que está en pantalla. Con
+  // `preciosAnteriores` (11/12/2026), las líneas que recalculó el cambio de fecha vuelven a su precio
+  // guardado.
+  function enviar(preciosAnteriores = false) {
     setConfirmandoPrecios(false);
     setGuardada(null);
-    const conPreciosNuevos = cambiosPorFecha.length > 0;
+    const conPreciosNuevos = !preciosAnteriores && cambiosPorFecha.length > 0;
+    const diasAEnviar = preciosAnteriores
+      ? dias.map((d) => {
+          const originales = originalesDelDia(d.fechaGuardada);
+          const anteriores = conPreciosGuardados(
+            d.salonesSel,
+            d.lineas,
+            originales.salon,
+            originales.linea,
+            d.jornada === originales.jornada,
+          );
+          return { ...d, salonesSel: anteriores.salones, lineas: anteriores.lineas };
+        })
+      : dias;
     const aImporte = (valor: string) => Number(valor).toFixed(2);
     // Con el horario y la distribución de todos los días, se agenda después de guardar (agendar mira
     // los salones ya guardados). Siempre que estén completos: comparar contra lo guardado fallaba,
@@ -710,21 +809,33 @@ export function EditarConsultaPorDias({
     const pedido = pedidoDeAgenda(diasParaAgendar, evento.data?.modalidadSalonRestaurante ?? false);
     modificar.mutate(
       {
-        dias: dias.map((d, i) => ({
+        dias: diasAEnviar.map((d, i) => ({
           fecha: fechas[i]!,
           cantidadPersonas: Number(d.personas),
           tipoJornada: d.jornada,
           // El horario que se está editando (19/11/2026): la API controla la hora de cada servicio
           // contra este y no contra el guardado, y lo guarda en un día que ya lo tenía.
-          ...(d.inicio &&
-            d.fin &&
-            d.inicio !== d.fin && {
-              inicio: instanteDelDia(fechas[i]!, d.inicio, d.inicio),
-              fin: instanteDelDia(fechas[i]!, d.fin, d.inicio),
-            }),
+          ...(d.inicio && d.fin && d.inicio !== d.fin
+            ? {
+                inicio: instanteDelDia(fechas[i]!, d.inicio, d.inicio),
+                fin: instanteDelDia(fechas[i]!, d.fin, d.inicio),
+              }
+            : // Las dos horas vacías borran el horario guardado del día (Franco, 10/12/2026). Con una
+              // sola, el guardado se mantiene hasta completarlas.
+              !d.inicio && !d.fin && { inicio: null, fin: null }),
           salones: d.salonesSel.map((s) => ({
             salonId: s.salonId,
             precioUnitario: aImporte(s.precio),
+            // La distribución se guarda día por día (pruebas manuales, 08/12/2026), sin esperar a
+            // que estén las de todos los días.
+            ...(d.distribuciones[s.salonId] === DISTRIBUCION_OTRA
+              ? // «Otro» se guarda solo con su texto escrito.
+                d.distribucionesOtras[s.salonId]?.trim() && {
+                  distribucionOtra: d.distribucionesOtras[s.salonId]!.trim(),
+                }
+              : d.distribuciones[s.salonId] && {
+                  distribucionId: Number(d.distribuciones[s.salonId]),
+                }),
           })),
           servicios: d.lineas
             .filter((l) => l.servicioId !== null)
@@ -742,6 +853,7 @@ export function EditarConsultaPorDias({
               cantidad: Number(l.cantidad),
               horaEstimada: l.hora || undefined,
               precioUnitario: aImporte(l.precio),
+              observacion: l.observacion.trim() || undefined,
             })),
         })),
         salones: [],
@@ -774,6 +886,7 @@ export function EditarConsultaPorDias({
                   inicio: cargado.inicio,
                   fin: cargado.fin,
                   distribuciones: cargado.distribuciones,
+                  distribucionesOtras: cargado.distribucionesOtras,
                 }
               : nuevo;
           });
@@ -827,25 +940,31 @@ export function EditarConsultaPorDias({
   // Descartar lo que no se guardó: vuelve a lo último guardado (la consulta que trae la pantalla,
   // ya actualizada después de guardar y agendar) y, en un confirmado, a los datos fijos.
   function descartar() {
-    const diasGuardados = fechasDeLaFranja(consulta.evento.fecha, consulta.evento.fechaFin).map(
-      (fecha) => diaEditableDe(consulta, fecha),
+    cargarConsulta(consulta);
+  }
+
+  // La pantalla con una consulta tal como quedó guardada: al descartar, o después de recalcular los
+  // precios (Franco, 10/12/2026), que cambia las líneas desde afuera del formulario.
+  function cargarConsulta(cargada: ConsultaDetallada) {
+    const diasGuardados = fechasDeLaFranja(cargada.evento.fecha, cargada.evento.fechaFin).map(
+      (fecha) => diaEditableDe(cargada, fecha),
     );
-    setGuardado(consulta);
-    setInicio(consulta.evento.fecha);
-    setFin(consulta.evento.fechaFin);
+    setGuardado(cargada);
+    setInicio(cargada.evento.fecha);
+    setFin(cargada.evento.fechaFin);
     setDias(diasGuardados);
-    setTipo(consulta.evento.tipo);
-    setTipoSocial(consulta.evento.tipoSocial ?? '');
-    setDetalleOtro(consulta.evento.tipoSocialDetalle ?? '');
+    setTipo(cargada.evento.tipo);
+    setTipoSocial(cargada.evento.tipoSocial ?? '');
+    setDetalleOtro(cargada.evento.tipoSocialDetalle ?? '');
     setAgregar('');
-    setOtro({ descripcion: '', cantidad: '1', precio: '' });
+    setOtro(OTRO_VACIO);
     setFirmaGuardada(
       firmaDeLaConsulta(
-        consulta.evento.fecha,
-        consulta.evento.fechaFin,
-        consulta.evento.tipo,
-        consulta.evento.tipoSocial ?? '',
-        consulta.evento.tipoSocialDetalle ?? '',
+        cargada.evento.fecha,
+        cargada.evento.fechaFin,
+        cargada.evento.tipo,
+        cargada.evento.tipoSocial ?? '',
+        cargada.evento.tipoSocialDetalle ?? '',
         diasGuardados,
       ),
     );
@@ -952,7 +1071,7 @@ export function EditarConsultaPorDias({
       correo={consulta.cliente.correo}
       telefono={consulta.cliente.telefono}
       etiqueta={consulta.cliente.etiqueta}
-      nota="Los datos de contacto los mantiene el cliente desde su cuenta."
+      nota="Los datos de contacto se corrigen desde su ficha, en la pestaña Clientes."
     >
       <SeguimientoConsulta consulta={consulta} onDescargar={() => onDescargarPresupuesto?.()} />
     </TarjetaCliente>
@@ -969,8 +1088,8 @@ export function EditarConsultaPorDias({
           <Dialog.Description className="mt-2 text-sm text-muted-foreground">
             Al pasar el último día del {formatearFechaNumerica(guardado.evento.fechaFin)} al{' '}
             {formatearFechaNumerica(referencia)} se recalcularon {cambiosPorFecha.length}{' '}
-            {cambiosPorFecha.length === 1 ? 'precio' : 'precios'} con el incremento mensual. El
-            presupuesto se va a guardar con estos precios.
+            {cambiosPorFecha.length === 1 ? 'precio' : 'precios'} con el incremento mensual. Elegí
+            si el presupuesto se guarda con estos precios o con los anteriores.
           </Dialog.Description>
           <div className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-950 ring-1 ring-amber-200">
             <ResumenCambios cambios={cambiosPorFecha} />
@@ -982,7 +1101,15 @@ export function EditarConsultaPorDias({
             <Button type="button" variant="outline" onClick={() => setConfirmandoPrecios(false)}>
               Seguir editando
             </Button>
-            <Button type="button" disabled={modificar.isPending} onClick={enviar}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={modificar.isPending}
+              onClick={() => enviar(true)}
+            >
+              Guardar con los precios viejos
+            </Button>
+            <Button type="button" disabled={modificar.isPending} onClick={() => enviar()}>
               Guardar con los precios nuevos
             </Button>
           </div>
@@ -992,6 +1119,11 @@ export function EditarConsultaPorDias({
   );
   const formulario = (
     <form onSubmit={guardar} className="space-y-6">
+      <AvisoPreciosDesactualizados
+        consulta={consulta}
+        sinGuardar={sinGuardar}
+        onRecalculada={cargarConsulta}
+      />
       {expirado && enCurso && (
         <p className="flex items-center gap-2 rounded-xl bg-estado-expirado-fondo px-4 py-3 text-sm font-medium text-estado-expirado-texto ring-1 ring-estado-expirado/30">
           <AlertTriangle className="size-4 shrink-0" />
@@ -1038,13 +1170,18 @@ export function EditarConsultaPorDias({
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="space-y-1.5 lg:col-span-2">
               <Label htmlFor="consulta-franja">Fechas</Label>
-              {/* Un clic es el primer día y otro el último: cambiar la franja suma o saca días en
-                  sus extremos. No se puede sacar un día del medio. */}
+              {/* «1 día» o «Más de 1 día», como en el cotizador (11/12/2026): un evento de un día abre
+                  en «1 día» y un clic cambia la fecha. En «Más de 1 día», un clic es el primer día y
+                  otro el último: cambiar la franja suma o saca días en sus extremos. No se puede
+                  sacar un día del medio. */}
               <SelectorRangoFechas
                 id="consulta-franja"
                 inicio={inicio}
                 fin={fin}
                 onChange={cambiarFranja}
+                conModo
+                paraElPersonal
+                avisarAlTerminar
                 className={referenciaCambiada ? claseCambiado : undefined}
               />
             </div>
@@ -1141,7 +1278,7 @@ export function EditarConsultaPorDias({
                   className="bg-card font-normal"
                   value={dia.inicio}
                   onChange={(valor) => cambiarHorario('inicio', valor)}
-                  opcional
+                  opcional={!confirmado}
                 />
               </DatoDelDia>
               <DatoDelDia
@@ -1158,7 +1295,7 @@ export function EditarConsultaPorDias({
                   value={dia.fin}
                   onChange={(valor) => cambiarHorario('fin', valor)}
                   horaSugerida={dia.inicio || undefined}
-                  opcional
+                  opcional={!confirmado}
                   aria-invalid={!horarioValido(dia)}
                 />
               </DatoDelDia>
@@ -1195,7 +1332,9 @@ export function EditarConsultaPorDias({
               <p className="mt-2 text-xs font-medium text-destructive">
                 {dia.inicio && dia.fin
                   ? 'La hora de fin tiene que ser distinta de la de inicio.'
-                  : 'Completá la hora de inicio y la de fin, o dejá las dos vacías.'}
+                  : confirmado
+                    ? 'El evento está confirmado: completá la hora de inicio y la de fin, porque el salón está reservado en ese horario.'
+                    : 'Completá la hora de inicio y la de fin, o dejá las dos vacías.'}
               </p>
             )}
 
@@ -1255,7 +1394,19 @@ export function EditarConsultaPorDias({
                               {opcion.nombre} · hasta {opcion.capacidad} personas
                             </option>
                           ))}
+                          <option value={DISTRIBUCION_OTRA}>Otro…</option>
                         </select>
+                        {/* «Otro» (Franco, 10/12/2026): un armado que no está entre los del salón. */}
+                        {elegida === DISTRIBUCION_OTRA && (
+                          <Input
+                            aria-label={`Otra distribución${dia.salonesSel.length > 1 ? ` de ${salon?.nombre ?? ''}` : ''}`}
+                            placeholder="Escribí la distribución"
+                            maxLength={40}
+                            value={dia.distribucionesOtras[salonId] ?? ''}
+                            onChange={(e) => escribirDistribucionOtra(salonId, e.target.value)}
+                            autoFocus
+                          />
+                        )}
                       </div>
                     );
                   })}
@@ -1293,8 +1444,8 @@ export function EditarConsultaPorDias({
                   {formatearFechaNumerica(referencia)}
                 </p>
                 <p className="mt-1">
-                  Todo el presupuesto se proyectó con el incremento del {Number(porcentajeMensual)}%
-                  mensual a esa fecha, también los días que ya estaban.
+                  Todo el presupuesto se proyectó a esa fecha ({textoDelIncremento(tramos)}),
+                  también los días que ya estaban.
                 </p>
                 <ResumenCambios cambios={cambiosPorFecha} />
                 <p className="mt-2 text-xs">
@@ -1302,6 +1453,21 @@ export function EditarConsultaPorDias({
                   {formatearPesos(importes.total)}
                 </p>
               </div>
+            )}
+            {/* Pruebas manuales (08/12/2026): sin aviso, mover la fecha parecía no hacer nada. Con
+                el incremento en 0% (o sin meses de diferencia) los precios no cambian, y se dice. */}
+            {referenciaCambiada && cambiosPorFecha.length === 0 && !quedaSinArmar && (
+              <p
+                role="status"
+                className="mt-4 flex items-start gap-2 rounded-xl bg-muted px-4 py-3 text-sm text-muted-foreground"
+              >
+                <RefreshCw className="mt-0.5 size-4 shrink-0" />
+                <span>
+                  El último día pasó del {formatearFechaNumerica(guardado.evento.fechaFin)} al{' '}
+                  {formatearFechaNumerica(referencia)} y los precios siguen igual (incremento
+                  mensual: {textoDelIncremento(tramos)}).
+                </span>
+              </p>
             )}
 
             <div className="mt-4 overflow-x-auto">
@@ -1357,108 +1523,136 @@ export function EditarConsultaPorDias({
                     );
                   })}
                   {dia.lineas.map((linea) => (
-                    <tr key={linea.clave}>
-                      <td className="py-2 pr-3">
-                        {linea.servicioId === null ? (
-                          <Input
-                            aria-label="Descripción del adicional"
-                            value={linea.descripcion}
-                            aria-invalid={!linea.descripcion.trim()}
+                    <Fragment key={linea.clave}>
+                      <tr className={cn(linea.servicioId === null && '[&>td]:pb-1')}>
+                        <td className="py-2 pr-3">
+                          {linea.servicioId === null ? (
+                            <Input
+                              aria-label="Descripción del servicio propio"
+                              value={linea.descripcion}
+                              aria-invalid={!linea.descripcion.trim()}
+                              onChange={(e) =>
+                                actualizarLinea(linea.clave, { descripcion: e.target.value })
+                              }
+                            />
+                          ) : (
+                            <>
+                              {linea.descripcion}
+                              {linea.tercerizado && (
+                                <span className="ml-1 text-xs text-muted-foreground">
+                                  (tercerizado)
+                                </span>
+                              )}
+                              {(linea.admiteModalidad || linea.modalidad !== 'Normal') && (
+                                <SelectorModalidad
+                                  id={`modalidad-${linea.clave}`}
+                                  className="mt-1 block w-full"
+                                  value={linea.modalidad}
+                                  onChange={(modalidad) =>
+                                    actualizarLinea(linea.clave, { modalidad })
+                                  }
+                                />
+                              )}
+                              {repetida(dia, linea) && (
+                                <span className="mt-1 block text-xs text-destructive">
+                                  Ya está con esta modalidad: elegí otra o quitá una de las dos.
+                                </span>
+                              )}
+                            </>
+                          )}
+                        </td>
+                        <td className="py-2 pr-3">
+                          <InputEntero
+                            aria-label={`Cantidad de ${linea.descripcion}`}
+                            max={topeDeLinea(dia, linea.servicioId)}
+                            value={linea.cantidad}
+                            aria-invalid={!esEntero(linea.cantidad) || !cantidadPosible(dia, linea)}
+                            onChangeValor={(cantidad) => actualizarLinea(linea.clave, { cantidad })}
+                          />
+                        </td>
+                        <td className="py-2 pr-3">
+                          <SelectorHora
+                            aria-label={`Hora de ${linea.descripcion} (opcional)`}
+                            value={linea.hora}
+                            onChange={(hora) => actualizarLinea(linea.clave, { hora })}
+                            opcional
+                            placeholder="--:--"
+                            horaSugerida={dia.inicio || undefined}
+                            aria-invalid={horaFuera(dia, linea)}
+                          />
+                          {horaFuera(dia, linea) && (
+                            <span className="mt-1 block text-xs text-destructive">
+                              Fuera del horario del día ({dia.inicio} a {dia.fin}).
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-2 pr-3">
+                          <InputImporte
+                            aria-label={`Precio unitario de ${linea.descripcion}`}
+                            sinSigno={aCotizar(linea)}
+                            value={linea.precio}
+                            placeholder={linea.tercerizado ? 'A cotizar' : undefined}
+                            aria-invalid={!precioValido(linea)}
                             onChange={(e) =>
-                              actualizarLinea(linea.clave, { descripcion: e.target.value })
+                              actualizarLinea(linea.clave, { precio: e.target.value })
                             }
                           />
-                        ) : (
-                          <>
-                            {linea.descripcion}
-                            {linea.tercerizado && (
-                              <span className="ml-1 text-xs text-muted-foreground">
-                                (tercerizado)
-                              </span>
-                            )}
-                            {(linea.admiteModalidad || linea.modalidad !== 'Normal') && (
-                              <SelectorModalidad
-                                id={`modalidad-${linea.clave}`}
-                                className="mt-1 block w-full"
-                                value={linea.modalidad}
-                                onChange={(modalidad) =>
-                                  actualizarLinea(linea.clave, { modalidad })
-                                }
-                              />
-                            )}
-                            {repetida(dia, linea) && (
+                          {linea.modalidad !== 'Normal' && esImporte(linea.precio) && (
+                            <span className="mt-1 block text-xs text-muted-foreground">
+                              Con recargo: {formatearPesos(precioConRecargo(linea))}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-2 text-right whitespace-nowrap">
+                          {aCotizar(linea) ? (
+                            <span className="text-xs font-medium text-amber-900">A cotizar</span>
+                          ) : esEntero(linea.cantidad) && esImporte(linea.precio) ? (
+                            formatearPesos(subtotalDeLinea(linea))
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                        <td className="py-2 text-right">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Quitar ${linea.descripcion}`}
+                            onClick={() =>
+                              cambiarDia((d) => ({
+                                lineas: d.lineas.filter((l) => l.clave !== linea.clave),
+                              }))
+                            }
+                          >
+                            <X />
+                          </Button>
+                        </td>
+                      </tr>
+                      {/* HU-51: la observación de cada servicio propio, sin importes, en un renglón
+                        propio para que se pueda leer y escribir entera. */}
+                      {linea.servicioId === null && (
+                        <tr>
+                          <td colSpan={6} className="pb-2">
+                            <Input
+                              aria-label={`Observación de ${linea.descripcion || 'el servicio propio'}`}
+                              className="h-8 text-xs"
+                              placeholder="Observación (opcional): a qué corresponde, sin importes"
+                              maxLength={MAXIMO_OBSERVACION_LINEA}
+                              value={linea.observacion}
+                              aria-invalid={!!errorDeObservacion(linea.observacion)}
+                              onChange={(e) =>
+                                actualizarLinea(linea.clave, { observacion: e.target.value })
+                              }
+                            />
+                            {errorDeObservacion(linea.observacion) && (
                               <span className="mt-1 block text-xs text-destructive">
-                                Ya está con esta modalidad: elegí otra o quitá una de las dos.
+                                {errorDeObservacion(linea.observacion)}
                               </span>
                             )}
-                          </>
-                        )}
-                      </td>
-                      <td className="py-2 pr-3">
-                        <InputEntero
-                          aria-label={`Cantidad de ${linea.descripcion}`}
-                          max={topeDeLinea(dia, linea.servicioId)}
-                          value={linea.cantidad}
-                          aria-invalid={!esEntero(linea.cantidad) || !cantidadPosible(dia, linea)}
-                          onChangeValor={(cantidad) => actualizarLinea(linea.clave, { cantidad })}
-                        />
-                      </td>
-                      <td className="py-2 pr-3">
-                        <SelectorHora
-                          aria-label={`Hora de ${linea.descripcion} (opcional)`}
-                          value={linea.hora}
-                          onChange={(hora) => actualizarLinea(linea.clave, { hora })}
-                          opcional
-                          placeholder="--:--"
-                          horaSugerida={dia.inicio || undefined}
-                          aria-invalid={horaFuera(dia, linea)}
-                        />
-                        {horaFuera(dia, linea) && (
-                          <span className="mt-1 block text-xs text-destructive">
-                            Fuera del horario del día ({dia.inicio} a {dia.fin}).
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-2 pr-3">
-                        <InputImporte
-                          aria-label={`Precio unitario de ${linea.descripcion}`}
-                          sinSigno={aCotizar(linea)}
-                          value={linea.precio}
-                          placeholder={linea.tercerizado ? 'A cotizar' : undefined}
-                          aria-invalid={!precioValido(linea)}
-                          onChange={(e) => actualizarLinea(linea.clave, { precio: e.target.value })}
-                        />
-                        {linea.modalidad !== 'Normal' && esImporte(linea.precio) && (
-                          <span className="mt-1 block text-xs text-muted-foreground">
-                            Con recargo: {formatearPesos(precioConRecargo(linea))}
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-2 text-right whitespace-nowrap">
-                        {aCotizar(linea) ? (
-                          <span className="text-xs font-medium text-amber-900">A cotizar</span>
-                        ) : esEntero(linea.cantidad) && esImporte(linea.precio) ? (
-                          formatearPesos(subtotalDeLinea(linea))
-                        ) : (
-                          '—'
-                        )}
-                      </td>
-                      <td className="py-2 text-right">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Quitar ${linea.descripcion}`}
-                          onClick={() =>
-                            cambiarDia((d) => ({
-                              lineas: d.lineas.filter((l) => l.clave !== linea.clave),
-                            }))
-                          }
-                        >
-                          <X />
-                        </Button>
-                      </td>
-                    </tr>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
                   ))}
                 </tbody>
                 <tfoot>
@@ -1499,7 +1693,7 @@ export function EditarConsultaPorDias({
                       </optgroup>
                     ))}
                     <optgroup label="Otro">
-                      <option value={OTRO}>Otro servicio (escribirlo a mano)</option>
+                      <option value={OTRO}>Servicio propio del evento (escribirlo a mano)</option>
                     </optgroup>
                   </select>
                 </div>
@@ -1555,6 +1749,26 @@ export function EditarConsultaPorDias({
                   >
                     <Plus /> Agregar
                   </Button>
+                  <div className="space-y-1.5 sm:col-span-4">
+                    <Label htmlFor="otro-observacion">
+                      Observación{' '}
+                      <span className="font-normal text-muted-foreground">
+                        (opcional: a qué corresponde, sin importes)
+                      </span>
+                    </Label>
+                    <Input
+                      id="otro-observacion"
+                      className="bg-card"
+                      placeholder="Por ejemplo: en la mesa principal, colores del club"
+                      maxLength={MAXIMO_OBSERVACION_LINEA}
+                      value={otro.observacion}
+                      aria-invalid={!!errorObservacionOtro}
+                      onChange={(e) => setOtro({ ...otro, observacion: e.target.value })}
+                    />
+                    {errorObservacionOtro && (
+                      <p className="text-xs text-destructive">{errorObservacionOtro}</p>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
@@ -1616,8 +1830,9 @@ export function EditarConsultaPorDias({
         <div className="flex flex-wrap items-center justify-between gap-3">
           {/* Abajo a la izquierda, al nivel de «Guardar cambios»: dar de baja la consulta
                     (o, en el evento, cancelarlo). Un evento confirmado se cancela desde el evento
-                    (RN-07). */}
-          <div className="flex flex-wrap items-center gap-2">
+                    (RN-07). Ocupa el ancho libre: el aviso de cancelación fuera de plazo va
+                    centrado. */}
+          <div className="flex flex-1 flex-wrap items-center gap-2">
             {accionIzquierda ??
               (bajaDisponible && (
                 <Button
@@ -1636,7 +1851,9 @@ export function EditarConsultaPorDias({
           >
             {valido && agendaIncompleta && (
               <p className="text-xs text-amber-900">
-                El horario y la distribución se guardan cuando están en todos los días. Falta:{' '}
+                {consulta.estado === 'Confirmado'
+                  ? 'El horario y la distribución se guardan cuando están en todos los días. Falta: '
+                  : 'Se guarda el horario y la distribución de cada día que los tenga. Para agendar el evento falta: '}
                 {agendaIncompleta}.
               </p>
             )}
@@ -1675,8 +1892,8 @@ export function EditarConsultaPorDias({
                 <CheckCircle2 className="size-4 shrink-0" />
               )}{' '}
               {horarioNoGuardado
-                ? horarioConElPresupuesto
-                  ? 'Presupuesto y horario guardados, pero falta agendar'
+                ? horarioConElPresupuesto || (consulta.estado !== 'Confirmado' && !agendar.isError)
+                  ? 'Cambios guardados, pero falta agendar'
                   : 'Presupuesto guardado, pero el horario no'
                 : 'Cambios guardados'}
               {guardadaConPreciosNuevos && ', con los precios actualizados al último día'}.
@@ -1691,9 +1908,9 @@ export function EditarConsultaPorDias({
             {horarioSinAgendar.length > 0 && (
               <p className="text-xs">
                 Falta: {horarioSinAgendar.join('; ')}.{' '}
-                {horarioConElPresupuesto
-                  ? 'La distribución se guarda cuando todos los días tienen horario y distribución: completalos y guardá de nuevo.'
-                  : 'El horario y la distribución se guardan cuando están en todos los días: completalos y guardá de nuevo.'}
+                {consulta.estado === 'Confirmado'
+                  ? 'El horario y la distribución se guardan cuando están en todos los días: completalos y guardá de nuevo.'
+                  : 'Lo que cargaste de cada día ya quedó guardado; cuando todos los días tengan horario y distribución, el evento se agenda al guardar.'}
               </p>
             )}
           </div>

@@ -1,5 +1,6 @@
 import {
   type EntidadAuditada,
+  ETIQUETAS_TIPO_EVENTO_SOCIAL,
   type RegistroAuditoria,
   ZONA_HORARIA_EVENTOS,
 } from '@confluens/shared';
@@ -13,6 +14,7 @@ export const NOMBRES_DE_ENTIDAD: Record<EntidadAuditada, string> = {
   Salon: 'Salón',
   Distribucion: 'Distribución',
   Servicio: 'Servicio',
+  FormatoArmado: 'Formato de armado',
   ConfiguracionPrecios: 'Incremento de precios',
   MedioPago: 'Medio de pago',
   Cliente: 'Cliente',
@@ -61,6 +63,8 @@ const NOMBRES_DE_CAMPO: Record<string, string> = {
   observacionesComanda: 'Observaciones de la comanda',
   ocultoEn: 'Sacado del listado',
   porcentajeMensual: 'Porcentaje mensual',
+  porcentajeIncremento: 'Incremento mensual propio',
+  tramos: 'Tramos del incremento',
   precio: 'Precio',
   precioJornadaCompleta: 'Precio jornada completa',
   precioMediaJornada: 'Precio media jornada',
@@ -103,6 +107,8 @@ const FORMATO_FECHA_HORA = new Intl.DateTimeFormat('es-AR', {
   timeZone: ZONA_HORARIA_EVENTOS,
   dateStyle: 'short',
   timeStyle: 'short',
+  // es-AR muestra «9:05 p. m.» por defecto: en el sistema las horas van siempre en 24 hs.
+  hourCycle: 'h23',
 });
 
 // Las fechas de calendario (@db.Date) llegan como medianoche UTC: se muestran sin hora y sin
@@ -123,12 +129,56 @@ function formatearLinea(linea: Record<string, unknown>): string {
   return `${String(linea['cantidad'] ?? '')} × ${String(linea['descripcion'] ?? '')} (${precio})`;
 }
 
-// Un valor anterior o nuevo, listo para leer. Vacío es «—».
-export function formatearValor(campo: string, valor: unknown): string {
+// Campos que guardan el id de otro registro. Sin un nombre para mostrar, al menos se lee que es un
+// número de registro («#2») y no una cantidad (pruebas manuales, 08/12/2026).
+const CAMPOS_DE_REFERENCIA = new Set([
+  'anuladoPorId',
+  'clienteId',
+  'etiquetaId',
+  'eventoId',
+  'medioPagoId',
+  'presupuestoId',
+  'salonId',
+  'solicitudId',
+]);
+
+/** Por cada campo de referencia («clienteId», «medioPagoId»…), el nombre de cada id. */
+export type NombresDeReferencias = Partial<Record<string, ReadonlyMap<string, string>>>;
+
+// Valores de enum que se leen distinto en el panel: los mismos nombres que en la agenda.
+const VALORES_LEGIBLES: Partial<Record<string, Record<string, string>>> = {
+  estado: { EnConsulta: 'En consulta', Reservado: 'Confirmado' },
+  tipoJornada: { completa: 'Jornada completa', media: 'Media jornada' },
+  tipoSocial: ETIQUETAS_TIPO_EVENTO_SOCIAL,
+};
+
+// Un valor anterior o nuevo, listo para leer. Vacío es «—». Con `nombres`, un id de otro registro
+// se muestra con su nombre: «Transferencia» en vez de «2».
+export function formatearValor(
+  campo: string,
+  valor: unknown,
+  nombres?: NombresDeReferencias,
+): string {
   if (valor === null || valor === undefined || valor === '') return '—';
+  if (CAMPOS_DE_REFERENCIA.has(campo) && (typeof valor === 'number' || typeof valor === 'string')) {
+    return nombres?.[campo]?.get(String(valor)) ?? `#${valor}`;
+  }
+  const legible = VALORES_LEGIBLES[campo]?.[String(valor)];
+  if (legible) return legible;
   if (typeof valor === 'boolean') return valor ? 'Sí' : 'No';
   if (Array.isArray(valor)) {
     if (valor.length === 0) return 'Ninguno';
+    // HU-34: los tramos del incremento, «desde – hasta: 3 %».
+    if (campo === 'tramos') {
+      return valor
+        .map((tramo) => {
+          const { desde, hasta, porcentaje } = tramo as Record<string, string | null>;
+          const fecha = (dia: string) =>
+            FORMATO_FECHA_CALENDARIO.format(new Date(`${dia}T00:00:00Z`));
+          return `${fecha(desde!)} – ${hasta ? fecha(hasta) : 'sin fin'}: ${Number(porcentaje)} %`;
+        })
+        .join(' · ');
+    }
     return valor
       .map((elemento) =>
         elemento !== null && typeof elemento === 'object'
@@ -140,7 +190,7 @@ export function formatearValor(campo: string, valor: unknown): string {
   if (typeof valor === 'object') return JSON.stringify(valor);
   const texto = String(valor);
   if (CAMPOS_EN_PESOS.has(campo)) return formatearPesos(texto);
-  if (campo === 'porcentajeMensual') return `${texto} %`;
+  if (campo === 'porcentajeMensual' || campo === 'porcentajeIncremento') return `${texto} %`;
   if (ES_FECHA_HORA.test(texto)) {
     return texto.endsWith('T00:00:00.000Z')
       ? FORMATO_FECHA_CALENDARIO.format(new Date(texto))
@@ -192,7 +242,7 @@ export function resumenDelCambio(
     return `${VERBO_DE_ACCION.alta} ${nombre.toLowerCase()}`;
   }
   if (registro.campos.length === 1 && registro.campos[0] === 'estado') {
-    return `Pasó a ${String(nuevo['estado'])}`;
+    return `Pasó a ${formatearValor('estado', nuevo['estado'])}`;
   }
   if (registro.campos.length === 1 && registro.campos[0] === 'activo') {
     return nuevo['activo'] ? 'Lo reactivó' : 'Lo dio de baja';

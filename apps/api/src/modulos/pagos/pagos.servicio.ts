@@ -448,3 +448,30 @@ export async function modificarMedioPago(
     `Ya existe un medio de pago llamado «${datos.nombre}»`,
   );
 }
+
+/**
+ * HU-39 del backlog: baja lógica (activo: false) o reactivación (activo: true) de un medio de pago,
+ * igual que «Tarjeta» (RN-14). 404 si no existe. Repetir el estado que ya tiene no escribe, para no
+ * dejar un cambio vacío en la auditoría. No se puede dar de baja el último medio activo: sin medios
+ * no se puede registrar ningún cobro (propuesta del Sprint 6, a confirmar con el PO).
+ */
+export async function cambiarEstadoMedioPago(
+  id: number,
+  activo: boolean,
+  repo: PagosRepositorio = pagosRepositorioReal,
+) {
+  const medio = await repo.buscarMedioPagoPorId(id);
+  if (!medio) throw ErrorApi.noEncontrado('No existe el medio de pago indicado');
+  if (medio.activo === activo) return medio;
+
+  if (!activo) {
+    const activos = await repo.listarMediosPagoActivos();
+    if (activos.length <= 1) {
+      throw ErrorApi.reglaNegocio(
+        `No se puede dar de baja «${medio.nombre}»: es el único medio de pago activo y sin medios no se pueden registrar cobros`,
+      );
+    }
+  }
+
+  return repo.cambiarEstadoMedioPago(id, activo);
+}

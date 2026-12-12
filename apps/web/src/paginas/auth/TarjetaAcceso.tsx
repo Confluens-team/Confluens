@@ -6,11 +6,13 @@ export function TarjetaAcceso({
   titulo,
   descripcion,
   onVolver,
+  textoVolver = '← Volver',
   children,
 }: {
   titulo: string;
   descripcion: string;
   onVolver: () => void;
+  textoVolver?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -25,7 +27,7 @@ export function TarjetaAcceso({
           onClick={onVolver}
           className="mt-6 text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground"
         >
-          ← Volver
+          {textoVolver}
         </button>
       </div>
     </main>

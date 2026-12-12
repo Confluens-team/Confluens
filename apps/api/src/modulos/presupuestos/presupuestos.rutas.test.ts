@@ -25,7 +25,7 @@ vi.mock('./presupuestos.repositorio.js', () => ({
   // No hay transacción real en el test: se ejecuta el callback tal cual, cada función interna
   // que llama ya está mockeada arriba y no usa el `tx` que recibiría de una transacción real.
   crearEnTransaccion: vi.fn((ejecutar: (tx: undefined) => unknown) => ejecutar(undefined)),
-  obtenerPorcentajeMensual: vi.fn(() => Promise.resolve('0')),
+  obtenerTramosIncremento: vi.fn(() => Promise.resolve([])),
   buscarEventoParaReutilizar: vi.fn(),
   buscarSalonesReservadosEseDia: vi.fn(() => Promise.resolve([])),
   obtenerPresupuestos: vi.fn(),
@@ -94,6 +94,7 @@ const servicioFixtureBase = {
   porPersona: true,
   tercerizado: false,
   admiteModalidad: false,
+  porcentajeIncremento: null,
   activo: true,
   categoria: 'Coffee breaks',
   fotoUrl: null,
@@ -107,6 +108,7 @@ const clienteFixture = {
   apellido: null,
   telefono: '+54 9 351 555-1234',
   correo: 'marina@example.com',
+  celularVerificadoEn: null,
   activo: true,
   usuarioId: null,
   etiquetaId: null,
@@ -203,6 +205,9 @@ function prepararMocksDeCreacion() {
       ocultoEn: null,
       avisoRecepcionEn: null,
       envioFormalEn: null,
+      cambioTrasEnvioEn: null,
+      preciosDesactualizadosEn: null,
+      recalculoDescartado: null,
       creadoEn: new Date(),
       actualizadoEn: new Date(),
       evento: eventoFixture,
@@ -211,6 +216,7 @@ function prepararMocksDeCreacion() {
         presupuestoId: 30,
         diaId: 1,
         ...linea,
+        observacion: linea.observacion ?? null,
         precioUnitario: new Prisma.Decimal(linea.precioUnitario),
         subtotal: new Prisma.Decimal(linea.subtotal),
         precioBase: linea.precioBase === null ? null : new Prisma.Decimal(linea.precioBase),
@@ -299,10 +305,21 @@ describe('POST /api/presupuestos', () => {
     expect(respuesta.status).toBe(201);
     expect(respuesta.body.data.estado).toBe('Estimado');
     expect(respuesta.body.data.lineas).toHaveLength(2); // salón + 1 servicio
+    // El celular del cliente nuevo se guarda en E.164 (Sprint 6, A2).
     expect(crearClienteMock).toHaveBeenCalledWith(
-      { nombre: bodyBase.nombre, telefono: bodyBase.telefono, correo: bodyBase.correo },
+      { nombre: bodyBase.nombre, telefono: '+5493515551234', correo: bodyBase.correo },
       undefined,
     );
+  });
+
+  it('con un teléfono que no es un celular responde 400 y no crea nada (Sprint 6, A2)', async () => {
+    const respuesta = await request(app)
+      .post('/api/presupuestos')
+      .set('Cookie', [cookieDe('RESPONSABLE_EVENTOS')])
+      .send({ ...bodyBase, telefono: '4567-8901' });
+
+    expect(respuesta.status).toBe(400);
+    expect(crearClienteMock).not.toHaveBeenCalled();
   });
 
   it('emite el presupuesto con vencimiento a los 10 días (HU-10, RN-08)', async () => {
@@ -792,7 +809,11 @@ const presupuestoDelListado = {
   total: new Prisma.Decimal('229500'),
   avisoRecepcionEn: null as Date | null,
   envioFormalEn: new Date('2026-09-21T12:00:00.000Z') as Date | null,
+  cambioTrasEnvioEn: null as Date | null,
+  preciosDesactualizadosEn: null as Date | null,
+  recalculoDescartado: null as string | null,
   evento: {
+    estado: 'EnConsulta' as const,
     fecha: new Date('2026-11-15T00:00:00.000Z'),
     fechaFin: new Date('2026-11-15T00:00:00.000Z'),
     tipo: 'Corporativo' as 'Social' | 'Corporativo',
@@ -839,6 +860,8 @@ describe('GET /api/presupuestos (HU-10)', () => {
           tipoSocialDetalle: null,
           avisoRecepcionEn: null,
           envioFormalEn: '2026-09-21T12:00:00.000Z',
+          cambioTrasEnvioEn: null,
+          preciosDesactualizadosEn: null,
           cliente: {
             id: 10,
             nombre: 'Marina',

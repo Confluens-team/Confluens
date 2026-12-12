@@ -50,6 +50,9 @@ const esquemaNombreDePersona = (faltante: string) =>
 // que ya tienen una más corta.
 const MINIMO_CONTRASENA = 8;
 const MAXIMO_BYTES_CONTRASENA = 72;
+const entraEnBcrypt = (valor: string) =>
+  new TextEncoder().encode(valor).length <= MAXIMO_BYTES_CONTRASENA;
+const MENSAJE_CONTRASENA_LARGA = `La contraseña es demasiado larga: usá hasta ${MAXIMO_BYTES_CONTRASENA} caracteres (las tildes y los símbolos cuentan doble)`;
 
 // Se compara sin tildes ni mayúsculas, así `Contraseña` y `CONTRASENA` caen en la misma entrada.
 const CONTRASENAS_COMUNES = new Set([
@@ -103,9 +106,7 @@ const esquemaContrasenaNueva = z
   .refine((valor) => !CONTRASENAS_COMUNES.has(comoSeCompara(valor)), {
     error: 'Esa contraseña es demasiado común. Elegí otra',
   })
-  .refine((valor) => new TextEncoder().encode(valor).length <= MAXIMO_BYTES_CONTRASENA, {
-    error: `La contraseña es demasiado larga: usá hasta ${MAXIMO_BYTES_CONTRASENA} caracteres (las tildes y los símbolos cuentan doble)`,
-  });
+  .refine(entraEnBcrypt, { error: MENSAJE_CONTRASENA_LARGA });
 
 // Credenciales que viajan en el body de POST /auth/login (HU-27).
 // Sin política de longitud/complejidad de contraseña acá: esa regla es de alta de
@@ -122,7 +123,12 @@ const esquemaContrasenaNueva = z
 // login es la primera pantalla que cualquier persona ve.
 export const esquemaCredenciales = z.object({
   email: esquemaEmailDeCuenta,
-  contrasena: z.string().min(1, { error: 'Ingresá tu contraseña' }),
+  // El mismo tope de 72 bytes que al crearla (pruebas manuales, 08/12/2026): una más larga no puede
+  // ser la de nadie, y sin el tope bcrypt la compararía solo hasta el byte 72.
+  contrasena: z
+    .string()
+    .min(1, { error: 'Ingresá tu contraseña' })
+    .refine(entraEnBcrypt, { error: MENSAJE_CONTRASENA_LARGA }),
 });
 export type Credenciales = z.infer<typeof esquemaCredenciales>;
 
@@ -131,12 +137,42 @@ export type Credenciales = z.infer<typeof esquemaCredenciales>;
 // creadoEn/actualizadoEn): el JWT ya contiene todo lo que un request autenticado
 // necesita para decidir permisos, así que no hace falta volver a consultar la base
 // en cada request protegido.
+//
+// `celularVerificado` viene solo en la sesión de un CLIENTE (ADR 0015): con `false`, la web muestra
+// la pantalla del código y la API le rechaza todo lo demás. No viaja en el JWT: se lee de la base en
+// cada pedido, igual que el rol vigente.
 export const esquemaSesion = z.object({
   id: esquemaId,
   email: z.email(),
   rol: esquemaRol,
+  celularVerificado: z.boolean().optional(),
 });
 export type Sesion = z.infer<typeof esquemaSesion>;
+
+// Verificación del celular del cliente con Bird Verify (ADR 0015).
+// Respuesta de POST /auth/celular/codigo: a qué número se mandó el código, para mostrárselo.
+export const esquemaCodigoEnviado = z.object({ celular: z.string().min(1) });
+export type CodigoEnviado = z.infer<typeof esquemaCodigoEnviado>;
+
+// Body de POST /auth/celular/verificar: el código de 6 dígitos que llegó por WhatsApp o SMS. Se
+// aceptan espacios o guiones al copiarlo, y se sacan antes de validar.
+export const esquemaVerificarCelular = z.object({
+  codigo: z
+    .string()
+    .transform((texto) => texto.replace(/[\s-]/g, ''))
+    .pipe(
+      z
+        .string()
+        .min(1, { error: 'Ingresá el código que te llegó', abort: true })
+        .regex(/^\d{6}$/, { error: 'El código tiene 6 dígitos' }),
+    ),
+});
+export type VerificarCelular = z.infer<typeof esquemaVerificarCelular>;
+
+// Body de PATCH /auth/celular: el cliente corrige su número antes de verificarlo (por ejemplo, si
+// se equivocó al registrarse). Mismas reglas que el registro.
+export const esquemaCambiarCelular = z.object({ telefono: esquemaCelular });
+export type CambiarCelular = z.infer<typeof esquemaCambiarCelular>;
 
 // Body de POST /auth/registro: alta de cuenta del Cliente desde la landing, para acceder al
 // cotizador con precios. Mensajes en español por la misma razón que esquemaCredenciales: es un
@@ -148,6 +184,14 @@ export const esquemaRegistroCliente = z.object({
   // Celular para el contacto por WhatsApp; llega normalizado a E.164 (ver telefono.esquema.ts).
   telefono: esquemaCelular,
   contrasena: esquemaContrasenaNueva,
+  // Ley 25.326 (arts. 5, 6 y 12): consentimiento expreso con la política de privacidad, que incluye
+  // la transferencia a los proveedores de fuera del país. La constancia es el alta de la cuenta,
+  // que queda con su fecha en la auditoría (equipo, 09/12/2026).
+  aceptaPrivacidad: z.literal(true, {
+    error: 'Aceptá la política de privacidad para crear tu cuenta',
+  }),
+  // Para contratar hay que ser mayor de edad: se declara al crear la cuenta.
+  mayorDeEdad: z.literal(true, { error: 'Para crear una cuenta tenés que ser mayor de 18 años' }),
 });
 export type RegistroCliente = z.infer<typeof esquemaRegistroCliente>;
 
@@ -177,7 +221,10 @@ export type CambiarContrasenaUsuario = z.infer<typeof esquemaCambiarContrasenaUs
 // Body de POST /auth/contrasena: cada usuario cambia la suya desde Mi cuenta, con la actual (HU-30
 // del backlog; PO, 06/11/2026).
 export const esquemaCambiarMiContrasena = z.object({
-  actual: z.string().min(1, { error: 'Ingresá tu contraseña actual' }),
+  actual: z
+    .string()
+    .min(1, { error: 'Ingresá tu contraseña actual' })
+    .refine(entraEnBcrypt, { error: MENSAJE_CONTRASENA_LARGA }),
   nueva: esquemaContrasenaNueva,
 });
 export type CambiarMiContrasena = z.infer<typeof esquemaCambiarMiContrasena>;

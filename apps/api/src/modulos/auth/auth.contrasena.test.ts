@@ -38,6 +38,7 @@ const usuarioRE = (activo = true) => ({
   id: 7,
   email: 're@confluens.test',
   hashContrasena: HASH,
+  cliente: null,
   rol: 'RESPONSABLE_EVENTOS' as const,
   versionSesion: 2,
   ultimaActividad: null,

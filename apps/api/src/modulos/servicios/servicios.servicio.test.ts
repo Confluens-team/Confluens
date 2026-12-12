@@ -5,6 +5,7 @@ import { Decimal } from '../../generated/prisma/internal/prismaNamespace.js';
 import type { ServiciosRepositorio } from './servicios.repositorio.js';
 import {
   actualizarLandingServicio,
+  cambiarEstadoServicio,
   crearServicio,
   listarServicios,
   modificarServicio,
@@ -39,6 +40,8 @@ function repositorioFake(servicios: Servicio[]): ServiciosRepositorio {
         id: servicios.length + 1,
         ...datos,
         precio: datos.precio === null ? null : new Decimal(datos.precio),
+        porcentajeIncremento:
+          datos.porcentajeIncremento === null ? null : new Decimal(datos.porcentajeIncremento),
         activo: true,
         // El alta del catálogo no publica contenido de la landing: lo hace HU-08.
         categoria: null,
@@ -57,6 +60,12 @@ function repositorioFake(servicios: Servicio[]): ServiciosRepositorio {
       });
       return servicio;
     },
+    listarTodos: async () => servicios,
+    cambiarEstado: async (id, activo) => {
+      const servicio = servicios.find((s) => s.id === id)!;
+      servicio.activo = activo;
+      return servicio;
+    },
   };
 }
 
@@ -69,6 +78,7 @@ const servicioBase: Servicio = {
   porPersona: true,
   tercerizado: false,
   admiteModalidad: false,
+  porcentajeIncremento: null,
   activo: true,
   categoria: 'Coffee breaks',
   fotoUrl: null,
@@ -80,9 +90,72 @@ describe('servicios.servicio: listarServicios', () => {
   it('devuelve solo los servicios activos', async () => {
     const repo = repositorioFake([servicioBase, { ...servicioBase, id: 2, activo: false }]);
 
-    const resultado = await listarServicios(repo);
+    const resultado = await listarServicios({}, 'RESPONSABLE_EVENTOS', repo);
 
     expect(resultado).toEqual([servicioBase]);
+  });
+
+  // HU-35 del backlog: Servicios y precios necesita los dados de baja para reactivarlos.
+  it('con incluirInactivos, el personal ve también los dados de baja', async () => {
+    const inactivo = { ...servicioBase, id: 2, nombre: 'Lunch', activo: false };
+    const repo = repositorioFake([servicioBase, inactivo]);
+
+    const resultado = await listarServicios({ incluirInactivos: true }, 'GERENTE_GENERAL', repo);
+
+    expect(resultado).toEqual([servicioBase, inactivo]);
+  });
+
+  it('con incluirInactivos, el cliente sigue viendo solo los activos', async () => {
+    const repo = repositorioFake([servicioBase, { ...servicioBase, id: 2, activo: false }]);
+
+    const comoCliente = await listarServicios({ incluirInactivos: true }, 'CLIENTE', repo);
+    const sinRol = await listarServicios({ incluirInactivos: true }, undefined, repo);
+
+    expect(comoCliente).toEqual([servicioBase]);
+    expect(sinRol).toEqual([servicioBase]);
+  });
+});
+
+describe('servicios.servicio: cambiarEstadoServicio (HU-35 del backlog)', () => {
+  it('da de baja un servicio activo', async () => {
+    const repo = repositorioFake([{ ...servicioBase }]);
+    const cambiarEstado = vi.spyOn(repo, 'cambiarEstado');
+
+    const resultado = await cambiarEstadoServicio(1, false, repo);
+
+    expect(cambiarEstado).toHaveBeenCalledWith(1, false);
+    expect(resultado.activo).toBe(false);
+    expect(await repo.listarActivos()).toEqual([]);
+  });
+
+  it('reactiva un servicio dado de baja', async () => {
+    const repo = repositorioFake([{ ...servicioBase, activo: false }]);
+
+    const resultado = await cambiarEstadoServicio(1, true, repo);
+
+    expect(resultado.activo).toBe(true);
+    expect(await repo.listarActivos()).toHaveLength(1);
+  });
+
+  it('repetir el estado que ya tiene no escribe ni deja un cambio vacío en la auditoría', async () => {
+    const repo = repositorioFake([{ ...servicioBase }]);
+    const cambiarEstado = vi.spyOn(repo, 'cambiarEstado');
+
+    const resultado = await cambiarEstadoServicio(1, true, repo);
+
+    expect(resultado.activo).toBe(true);
+    expect(cambiarEstado).not.toHaveBeenCalled();
+  });
+
+  it('con un servicio inexistente lanza 404 sin escribir', async () => {
+    const repo = repositorioFake([{ ...servicioBase }]);
+    const cambiarEstado = vi.spyOn(repo, 'cambiarEstado');
+
+    await expect(cambiarEstadoServicio(99, false, repo)).rejects.toMatchObject({
+      status: 404,
+      codigo: 'NOT_FOUND',
+    });
+    expect(cambiarEstado).not.toHaveBeenCalled();
   });
 });
 
@@ -99,6 +172,7 @@ describe('servicios.servicio: crearServicio', () => {
         porPersona: true,
         tercerizado: false,
         admiteModalidad: false,
+        porcentajeIncremento: null,
       },
       repo,
     );
@@ -120,6 +194,7 @@ describe('servicios.servicio: crearServicio', () => {
           porPersona: true,
           tercerizado: false,
           admiteModalidad: false,
+          porcentajeIncremento: null,
         },
         repo,
       ),
@@ -139,6 +214,7 @@ describe('servicios.servicio: crearServicio', () => {
           porPersona: true,
           tercerizado: false,
           admiteModalidad: false,
+          porcentajeIncremento: null,
         },
         repo,
       ),
@@ -181,6 +257,7 @@ describe('servicios.servicio: modificarServicio (HU-32 del Sprint 4)', () => {
     porPersona: true,
     tercerizado: false,
     admiteModalidad: true,
+    porcentajeIncremento: null,
     categoria: 'Coffee breaks',
   };
 

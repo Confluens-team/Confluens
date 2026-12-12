@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import {
   aModificacionDeUnDia,
   aplicarModalidad,
@@ -9,13 +11,19 @@ import {
   diasDeModificacion,
   horaDelEvento,
   hoyEnZonaEventos,
-  mesesHastaEvento,
+  porcentajesDelServicio,
+  porcentajesHastaEvento,
   minutosDeHora,
-  proyectarPrecio,
+  proyectarPrecioPorMeses,
+  type TramoDeIncremento,
   type ChoquesDeConsulta,
+  type ClienteDeConsulta,
   type ConsultaDetallada,
+  type LineaCambiada,
+  type CrearConsultaManual,
   type CrearConsultaSocial,
   type CrearPresupuesto,
+  type DecisionDePrecios,
   type DiaCotizado,
   type DiaModificado,
   type EventoReutilizado,
@@ -24,11 +32,13 @@ import {
   type ModificarPresupuesto,
   type PresupuestoListado,
   type ReutilizarEvento,
+  type SalonModificado,
   type SeguimientoConsulta,
   type TipoJornada,
 } from '@confluens/shared';
 
 import { Prisma } from '../../generated/prisma/client.js';
+import { armadoDe } from '../../lib/armado.js';
 import { avisoDeChoques, textoDelDia } from '../../lib/aviso-de-choques.js';
 import { alcanza, calcularBaseDeCobro, PORCENTAJE_TOTAL } from '../../lib/base-de-cobro.js';
 import { correspondenciaDeDias } from '../../lib/correspondencia-de-dias.js';
@@ -38,7 +48,11 @@ import { esDeVariosDias } from '../../lib/evento-de-varios-dias.js';
 import { esViolacionDeSolapamiento } from '../../lib/prisma-errores.js';
 import { avisarConsultaRecibida } from './presupuestos.correo.js';
 import * as presupuestosRepositorioReal from './presupuestos.repositorio.js';
-import type { LineaNueva, PresupuestosRepositorio } from './presupuestos.repositorio.js';
+import type {
+  LineaEnviada,
+  LineaNueva,
+  PresupuestosRepositorio,
+} from './presupuestos.repositorio.js';
 
 // RN-08: el presupuesto tiene una vigencia de 10 días desde su emisión. Vencido, lo pasa a
 // Expirado el trabajo de trabajos/vigencia.trabajo.ts.
@@ -118,31 +132,43 @@ function exigirModalidadAdmitida(
  * (RN-10) y uno a cotizar sigue sin precio. La cuenta es la de @confluens/shared, la misma que
  * muestran el cotizador y el editor.
  */
+// RN-13 con tramos (HU-34): el porcentaje general de cada mes que hay entre hoy y la fecha de
+// referencia del presupuesto (la del último día, HU-50). Vacía: no se proyecta.
 interface Proyeccion {
-  porcentaje: string;
-  meses: number;
+  porcentajes: string[];
+}
+
+function proyeccionCon(tramos: readonly TramoDeIncremento[], fechaEvento: string): Proyeccion {
+  return { porcentajes: porcentajesHastaEvento(tramos, hoyEnZonaEventos(), fechaEvento) };
 }
 
 async function proyeccionHasta(
   fechaEvento: string,
   repo: PresupuestosRepositorio,
 ): Promise<Proyeccion> {
-  return {
-    porcentaje: await repo.obtenerPorcentajeMensual(),
-    meses: mesesHastaEvento(hoyEnZonaEventos(), fechaEvento),
-  };
+  return proyeccionCon(await repo.obtenerTramosIncremento(), fechaEvento);
 }
 
+// El salón (y un servicio sin porcentaje propio) se proyecta con el porcentaje general de cada mes.
 function precioProyectado(precio: Prisma.Decimal, proyeccion: Proyeccion): string {
-  return proyectarPrecio(precio.toFixed(2), proyeccion.porcentaje, proyeccion.meses);
+  return proyectarPrecioPorMeses(precio.toFixed(2), proyeccion.porcentajes);
 }
 
+// El precio de un servicio del catálogo a la fecha del evento. Un tercerizado no se proyecta
+// (RN-10); uno con porcentaje propio usa el suyo en cada mes, en lugar del general (HU-34).
 function precioVigenteDeServicio(
-  servicio: { precio: Prisma.Decimal | null; tercerizado: boolean },
+  servicio: {
+    precio: Prisma.Decimal | null;
+    tercerizado: boolean;
+    porcentajeIncremento?: Prisma.Decimal | null;
+  },
   proyeccion: Proyeccion,
 ): Prisma.Decimal | string | null {
   if (servicio.precio === null || servicio.tercerizado) return servicio.precio;
-  return precioProyectado(servicio.precio, proyeccion);
+  return proyectarPrecioPorMeses(
+    servicio.precio.toFixed(2),
+    porcentajesDelServicio(proyeccion.porcentajes, servicio.porcentajeIncremento?.toFixed(2)),
+  );
 }
 
 /**
@@ -176,10 +202,32 @@ function exigirHorasDentroDelEvento(
 
 // El horario del día que trae el pedido (19/11/2026), si lo trae: el que se está editando.
 function horarioDelPedido(dia: {
-  inicio?: string;
-  fin?: string;
+  inicio?: string | null;
+  fin?: string | null;
 }): { inicio: Date; fin: Date } | null {
   return dia.inicio && dia.fin ? { inicio: new Date(dia.inicio), fin: new Date(dia.fin) } : null;
+}
+
+// El editor vació el horario del día: inicio y fin en null (Franco, 10/12/2026). Sin los campos, en
+// cambio, se mantiene el guardado.
+function borraHorario(dia: { inicio?: string | null; fin?: string | null }): boolean {
+  return dia.inicio === null && dia.fin === null;
+}
+
+// Lo que se guarda en un día de una consulta cuyo horario se borró.
+const SIN_HORARIO = { inicio: null, fin: null };
+
+// Un evento confirmado tiene el salón reservado en un horario: no se le puede borrar el de un día.
+function exigirHorarioSiEstaConfirmado(
+  dias: readonly { fecha: string; inicio?: string | null; fin?: string | null }[],
+  confirmado: boolean,
+): void {
+  const sinHorario = confirmado ? dias.find(borraHorario) : undefined;
+  if (sinHorario) {
+    throw ErrorApi.reglaNegocio(
+      `Un evento confirmado necesita el horario de cada día: falta el del ${textoDelDia(sinHorario.fecha)}`,
+    );
+  }
 }
 
 function descripcionSalon(nombre: string, jornada: TipoJornada): string {
@@ -264,9 +312,10 @@ function horarioEstimadoDe(dia: DiaCotizado) {
  * `usuarioCliente` es el id de usuario de la sesión cuando quien cotiza es un CLIENTE (A1 de la
  * auditoría de seguridad): el cliente es el de su sesión y los datos de contacto del body se
  * ignoran. Sin eso, un cliente podía cargar eventos en la ficha de cualquier otro con solo saber
- * su correo, y crear fichas nuevas, que solo nacen por autorregistro (dominio.md). Además solo
- * puede vincular sus propias solicitudes (A2). Para el personal, sin `usuarioCliente`, se busca o
- * crea el Cliente por correo como siempre.
+ * su correo, y crear fichas nuevas, que nacen por autorregistro o las da de alta el personal
+ * (dominio.md). Además solo puede vincular sus propias solicitudes (A2). Para el personal, sin
+ * `usuarioCliente`, se busca o crea el Cliente por correo como siempre; el panel usa
+ * registrarConsultaManual, que elige el cliente de forma explícita.
  */
 export async function generarPresupuesto(
   datos: CrearPresupuesto,
@@ -277,9 +326,69 @@ export async function generarPresupuesto(
   const clienteDeSesion =
     usuarioCliente === undefined ? null : await clienteDeLaSesion(usuarioCliente, repo);
 
+  const presupuesto = await armarConsultaCorporativa(
+    {
+      // HU-50: un pedido de un solo día (los campos sueltos de siempre) es la franja de un día.
+      dias: diasDeCotizacion(datos),
+      horaInicioEstimada: datos.horaInicioEstimada,
+      solicitudId: datos.solicitudId,
+    },
+    repo,
+    clienteDeSesion?.id ?? null,
+    async (tx) => {
+      if (clienteDeSesion) return clienteDeSesion;
+      const existente = await repo.buscarClientePorCorreo(datos.correo, tx);
+      return (
+        existente ??
+        repo.crearCliente(
+          { nombre: datos.nombre, telefono: datos.telefono, correo: datos.correo },
+          tx,
+        )
+      );
+    },
+  );
+
+  // Solo cuando el cliente confirma en el cotizador: si cotiza el personal, no sale correo. Sin
+  // await: no frena la respuesta, y un fallo del envío no deshace la consulta ya guardada.
+  if (clienteDeSesion) {
+    void avisarConsultaRecibida(
+      {
+        nombre: clienteDeSesion.nombre,
+        correo: clienteDeSesion.correo,
+        telefono: clienteDeSesion.telefono,
+        consultaId: presupuesto.id,
+        tipo: 'Corporativo',
+      },
+      enviar,
+    );
+  }
+  return presupuesto;
+}
+
+// Busca o crea, dentro de la transacción que crea la consulta, el cliente al que va.
+type ResolverCliente = (tx: Prisma.TransactionClient) => Promise<{ id: number }>;
+
+// Lo que define una consulta corporativa, venga del cotizador del cliente o del personal.
+interface PedidoCorporativo {
+  dias: DiaCotizado[];
+  horaInicioEstimada?: string;
+  solicitudId?: number;
+}
+
+/**
+ * El cuerpo común de la consulta corporativa: la del cotizador (generarPresupuesto) y la que carga
+ * el personal a mano (registrarConsultaManual). `clienteDeLaSolicitud` es el dueño que tiene que
+ * tener la solicitud a vincular (null: cualquiera, cuando la vincula el personal).
+ */
+async function armarConsultaCorporativa(
+  pedido: PedidoCorporativo,
+  repo: PresupuestosRepositorio,
+  clienteDeLaSolicitud: number | null,
+  resolverCliente: ResolverCliente,
+) {
   // HU-50: el evento tiene de 1 a 32 días y cada uno lleva sus salones, personas, jornada y
-  // servicios. Un pedido de un solo día (los campos sueltos de siempre) es la franja de un día.
-  const dias = diasDeCotizacion(datos);
+  // servicios.
+  const { dias } = pedido;
   const ultimoDia = dias[dias.length - 1]!;
 
   // Validaciones de catálogo primero, sin escribir nada: si el pedido es inválido, no se crea un
@@ -297,8 +406,8 @@ export async function generarPresupuesto(
   // Se resuelven todos acá para que un salón inexistente falle antes de escribir nada.
   const salonesPorDia = dias.map(salonesDelDia);
 
-  if (datos.solicitudId !== undefined) {
-    await exigirSolicitudDisponible(datos.solicitudId, clienteDeSesion?.id ?? null, repo);
+  if (pedido.solicitudId !== undefined) {
+    await exigirSolicitudDisponible(pedido.solicitudId, clienteDeLaSolicitud, repo);
   }
 
   const idsServicios = [...new Set(dias.flatMap((dia) => dia.servicios.map((s) => s.servicioId)))];
@@ -350,14 +459,8 @@ export async function generarPresupuesto(
 
   const fechaEmision = new Date();
 
-  const presupuesto = await repo.crearEnTransaccion(async (tx) => {
-    let cliente = clienteDeSesion ?? (await repo.buscarClientePorCorreo(datos.correo, tx));
-    if (!cliente) {
-      cliente = await repo.crearCliente(
-        { nombre: datos.nombre, telefono: datos.telefono, correo: datos.correo },
-        tx,
-      );
-    }
+  return repo.crearEnTransaccion(async (tx) => {
+    const cliente = await resolverCliente(tx);
 
     const [primerDia] = dias;
     const evento = await repo.crearEvento(
@@ -369,7 +472,7 @@ export async function generarPresupuesto(
         tipoJornada: primerDia!.tipoJornada,
         // S-16: el horario de cada día va en su día. El del evento queda como el del primero, para
         // lo que todavía lee la hora del evento (la agenda, el PDF de un solo día, el agendar).
-        horaInicioEstimada: datos.horaInicioEstimada ?? primerDia!.horaInicioEstimada ?? null,
+        horaInicioEstimada: pedido.horaInicioEstimada ?? primerDia!.horaInicioEstimada ?? null,
         horaFinEstimada: primerDia!.horaFinEstimada ?? null,
         horarioDelDia: horarioEstimadoDe(primerDia!),
       },
@@ -406,8 +509,8 @@ export async function generarPresupuesto(
       await repo.crearSalonesDeLosDias(evento.id, salonesDeLosDias, tx);
     }
 
-    if (datos.solicitudId !== undefined) {
-      await vincularSolicitud(datos.solicitudId, evento.id, repo, tx);
+    if (pedido.solicitudId !== undefined) {
+      await vincularSolicitud(pedido.solicitudId, evento.id, repo, tx);
     }
 
     return repo.crearPresupuestoConLineas(
@@ -421,22 +524,6 @@ export async function generarPresupuesto(
       tx,
     );
   });
-
-  // Solo cuando el cliente confirma en el cotizador: si cotiza el personal, no sale correo. Sin
-  // await: no frena la respuesta, y un fallo del envío no deshace la consulta ya guardada.
-  if (clienteDeSesion) {
-    void avisarConsultaRecibida(
-      {
-        nombre: clienteDeSesion.nombre,
-        correo: clienteDeSesion.correo,
-        telefono: clienteDeSesion.telefono,
-        consultaId: presupuesto.id,
-        tipo: 'Corporativo',
-      },
-      enviar,
-    );
-  }
-  return presupuesto;
 }
 
 /**
@@ -444,7 +531,7 @@ export async function generarPresupuesto(
  * no pasan por el cotizador: el cliente cuenta fecha, personas, jornada, hora estimada y qué evento
  * es, y el Responsable de Eventos arma el presupuesto después.
  *
- * - El cliente es el de la sesión; nunca se crea una ficha (dominio.md: solo por autorregistro).
+ * - El cliente es el de la sesión; nunca se crea una ficha (la crea el registro o el personal).
  * - Crea el evento EnConsulta, tipo Social y sin salón, y su único presupuesto (decisión del PO,
  *   06/10/2026) en Estimado, sin líneas, en 0 y sin vencimiento: la vigencia de 10 días arranca
  *   cuando el personal lo arma (decisión del PO, 07/10/2026).
@@ -462,7 +549,31 @@ export async function registrarConsultaSocial(
     await exigirSolicitudDisponible(datos.solicitudId, cliente.id, repo);
   }
 
-  const presupuesto = await repo.crearEnTransaccion(async (tx) => {
+  const presupuesto = await armarConsultaSocial(datos, repo, async () => cliente);
+
+  // Igual que en el cotizador: sin await y sin que un fallo del envío deshaga la consulta.
+  void avisarConsultaRecibida(
+    {
+      nombre: cliente.nombre,
+      correo: cliente.correo,
+      telefono: cliente.telefono,
+      consultaId: presupuesto.id,
+      tipo: 'Social',
+    },
+    enviar,
+  );
+  return presupuesto;
+}
+
+// El cuerpo común de la consulta social: la que manda el cliente y la que carga el personal. La
+// solicitud, si viene, ya se validó antes.
+async function armarConsultaSocial(
+  datos: CrearConsultaSocial,
+  repo: PresupuestosRepositorio,
+  resolverCliente: ResolverCliente,
+) {
+  return repo.crearEnTransaccion(async (tx) => {
+    const cliente = await resolverCliente(tx);
     const evento = await repo.crearEvento(
       {
         clienteId: cliente.id,
@@ -505,19 +616,62 @@ export async function registrarConsultaSocial(
       tx,
     );
   });
+}
 
-  // Igual que en el cotizador: sin await y sin que un fallo del envío deshaga la consulta.
-  void avisarConsultaRecibida(
-    {
-      nombre: cliente.nombre,
-      correo: cliente.correo,
-      telefono: cliente.telefono,
-      consultaId: presupuesto.id,
-      tipo: 'Social',
-    },
-    enviar,
-  );
-  return presupuesto;
+/**
+ * El personal carga a mano una consulta que le llegó por teléfono, WhatsApp o en persona
+ * (dominio.md, «Alta de clientes por el personal»). Es la misma consulta que arma el cliente desde
+ * el cotizador, corporativa o social, con el cliente elegido en el buscador o dado de alta en el
+ * mismo formulario. Todo va en una transacción: si la consulta no se puede crear, tampoco queda el
+ * cliente nuevo.
+ *
+ * - Cliente existente: tiene que existir (404).
+ * - Cliente nuevo: nace sin cuenta. Si ya hay uno con ese correo, sin distinguir mayúsculas, se
+ *   rechaza (409) para no duplicar la ficha: hay que buscarlo y elegirlo.
+ * - No toma una Solicitud ni le manda el correo de «consulta recibida» al cliente: la cargó el
+ *   personal, que ya habló con él (decisión de Franco, 30/11/2026).
+ */
+export async function registrarConsultaManual(
+  datos: CrearConsultaManual,
+  repo: PresupuestosRepositorio = presupuestosRepositorioReal,
+) {
+  const resolverCliente = await resolverClienteDeConsulta(datos.cliente, repo);
+  if (datos.tipo === 'Corporativo') {
+    return armarConsultaCorporativa(datos.consulta, repo, null, resolverCliente);
+  }
+  return armarConsultaSocial(datos.consulta, repo, resolverCliente);
+}
+
+// El cliente de la consulta manual. Lo que se puede controlar sin escribir se controla antes de la
+// transacción, así un cliente inexistente o un correo repetido no llegan a validar el catálogo.
+async function resolverClienteDeConsulta(
+  cliente: ClienteDeConsulta,
+  repo: PresupuestosRepositorio,
+): Promise<ResolverCliente> {
+  if ('clienteId' in cliente) {
+    const existente = await repo.buscarClientePorId(cliente.clienteId);
+    if (!existente) throw ErrorApi.noEncontrado(`No existe el cliente ${cliente.clienteId}`);
+    return async () => existente;
+  }
+  const { nuevo } = cliente;
+  const correoRepetido = () =>
+    ErrorApi.conflicto(
+      `Ya hay un cliente con el correo ${nuevo.correo}: buscalo y elegilo en vez de cargarlo de nuevo`,
+    );
+  if (await repo.buscarClientePorCorreoSinMayusculas(nuevo.correo)) throw correoRepetido();
+  return async (tx) => {
+    // Otra vez dentro de la transacción, por si alguien lo cargó entre medio.
+    if (await repo.buscarClientePorCorreoSinMayusculas(nuevo.correo, tx)) throw correoRepetido();
+    return repo.crearCliente(
+      {
+        nombre: nuevo.nombre,
+        apellido: nuevo.apellido ?? null,
+        telefono: nuevo.telefono,
+        correo: nuevo.correo,
+      },
+      tx,
+    );
+  };
 }
 
 async function clienteDeLaSesion(usuarioId: number, repo: PresupuestosRepositorio) {
@@ -628,6 +782,12 @@ export async function listarPresupuestos(
     salones: salonesUnicos(evento.salones).map(({ salon }) => salon),
     avisoRecepcionEn: presupuesto.avisoRecepcionEn?.toISOString() ?? null,
     envioFormalEn: presupuesto.envioFormalEn?.toISOString() ?? null,
+    cambioTrasEnvioEn: presupuesto.cambioTrasEnvioEn?.toISOString() ?? null,
+    // Con la seña los precios no cambian: un Confirmado no muestra el aviso aunque le quede la marca.
+    preciosDesactualizadosEn:
+      presupuesto.estado === 'Estimado' && evento.estado === 'EnConsulta'
+        ? (presupuesto.preciosDesactualizadosEn?.toISOString() ?? null)
+        : null,
   }));
 }
 
@@ -635,7 +795,34 @@ type PresupuestoDetalladoRepo = NonNullable<
   Awaited<ReturnType<PresupuestosRepositorio['buscarPresupuestoDetallado']>>
 >;
 
-function mapearConsulta(presupuesto: PresupuestoDetalladoRepo): ConsultaDetallada {
+// El aviso de reenvío (Franco, 01/12/2026): cada línea cuyo subtotal no es el del PDF que tiene el
+// cliente, para que vea todos los cambios y no solo el último. Se emparejan por descripción, en
+// orden; una línea que no estaba en el PDF va con `antes` null y una que ya no está, con `ahora` null.
+export function lineasQueCambiaron(
+  enviadas: readonly LineaEnviada[],
+  actuales: readonly { descripcion: string; subtotal: Prisma.Decimal }[],
+): LineaCambiada[] {
+  const pendientes = [...enviadas];
+  const cambiadas: LineaCambiada[] = [];
+  for (const linea of actuales) {
+    const ahora = linea.subtotal.toFixed(2);
+    const indice = pendientes.findIndex((enviada) => enviada.descripcion === linea.descripcion);
+    const enviada = indice === -1 ? undefined : pendientes.splice(indice, 1)[0];
+    const antes = enviada ? new Prisma.Decimal(enviada.subtotal).toFixed(2) : null;
+    if (antes !== ahora) cambiadas.push({ descripcion: linea.descripcion, antes, ahora });
+  }
+  for (const enviada of pendientes) {
+    const antes = new Prisma.Decimal(enviada.subtotal).toFixed(2);
+    cambiadas.push({ descripcion: enviada.descripcion, antes, ahora: null });
+  }
+  return cambiadas;
+}
+
+function mapearConsulta(
+  presupuesto: PresupuestoDetalladoRepo,
+  enviado: { total: string; lineas: LineaEnviada[] } | null = null,
+  preciosDesactualizados: ConsultaDetallada['preciosDesactualizados'] = null,
+): ConsultaDetallada {
   const { evento } = presupuesto;
   const lineaSalon = lineaDelSalon(presupuesto.lineas);
   return {
@@ -649,6 +836,14 @@ function mapearConsulta(presupuesto: PresupuestoDetalladoRepo): ConsultaDetallad
     tipoJornada: evento.tipoJornada ?? jornadaDeLineaSalon(lineaSalon?.descripcion),
     avisoRecepcionEn: presupuesto.avisoRecepcionEn?.toISOString() ?? null,
     envioFormalEn: presupuesto.envioFormalEn?.toISOString() ?? null,
+    cambioTrasEnvio: presupuesto.cambioTrasEnvioEn
+      ? {
+          en: presupuesto.cambioTrasEnvioEn.toISOString(),
+          totalEnviado: enviado?.total ?? null,
+          lineas: enviado ? lineasQueCambiaron(enviado.lineas, presupuesto.lineas) : [],
+        }
+      : null,
+    preciosDesactualizados,
     evento: {
       id: evento.id,
       estado: evento.estado,
@@ -684,20 +879,20 @@ function mapearConsulta(presupuesto: PresupuestoDetalladoRepo): ConsultaDetallad
       fin: dia.fin?.toISOString() ?? null,
       horaInicioEstimada: dia.horaInicioEstimada,
       horaFinEstimada: dia.horaFinEstimada,
-      salones: dia.salones.map(({ salon, distribucion }) => ({
-        id: salon.id,
-        nombre: salon.nombre,
-        capacidadMaxima: salon.capacidadMaxima,
-        distribucion: distribucion ? { id: distribucion.id, nombre: distribucion.nombre } : null,
+      salones: dia.salones.map((fila) => ({
+        id: fila.salon.id,
+        nombre: fila.salon.nombre,
+        capacidadMaxima: fila.salon.capacidadMaxima,
+        distribucion: armadoDe(fila),
       })),
     })),
     // Los de todo el evento, con la distribución que tiene armada cada uno (ADR 0011). Un salón que
     // se usa varios días cuenta una sola vez.
-    salones: salonesUnicos(evento.salones).map(({ salon, distribucion }) => ({
-      id: salon.id,
-      nombre: salon.nombre,
-      capacidadMaxima: salon.capacidadMaxima,
-      distribucion: distribucion ? { id: distribucion.id, nombre: distribucion.nombre } : null,
+    salones: salonesUnicos(evento.salones).map((fila) => ({
+      id: fila.salon.id,
+      nombre: fila.salon.nombre,
+      capacidadMaxima: fila.salon.capacidadMaxima,
+      distribucion: armadoDe(fila),
     })),
     lineas: presupuesto.lineas.map(({ servicio, ...linea }) => ({
       id: linea.id,
@@ -712,6 +907,7 @@ function mapearConsulta(presupuesto: PresupuestoDetalladoRepo): ConsultaDetallad
       precioBase: linea.precioBase?.toFixed(2) ?? null,
       aCotizar: linea.aCotizar,
       horaEstimada: linea.horaEstimada,
+      observacion: linea.observacion,
       salonId: linea.salonId,
       tipo: linea.salonId !== null ? 'salon' : linea.servicioId === null ? 'adicional' : 'servicio',
       tercerizado: servicio?.tercerizado ?? false,
@@ -769,6 +965,56 @@ function reubicarHorario(
 }
 
 /**
+ * La distribución elegida para cada salón, día por día, tiene que ser de ese salón. «Otro» no se
+ * controla: es un texto escrito a mano.
+ */
+async function exigirDistribucionesDeSusSalones(
+  dias: readonly { fecha: string; salones: readonly SalonModificado[] }[],
+  salones: ReadonlyMap<number, { nombre: string }>,
+  repo: PresupuestosRepositorio,
+): Promise<void> {
+  const ids = [
+    ...new Set(
+      dias.flatMap((dia) =>
+        dia.salones.flatMap((s) => (s.distribucionId ? [s.distribucionId] : [])),
+      ),
+    ),
+  ];
+  if (ids.length === 0) return;
+  const distribuciones = new Map(
+    (await repo.buscarDistribucionesPorIds(ids)).map((d) => [d.id, d]),
+  );
+  for (const dia of dias) {
+    for (const { salonId, distribucionId } of dia.salones) {
+      if (distribucionId === undefined) continue;
+      if (distribuciones.get(distribucionId)?.salonId !== salonId) {
+        throw ErrorApi.reglaNegocio(
+          `La distribución elegida el ${textoDelDia(dia.fecha)} no es del salón ${salones.get(salonId)!.nombre}`,
+        );
+      }
+    }
+  }
+}
+
+/**
+ * Lo que el pedido fija como armado de cada salón: una distribución del salón o «Otro», el armado
+ * escrito a mano (Franco, 10/12/2026). Un salón sin ninguno de los dos conserva el que tenía.
+ */
+function armadosDelPedido(
+  salones: readonly SalonModificado[],
+): Map<number, { distribucionId: number | null; distribucionOtra: string | null }> {
+  const armados = new Map<
+    number,
+    { distribucionId: number | null; distribucionOtra: string | null }
+  >();
+  for (const { salonId, distribucionId, distribucionOtra } of salones) {
+    if (distribucionId) armados.set(salonId, { distribucionId, distribucionOtra: null });
+    else if (distribucionOtra) armados.set(salonId, { distribucionId: null, distribucionOtra });
+  }
+  return armados;
+}
+
+/**
  * Un salón que entra a un evento ya armado hereda el armado del mismo nombre, si lo tiene:
  * cambiar Paraná por Pucará en un evento con Banquete deja a Pucará también en Banquete. Sin esto
  * un evento confirmado quedaría con un salón sin distribución. Se toma el armado del primer salón
@@ -797,15 +1043,29 @@ async function armadosHeredados(
  * salón: es para que el Responsable de Eventos lo vea y hable con el cliente antes de reservar. Solo
  * tiene sentido mientras el evento está en consulta; uno ya reservado ya pasó el control.
  */
+// Un día del evento con los salones que el personal tiene en pantalla, guardados o no (A5).
+export interface DiaEnPantalla {
+  fecha: string;
+  salonIds: number[];
+}
+
+/**
+ * El aviso preventivo de choques de una consulta (HU-50): los salones que otros eventos reservados
+ * ya ocupan en sus días. Con `enPantalla` se calcula con lo que el personal está editando —un
+ * salón recién agregado avisa antes de guardar (A5 del Sprint 6)—; sin él, con lo guardado.
+ */
 export async function obtenerChoquesDeConsulta(
   id: number,
+  enPantalla?: DiaEnPantalla[],
   repo: PresupuestosRepositorio = presupuestosRepositorioReal,
 ): Promise<ChoquesDeConsulta> {
   const presupuesto = await buscarOFallar(id, repo);
-  const dias = presupuesto.evento.dias.map((dia) => ({
-    fecha: dia.fecha.toISOString().slice(0, 10),
-    salonIds: dia.salones.map(({ salon }) => salon.id),
-  }));
+  const dias =
+    enPantalla ??
+    presupuesto.evento.dias.map((dia) => ({
+      fecha: dia.fecha.toISOString().slice(0, 10),
+      salonIds: dia.salones.map(({ salon }) => salon.id),
+    }));
   const choques =
     presupuesto.evento.estado === 'EnConsulta'
       ? await repo.buscarSalonesOcupadosPorDia({ eventoId: presupuesto.eventoId, dias })
@@ -817,7 +1077,19 @@ export async function obtenerConsulta(
   id: number,
   repo: PresupuestosRepositorio = presupuestosRepositorioReal,
 ): Promise<ConsultaDetallada> {
-  return mapearConsulta(await buscarOFallar(id, repo));
+  const presupuesto = await buscarOFallar(id, repo);
+  // Cambió el precio después de mandar el PDF (Franco, 01/12/2026): el presupuesto que tiene el
+  // cliente, para mostrar el total y cada línea que cambió.
+  const enviado =
+    presupuesto.cambioTrasEnvioEn && presupuesto.envioFormalEn
+      ? await repo.presupuestoAlEnviarElPdf(id, presupuesto.envioFormalEn)
+      : null;
+  // Cambió el catálogo y el presupuesto quedó con los precios anteriores (Franco, 10/12/2026): el
+  // comparativo solo se arma si tiene la marca.
+  const preciosDesactualizados = presupuesto.preciosDesactualizadosEn
+    ? await preciosDesactualizadosDe(id, repo)
+    : null;
+  return mapearConsulta(presupuesto, enviado, preciosDesactualizados);
 }
 
 // ADR 0008: el tipo que queda después de modificar. Sin `tipo` en el pedido se mantiene el del
@@ -940,15 +1212,17 @@ function lineasDeModificacion(
     );
   });
 
-  const adicionales = dia.adicionales.map((adicional) =>
-    calcularLinea(
+  // HU-51: los servicios propios del evento, cada uno con su observación.
+  const adicionales = dia.adicionales.map((adicional) => ({
+    ...calcularLinea(
       null,
       adicional.descripcion,
       adicional.cantidad,
       adicional.precioUnitario,
       adicional.horaEstimada ?? null,
     ),
-  );
+    observacion: adicional.observacion ?? null,
+  }));
 
   return [...lineasSalones, ...lineasServicios, ...adicionales];
 }
@@ -1011,6 +1285,7 @@ export async function modificarPresupuesto(
   if (confirmado && datos.salones.length === 0) {
     throw ErrorApi.reglaNegocio('Un evento confirmado necesita salón');
   }
+  exigirHorarioSiEstaConfirmado([datos], confirmado);
   const tipo = resolverTipo(datos, presupuesto.evento, datos.salones.length > 0);
   // HU-54: con otra fecha, los precios congelados dejan de valer (dominio.md, «Recálculo
   // automático»). `fecha` viaja como YYYY-MM-DD y el evento la guarda a medianoche UTC.
@@ -1023,6 +1298,7 @@ export async function modificarPresupuesto(
   for (const id of salonIds) {
     if (!encontrados.has(id)) throw ErrorApi.noEncontrado(`No existe el salón ${id}`);
   }
+  await exigirDistribucionesDeSusSalones([datos], encontrados, repo);
 
   const ids = datos.servicios.map((s) => s.servicioId);
   const catalogo = new Map(
@@ -1041,17 +1317,23 @@ export async function modificarPresupuesto(
   // horario y la hora de cada servicio se controla contra él. Si no viene, el guardado se corre con la
   // fecha, también en una consulta ya agendada: si no, la seña reservaría el salón en la fecha vieja
   // (16/11/2026). Sin horario no hay nada que correr.
+  // En una consulta, además, el del pedido se guarda aunque no tuviera horario, como en una de varios
+  // días (pruebas manuales, 08/12/2026), y null lo borra (Franco, 10/12/2026).
   const delPedido = horarioDelPedido(datos);
-  const horario =
-    delPedido && presupuesto.evento.inicio ? delPedido : reubicarHorario(presupuesto.evento, datos);
+  const borra = borraHorario(datos);
+  const horario: { inicio?: Date | null; fin?: Date | null } = borra
+    ? SIN_HORARIO
+    : delPedido && (presupuesto.evento.inicio || !confirmado)
+      ? delPedido
+      : reubicarHorario(presupuesto.evento, datos);
   const heredados = await armadosHeredados(presupuesto.evento, salonIds, repo);
   const fechaEmision = new Date();
   // Contra el horario que va a quedar: si cambió la fecha, reubicarHorario ya corrió inicio y fin
   // los mismos días.
   exigirHorasDentroDelEvento(
     lineas,
-    delPedido?.inicio ?? horario.inicio ?? presupuesto.evento.inicio,
-    delPedido?.fin ?? horario.fin ?? presupuesto.evento.fin,
+    borra ? null : (delPedido?.inicio ?? horario.inicio ?? presupuesto.evento.inicio),
+    borra ? null : (delPedido?.fin ?? horario.fin ?? presupuesto.evento.fin),
   );
 
   try {
@@ -1086,6 +1368,13 @@ export async function modificarPresupuesto(
         tx,
       );
       await repo.reemplazarSalonesDelEvento(presupuesto.eventoId, salonIds, tx, heredados);
+      // La distribución elegida en el editor se guarda también en un evento de un solo día: hasta
+      // acá se perdía al guardar y quedaba la que se eligió al agendar (Franco, 10/12/2026).
+      const armados = armadosDelPedido(datos.salones);
+      const diaId = presupuesto.evento.dias[0]?.id;
+      if (armados.size > 0 && diaId !== undefined) {
+        await repo.fijarDistribucionesDelDia(presupuesto.eventoId, diaId, armados, tx);
+      }
       await repo.reemplazarLineas(id, lineas, tx);
       await repo.actualizarPresupuesto(
         id,
@@ -1100,6 +1389,8 @@ export async function modificarPresupuesto(
               fechaEmision,
               venceEn: lineas.length > 0 ? calcularVencimiento(fechaEmision) : null,
               total: total.toFixed(2),
+              // Con otra fecha los precios ya son los de esa fecha: no queda nada que decidir.
+              ...(cambioFecha && sinAvisoDePrecios),
             },
         tx,
       );
@@ -1308,6 +1599,7 @@ async function modificarPorDias(
   if (confirmado && !haySalonCadaDia) {
     throw ErrorApi.reglaNegocio('Un evento confirmado necesita al menos un salón cada día');
   }
+  exigirHorarioSiEstaConfirmado(dias, confirmado);
   const tipo = resolverTipo(pedido, presupuesto.evento, haySalonCadaDia);
 
   const ultimoDia = dias[dias.length - 1]!;
@@ -1320,6 +1612,7 @@ async function modificarPorDias(
   for (const salonId of salonIds) {
     if (!salones.has(salonId)) throw ErrorApi.noEncontrado(`No existe el salón ${salonId}`);
   }
+  await exigirDistribucionesDeSusSalones(dias, salones, repo);
   const idsServicios = [...new Set(dias.flatMap((dia) => dia.servicios.map((s) => s.servicioId)))];
   const catalogo = new Map(
     (idsServicios.length > 0 ? await repo.buscarServiciosPorIds(idsServicios) : []).map((s) => [
@@ -1353,7 +1646,8 @@ async function modificarPorDias(
     return origen === null || origen === undefined ? undefined : presupuesto.evento.dias[origen];
   };
   dias.forEach((dia, i) => {
-    const control = horarioDelPedido(dia) ?? diaDeOrigen(i);
+    // Un día al que se le borra el horario queda sin él: no hay contra qué controlar.
+    const control = horarioDelPedido(dia) ?? (borraHorario(dia) ? null : diaDeOrigen(i));
     exigirHorasDentroDelEvento(
       lineas.filter((linea) => linea.fechaDia === dia.fecha),
       control?.inicio ?? null,
@@ -1375,15 +1669,17 @@ async function modificarPorDias(
     // después los salones de cada día y por último los datos del evento y del presupuesto.
     const diaIds = await repo.reemplazarDiasYLineas(
       id,
-      dias.map((dia, i) => {
-        // El horario editado se guarda en un día que ya lo tenía (una consulta agendada); a uno sin
-        // horario se lo da el agendar, junto con la distribución.
-        const delPedido = horarioDelPedido(dia);
+      dias.map((dia) => {
+        // El horario editado se guarda siempre, día por día (pruebas manuales, 08/12/2026). Antes un
+        // día sin horario lo recibía recién al agendar, y agendar pide todos los días completos: en
+        // una consulta de varios días, cambiar la hora de uno no se guardaba. Una consulta no ocupa
+        // el salón, así que esto no choca con nadie: el control de solapamiento es al reservar.
         return {
           fecha: new Date(dia.fecha),
           cantidadPersonas: dia.cantidadPersonas,
           tipoJornada: dia.tipoJornada,
-          ...(delPedido && diaDeOrigen(i)?.inicio ? delPedido : {}),
+          // Null en los dos lo borra (Franco, 10/12/2026); sin los campos se mantiene.
+          ...(borraHorario(dia) ? SIN_HORARIO : horarioDelPedido(dia)),
         };
       }),
       lineas,
@@ -1397,6 +1693,11 @@ async function modificarPorDias(
         new Map(),
         diaIds.get(dia.fecha),
       );
+      const distribuciones = armadosDelPedido(dia.salones);
+      const diaId = diaIds.get(dia.fecha);
+      if (distribuciones.size > 0 && diaId !== undefined) {
+        await repo.fijarDistribucionesDelDia(presupuesto.eventoId, diaId, distribuciones, tx);
+      }
     }
     await repo.actualizarEvento(
       presupuesto.eventoId,
@@ -1415,6 +1716,8 @@ async function modificarPorDias(
         fechaEmision,
         venceEn: lineas.length > 0 ? calcularVencimiento(fechaEmision) : null,
         total: total.toFixed(2),
+        // Con otro último día los precios ya son los de esa fecha: no queda nada que decidir.
+        ...(cambioFecha && sinAvisoDePrecios),
       },
       tx,
     );
@@ -1460,9 +1763,15 @@ export async function registrarSeguimiento(
   repo: PresupuestosRepositorio = presupuestosRepositorioReal,
 ): Promise<ConsultaDetallada> {
   const presupuesto = await buscarOFallar(id, repo);
+  // Volver a mandar el PDF después de un recálculo (al descargarlo o con «Ya lo reenvié») borra la
+  // marca y el envío pasa a ser el de ahora; destildar el envío también la borra.
+  const reenvio = cambios.envioFormal === true && presupuesto.cambioTrasEnvioEn !== null;
   await repo.actualizarPresupuesto(id, {
     avisoRecepcionEn: fechaDeSeguimiento(cambios.avisoRecepcion, presupuesto.avisoRecepcionEn),
-    envioFormalEn: fechaDeSeguimiento(cambios.envioFormal, presupuesto.envioFormalEn),
+    envioFormalEn: reenvio
+      ? new Date()
+      : fechaDeSeguimiento(cambios.envioFormal, presupuesto.envioFormalEn),
+    ...(cambios.envioFormal !== undefined && { cambioTrasEnvioEn: null }),
   });
   return obtenerConsulta(id, repo);
 }
@@ -1573,7 +1882,11 @@ export async function reutilizarConfiguracion(
   for (const linea of lineasOriginales) {
     if (linea.salonId !== null) continue;
     if (linea.servicio === null) {
-      adicionales.push(calcularLinea(null, linea.descripcion, 1, linea.precioUnitario));
+      // HU-51: el servicio propio se copia con su observación.
+      adicionales.push({
+        ...calcularLinea(null, linea.descripcion, 1, linea.precioUnitario),
+        observacion: linea.observacion,
+      });
       continue;
     }
     const { servicio } = linea;
@@ -1685,7 +1998,10 @@ async function reutilizarVariosDias(
     for (const linea of lineasOriginales.filter((l) => l.diaId === dia.id)) {
       if (linea.salonId !== null) continue;
       if (linea.servicio === null) {
-        lineas.push(calcularLinea(null, linea.descripcion, 1, linea.precioUnitario));
+        lineas.push({
+          ...calcularLinea(null, linea.descripcion, 1, linea.precioUnitario),
+          observacion: linea.observacion,
+        });
         continue;
       }
       const { servicio } = linea;
@@ -1804,6 +2120,8 @@ type LineaParaRecalcular = {
   subtotal: Prisma.Decimal;
   aCotizar: boolean;
   horaEstimada: string | null;
+  // HU-51: la observación de un servicio propio, que el recálculo conserva.
+  observacion?: string | null;
   // HU-50: el día al que pertenece la línea; el recálculo no la cambia de día.
   diaId?: number;
   servicio: {
@@ -1811,6 +2129,7 @@ type LineaParaRecalcular = {
     nombre: string;
     precio: Prisma.Decimal | null;
     tercerizado: boolean;
+    porcentajeIncremento?: Prisma.Decimal | null;
   } | null;
   salon: {
     id: number;
@@ -1851,7 +2170,8 @@ export function recalcularLineas(
       return lineaDeServicio(
         servicio,
         linea.cantidad,
-        precioProyectado(servicio.precio, proyeccion),
+        // HU-34: con su porcentaje propio, si tiene.
+        precioVigenteDeServicio(servicio, proyeccion),
         linea.modalidad,
         linea.horaEstimada,
         linea.descripcion,
@@ -1868,6 +2188,7 @@ export function recalcularLineas(
       subtotal: linea.subtotal.toFixed(2),
       aCotizar: linea.aCotizar,
       horaEstimada: linea.horaEstimada,
+      observacion: linea.observacion ?? null,
     };
   });
   // Cada línea sigue en su día.
@@ -1878,42 +2199,218 @@ export function recalcularLineas(
   return { lineas: nuevas, total: sumarLineas(nuevas) };
 }
 
+// Qué cambios del catálogo recalculan los Estimado de eventos EnConsulta (HU-54 con HU-34; Franco,
+// 01/12/2026): en un servicio, el precio de lista, el porcentaje propio o pasar a tercerizado o
+// dejar de serlo; en un salón, el precio de cualquiera de sus jornadas. Los demás datos (nombre,
+// foto, categoría) no tocan el precio de ningún presupuesto.
+type DecimalONull = Prisma.Decimal | null;
+const comoTexto = (valor: DecimalONull) => valor?.toFixed(2) ?? null;
+
+export function cambioDeServicioRecalcula(
+  anterior: { precio: DecimalONull; porcentajeIncremento: DecimalONull; tercerizado: boolean },
+  nuevo: { precio: DecimalONull; porcentajeIncremento: DecimalONull; tercerizado: boolean },
+): boolean {
+  return (
+    comoTexto(anterior.precio) !== comoTexto(nuevo.precio) ||
+    comoTexto(anterior.porcentajeIncremento) !== comoTexto(nuevo.porcentajeIncremento) ||
+    anterior.tercerizado !== nuevo.tercerizado
+  );
+}
+
+export function cambioDeSalonRecalcula(
+  anterior: { precioJornadaCompleta: Prisma.Decimal; precioMediaJornada: Prisma.Decimal },
+  nuevo: { precioJornadaCompleta: Prisma.Decimal; precioMediaJornada: Prisma.Decimal },
+): boolean {
+  return (
+    !anterior.precioJornadaCompleta.equals(nuevo.precioJornadaCompleta) ||
+    !anterior.precioMediaJornada.equals(nuevo.precioMediaJornada)
+  );
+}
+
+type PresupuestoParaRecalcular = NonNullable<
+  Awaited<ReturnType<PresupuestosRepositorio['buscarParaRecalcular']>>
+>;
+
+// La firma de las líneas de un presupuesto: lo que hace a su precio, día por día (Franco,
+// 10/12/2026). Dice si un recálculo cambiaría algo y reconoce el que el Responsable de Eventos ya
+// descartó. Es un sha-256 para que entre en una columna corta.
+export function firmaDeLineas(
+  lineas: readonly {
+    diaId?: number;
+    descripcion: string;
+    cantidad: number;
+    modalidad: string;
+    precioUnitario: Prisma.Decimal | string;
+    subtotal: Prisma.Decimal | string;
+  }[],
+): string {
+  const texto = JSON.stringify(
+    lineas.map((linea) => [
+      linea.diaId ?? null,
+      linea.descripcion,
+      linea.cantidad,
+      linea.modalidad,
+      new Prisma.Decimal(linea.precioUnitario).toFixed(2),
+      new Prisma.Decimal(linea.subtotal).toFixed(2),
+    ]),
+  );
+  return createHash('sha256').update(texto).digest('hex');
+}
+
+// El presupuesto con los precios de hoy (HU-54): proyectados a su último día, que es la referencia
+// de RN-13 (HU-50), con el porcentaje de cada tramo y el propio de cada servicio (HU-34).
+function recalculoDe(presupuesto: PresupuestoParaRecalcular, tramos: readonly TramoDeIncremento[]) {
+  const proyeccion = proyeccionCon(
+    tramos,
+    (presupuesto.evento.fechaFin ?? presupuesto.evento.fecha).toISOString().slice(0, 10),
+  );
+  const { lineas, total } = recalcularLineas(presupuesto.lineas, proyeccion);
+  const firma = firmaDeLineas(lineas);
+  return { lineas, total, firma, cambia: firma !== firmaDeLineas(presupuesto.lineas) };
+}
+
+// Al cambiar la fecha la consulta toma los precios de la fecha nueva (HU-54): el aviso de precios
+// anteriores y el recálculo descartado dejan de tener sentido.
+const sinAvisoDePrecios = { preciosDesactualizadosEn: null, recalculoDescartado: null } as const;
+
+// Con la seña los precios no cambian (RN-06): el aviso es solo de un Estimado de un evento EnConsulta.
+const admiteRecalculo = (presupuesto: { estado: string; evento: { estado: string } }) =>
+  presupuesto.estado === 'Estimado' && presupuesto.evento.estado === 'EnConsulta';
+
 /**
- * HU-54 (`dominio.md`, «Recálculo automático»): al cambiar el porcentaje de incremento se recalculan
- * solo los presupuestos `Estimado` de eventos `EnConsulta`, con el porcentaje nuevo y proyectados a
- * la fecha de cada evento. **No reinicia la vigencia**: la emisión y el vencimiento no cambian, es un
- * recálculo masivo que nadie le comunica al cliente. Corre dentro de la transacción del que cambia
- * el porcentaje (`tx`). Devuelve cuántos presupuestos recalculó.
+ * Franco, 10/12/2026 (reemplaza al recálculo automático de HU-54): al cambiar el precio de un servicio
+ * o de un salón, los tramos o el porcentaje propio, o con el aumento del día 1, los presupuestos ya
+ * no se recalculan solos. Se marcan los `Estimado` de eventos `EnConsulta` cuyos precios cambiarían,
+ * para que el Responsable de Eventos los recalcule o mantenga los anteriores según el cliente. Los
+ * `Confirmado` (con seña) y los `Expirado` no se tocan.
  *
- * En la auditoría (HU-25 del backlog) el recálculo queda a nombre del Sistema (`null`): el cambio
- * de porcentaje sí queda a nombre de quien lo hizo. Se guarda todo junto con guardarRecalculo, que
- * no vuelve a leer lo que ya se leyó acá y no escribe los presupuestos que no cambian.
+ * - Con `afectados` (el servicio o el salón que cambió) solo se miran los presupuestos que lo usan:
+ *   uno con un precio ajustado a mano (RN-03) no se marca por el cambio de otro servicio.
+ * - No se vuelve a marcar uno cuyo recálculo es el mismo que el Responsable de Eventos ya descartó.
+ * - Se desmarca el que volvió a coincidir con el catálogo (un precio que vuelve al de antes).
+ *
+ * No escribe líneas ni totales: corre dentro de la transacción del cambio (`tx`) y devuelve cuántos
+ * presupuestos marcó.
  */
-export async function recalcularEstimadosEnConsulta(
-  porcentaje: string,
+export async function marcarPreciosDesactualizados(
+  tramos: readonly TramoDeIncremento[],
   tx: Prisma.TransactionClient,
+  afectados: { servicioId?: number; salonId?: number } = {},
   repo: PresupuestosRepositorio = presupuestosRepositorioReal,
 ): Promise<number> {
-  const presupuestos = await repo.listarEstimadosParaRecalcular(tx);
-  const hoy = hoyEnZonaEventos();
-  const recalculados = presupuestos.map((presupuesto) => {
-    const proyeccion: Proyeccion = {
-      porcentaje,
-      // HU-50: la referencia de los precios es el último día del evento (RN-13).
-      meses: mesesHastaEvento(
-        hoy,
-        (presupuesto.evento.fechaFin ?? presupuesto.evento.fecha).toISOString().slice(0, 10),
-      ),
-    };
-    const { lineas, total } = recalcularLineas(presupuesto.lineas, proyeccion);
-    return {
-      id: presupuesto.id,
-      totalAnterior: presupuesto.total,
-      lineasAnteriores: presupuesto.lineas,
-      lineas,
-      total: total.toFixed(2),
-    };
+  const presupuestos = (await repo.listarEstimadosParaRecalcular(tx)).filter((presupuesto) =>
+    presupuesto.lineas.some(
+      (linea) =>
+        (afectados.servicioId === undefined || linea.servicioId === afectados.servicioId) &&
+        (afectados.salonId === undefined || linea.salonId === afectados.salonId),
+    ),
+  );
+  const marcar: number[] = [];
+  const desmarcar: number[] = [];
+  for (const presupuesto of presupuestos) {
+    const recalculo = recalculoDe(presupuesto, tramos);
+    if (!recalculo.cambia) desmarcar.push(presupuesto.id);
+    else if (recalculo.firma !== presupuesto.recalculoDescartado) marcar.push(presupuesto.id);
+  }
+  await repo.marcarPreciosDesactualizados({ marcar, desmarcar }, tx);
+  return marcar.length;
+}
+
+// El comparativo de la consulta (Franco, 10/12/2026): el total de ahora, el de hoy y cada línea que
+// cambiaría. recalcularLineas devuelve una línea por cada una del presupuesto, en el mismo orden.
+function comparativoDePrecios(
+  presupuesto: PresupuestoParaRecalcular,
+  recalculo: ReturnType<typeof recalculoDe>,
+): NonNullable<ConsultaDetallada['preciosDesactualizados']> {
+  return {
+    desde: presupuesto.preciosDesactualizadosEn!.toISOString(),
+    totalActual: presupuesto.total.toFixed(2),
+    totalNuevo: recalculo.total.toFixed(2),
+    lineas: presupuesto.lineas.flatMap((anterior, i) => {
+      const nueva = recalculo.lineas[i]!;
+      const precioAnterior = anterior.precioUnitario.toFixed(2);
+      const subtotalAnterior = anterior.subtotal.toFixed(2);
+      if (precioAnterior === nueva.precioUnitario && subtotalAnterior === nueva.subtotal) return [];
+      return [
+        {
+          diaId: anterior.diaId,
+          descripcion: anterior.descripcion,
+          cantidad: anterior.cantidad,
+          precioAnterior,
+          precioNuevo: nueva.precioUnitario,
+          subtotalAnterior,
+          subtotalNuevo: nueva.subtotal,
+        },
+      ];
+    }),
+  };
+}
+
+// El aviso de la consulta, o null si no hay nada que decidir: sin marca, con seña, o porque los
+// precios ya coinciden con los de hoy.
+async function preciosDesactualizadosDe(
+  id: number,
+  repo: PresupuestosRepositorio,
+): Promise<ConsultaDetallada['preciosDesactualizados']> {
+  const presupuesto = await repo.buscarParaRecalcular(id);
+  if (!presupuesto?.preciosDesactualizadosEn || !admiteRecalculo(presupuesto)) return null;
+  const recalculo = recalculoDe(presupuesto, await repo.obtenerTramosIncremento());
+  return recalculo.cambia ? comparativoDePrecios(presupuesto, recalculo) : null;
+}
+
+/**
+ * Lo que decide el Responsable de Eventos con un presupuesto que quedó con los precios anteriores
+ * (Franco, 10/12/2026). Depende del cambio y del cliente si aplica el aumento:
+ *
+ * - `recalcular`: toma los precios de hoy, igual que el recálculo de HU-54 (un precio ajustado a mano
+ *   en una línea del catálogo vuelve al del catálogo). Es una modificación: reinicia la vigencia de
+ *   10 días (RN-08). Si el PDF ya se había mandado y el total cambió, la consulta pide reenviarlo.
+ * - `mantener`: conserva los precios y saca el aviso. Ese mismo recálculo no lo vuelve a marcar; un
+ *   cambio distinto del catálogo, sí.
+ *
+ * Solo en un Estimado de un evento EnConsulta: con la seña los precios ya no cambian.
+ */
+export async function decidirPrecios(
+  id: number,
+  decision: DecisionDePrecios,
+  repo: PresupuestosRepositorio = presupuestosRepositorioReal,
+): Promise<ConsultaDetallada> {
+  const presupuesto = await repo.buscarParaRecalcular(id);
+  if (!presupuesto) throw ErrorApi.noEncontrado(`No existe el presupuesto ${id}`);
+  if (!admiteRecalculo(presupuesto)) {
+    throw ErrorApi.reglaNegocio(
+      'Solo se recalculan los presupuestos en consulta: con la seña los precios ya no cambian',
+    );
+  }
+  const recalculo = recalculoDe(presupuesto, await repo.obtenerTramosIncremento());
+  await repo.crearEnTransaccion(async (tx) => {
+    if (decision.accion === 'mantener' || !recalculo.cambia) {
+      await repo.actualizarPresupuesto(
+        id,
+        {
+          preciosDesactualizadosEn: null,
+          ...(recalculo.cambia && { recalculoDescartado: recalculo.firma }),
+        },
+        tx,
+      );
+      return;
+    }
+    const fechaEmision = new Date();
+    await repo.reemplazarLineas(id, recalculo.lineas, tx);
+    await repo.actualizarPresupuesto(
+      id,
+      {
+        total: recalculo.total.toFixed(2),
+        fechaEmision,
+        venceEn: calcularVencimiento(fechaEmision),
+        preciosDesactualizadosEn: null,
+        recalculoDescartado: null,
+        // El cliente tiene el PDF con el total anterior (Franco, 01/12/2026).
+        ...(presupuesto.envioFormalEn &&
+          !presupuesto.total.equals(recalculo.total) && { cambioTrasEnvioEn: fechaEmision }),
+      },
+      tx,
+    );
   });
-  await repo.guardarRecalculo(recalculados, tx);
-  return presupuestos.length;
+  return obtenerConsulta(id, repo);
 }

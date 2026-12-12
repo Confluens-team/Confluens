@@ -77,8 +77,9 @@ export function FormularioSalon({
       </div>
 
       <p className="text-xs text-muted-foreground">
-        Un cambio de precio no afecta los presupuestos ya emitidos: conservan el precio con que se
-        armaron. Los nuevos lo toman proyectado a la fecha del evento.
+        Si cambiás un precio, las consultas todavía sin seña con este salón quedan con el precio
+        anterior y avisadas: en cada una elegís si recalculás o mantenés. Los confirmados y los
+        vencidos conservan el suyo.
       </p>
 
       {modificarSalon.isError && (

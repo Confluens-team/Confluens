@@ -2,14 +2,13 @@ import {
   type CodigoPais,
   esquemaCredenciales,
   esquemaRegistroCliente,
-  normalizarCelular,
   PAIS_POR_DEFECTO,
   type Credenciales,
   type RegistroCliente,
   type Sesion,
 } from '@confluens/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ChevronDown, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
 import { forwardRef, useState } from 'react';
 import { type Resolver, useForm, useWatch } from 'react-hook-form';
@@ -17,13 +16,15 @@ import { type Resolver, useForm, useWatch } from 'react-hook-form';
 import { Logo } from '@/components/Logo';
 import { Button } from '@/components/ui/button';
 import { InputContrasena } from '@/components/InputContrasena';
+import { SelectorPais } from '@/components/SelectorPais';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useIniciarSesion, useRegistrarCliente } from '@/hooks/use-sesion';
 import { ErrorApiCliente } from '@/lib/api';
+import { ayudaDelCelular, telefonoInternacional } from '@/lib/paises';
 import { FOTOS } from '@/lib/fotos';
-import { OPCIONES_PAIS } from '@/lib/paises';
 import { ariaDeCampo, idDeError } from '@/lib/campo-accesible';
+import { type DocumentoLegal, VentanaLegal } from '@/paginas/legales/VentanaLegal';
 import { cn } from '@/lib/utils';
 
 type Modo = 'registro' | 'ingreso';
@@ -54,21 +55,47 @@ function Campo({
   );
 }
 
+// Casilla de aceptación con su texto al lado y el error debajo, accesible igual que Campo. Con
+// forwardRef porque register() de react-hook-form le pasa la ref del input.
+const Casilla = forwardRef<
+  HTMLInputElement,
+  { id: string; error?: string; children: React.ReactNode } & Omit<
+    React.ComponentProps<'input'>,
+    'type' | 'id' | 'children' | 'ref'
+  >
+>(function Casilla({ id, error, children, ...input }, ref) {
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-start gap-2">
+        <input
+          id={id}
+          ref={ref}
+          type="checkbox"
+          className="mt-0.5 size-4 shrink-0 accent-bordo"
+          {...ariaDeCampo(id, error)}
+          {...input}
+        />
+        <label htmlFor={id} className="leading-snug">
+          {children}
+        </label>
+      </div>
+      {error && (
+        <p id={idDeError(id)} role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+});
+
 function mensajeDeError(error: unknown, porDefecto: string) {
   return error instanceof ErrorApiCliente ? error.message : porDefecto;
 }
 
-// El cliente elige el país en el selector y escribe solo el número nacional (3516167991): el
-// código del país lo agrega el sistema. A la API viaja el celular ya en formato internacional, con
+// El cliente elige el país en el selector y escribe solo el número nacional: el código del país
+// lo agrega el sistema. A la API viaja el celular ya en formato internacional, con
 // el mismo contrato de siempre (esquemaRegistroCliente lo vuelve a validar y normalizar).
 type CamposRegistro = RegistroCliente & { pais: CodigoPais };
-
-function telefonoInternacional(numero: string, pais: CodigoPais): string {
-  const prefijo = OPCIONES_PAIS.find((opcion) => opcion.pais === pais)?.prefijo ?? '';
-  // Si no es un celular válido en ese país, se valida igual con el código adelante: así el error
-  // es el del país elegido y no se acepta por casualidad como número argentino.
-  return normalizarCelular(numero, pais) ?? (numero.trim() && `+${prefijo} ${numero.trim()}`);
-}
 
 const resolverRegistro: Resolver<CamposRegistro, unknown, RegistroCliente> = (
   { pais, ...valores },
@@ -81,42 +108,6 @@ const resolverRegistro: Resolver<CamposRegistro, unknown, RegistroCliente> = (
     // pais no es un campo del schema: se saca de la lista de campos a validar.
     { ...opciones, names: opciones.names?.filter((campo) => campo !== 'pais') },
   );
-
-// forwardRef: react-hook-form necesita el ref del <select> para fijar el país por defecto en el DOM
-// (en React 18 el ref no llega como prop; mismo motivo que en components/ui/input.tsx).
-const SelectorPais = forwardRef<
-  HTMLSelectElement,
-  React.ComponentProps<'select'> & { valor: CodigoPais }
->(({ valor, ...props }, ref) => {
-  const elegido = OPCIONES_PAIS.find((opcion) => opcion.pais === valor);
-  // El <select> nativo queda invisible encima de la caja: se ve compacto (bandera y código) y
-  // conserva el teclado, el lector de pantalla y el selector del celular.
-  return (
-    <div className="relative flex h-10 shrink-0 items-center gap-1 rounded-lg border border-input px-2.5 text-sm focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
-      <span aria-hidden>{elegido?.bandera}</span>
-      <span aria-hidden>+{elegido?.prefijo}</span>
-      <ChevronDown aria-hidden className="size-3.5 text-muted-foreground" />
-      {/* AC5 de la auditoría de accesibilidad (WCAG 2.5.5): la caja visible mide 40 px de alto y
-          el objetivo táctil tiene que llegar a 44. El select es invisible y está encima, así que
-          se estira 4 px para arriba y 4 para abajo: el dedo tiene 46 px y nada se mueve de lugar
-          (los campos del formulario están separados por 16 px). Los 4 px se cuentan desde el
-          padding box, que mide 38 por los bordes de 1 px, no desde los 40 de la caja. */}
-      <select
-        ref={ref}
-        aria-label="País del celular"
-        className="absolute inset-x-0 -inset-y-1 cursor-pointer opacity-0"
-        {...props}
-      >
-        {OPCIONES_PAIS.map((opcion) => (
-          <option key={opcion.pais} value={opcion.pais}>
-            {opcion.bandera} {opcion.nombre} (+{opcion.prefijo})
-          </option>
-        ))}
-      </select>
-    </div>
-  );
-});
-SelectorPais.displayName = 'SelectorPais';
 
 function FormularioRegistro({
   onListo,
@@ -136,6 +127,7 @@ function FormularioRegistro({
     defaultValues: { pais: PAIS_POR_DEFECTO },
   });
   const pais = useWatch({ control, name: 'pais' });
+  const [documentoLegal, setDocumentoLegal] = useState<DocumentoLegal | null>(null);
 
   const onSubmit = handleSubmit((datos) => registrar.mutate(datos, { onSuccess: onListo }));
   // 409: ya hay una cuenta con ese email o con ese celular. El mensaje concreto lo da la API; acá
@@ -185,16 +177,14 @@ function FormularioRegistro({
             type="tel"
             inputMode="tel"
             autoComplete="tel-national"
-            placeholder={pais === 'AR' ? '3516167991' : 'Número de celular'}
+            placeholder="Número de celular"
             className="h-10"
             {...ariaDeCampo('reg-telefono', errors.telefono?.message, 'reg-telefono-ayuda')}
             {...register('telefono')}
           />
         </div>
         <p id="reg-telefono-ayuda" className="text-xs text-muted-foreground">
-          {pais === 'AR'
-            ? 'Código de área y número, sin 0 ni 15.'
-            : 'Número de celular sin el código del país.'}
+          {ayudaDelCelular(pais)}
         </p>
       </Campo>
       <Campo id="reg-contrasena" etiqueta="Contraseña" error={errors.contrasena?.message}>
@@ -206,6 +196,42 @@ function FormularioRegistro({
           {...register('contrasena')}
         />
       </Campo>
+
+      {/* Ley 25.326: consentimiento expreso y declaración de mayoría de edad. La API también los
+          exige (esquemaRegistroCliente). Los textos se abren en una ventana encima del registro,
+          así no se pierde lo cargado en el formulario. */}
+      <div className="flex flex-col gap-2 text-sm">
+        <Casilla
+          id="reg-privacidad"
+          error={errors.aceptaPrivacidad?.message}
+          {...register('aceptaPrivacidad')}
+        >
+          Leí y acepto los{' '}
+          <button
+            type="button"
+            onClick={() => setDocumentoLegal('terminos')}
+            className="font-medium text-bordo underline"
+          >
+            Términos y condiciones
+          </button>{' '}
+          y la{' '}
+          <button
+            type="button"
+            onClick={() => setDocumentoLegal('privacidad')}
+            className="font-medium text-bordo underline"
+          >
+            Política de privacidad
+          </button>
+          , incluida la transferencia de mis datos a los proveedores del sitio.
+        </Casilla>
+        <Casilla
+          id="reg-mayor-de-edad"
+          error={errors.mayorDeEdad?.message}
+          {...register('mayorDeEdad')}
+        >
+          Declaro ser mayor de 18 años.
+        </Casilla>
+      </div>
 
       {registrar.isError && (
         <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -221,6 +247,7 @@ function FormularioRegistro({
       <Button type="submit" size="lg" className="mt-1 h-11" disabled={registrar.isPending}>
         {registrar.isPending ? 'Creando cuenta…' : 'Crear cuenta y continuar'}
       </Button>
+      <VentanaLegal documento={documentoLegal} onCambiarDocumento={setDocumentoLegal} />
     </form>
   );
 }

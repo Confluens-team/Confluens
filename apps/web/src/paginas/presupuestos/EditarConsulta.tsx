@@ -122,7 +122,7 @@ export function EditarConsulta({
             consulta={consulta.data}
             salones={salones.data}
             catalogo={servicios.data}
-            porcentajeMensual={configuracion.data.porcentajeMensual}
+            tramos={configuracion.data.tramos}
             onGuardada={onGuardada}
             onDadaDeBaja={onDadaDeBaja}
             onImprimirComanda={onImprimirComanda}

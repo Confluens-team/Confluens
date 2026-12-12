@@ -1,5 +1,5 @@
 import { esquemaCrearServicio, esquemaModificarServicio, type Servicio } from '@confluens/shared';
-import { Pencil, Plus } from 'lucide-react';
+import { ArchiveRestore, Ban, Pencil, Plus } from 'lucide-react';
 import { useState } from 'react';
 
 import { Cargando } from '@/components/PantallaDeCarga';
@@ -11,7 +11,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { VentanaFormulario } from '@/components/VentanaFormulario';
-import { useCrearServicio, useModificarServicio, useServicios } from '@/hooks/use-servicios';
+import {
+  useCambiarEstadoServicio,
+  useCrearServicio,
+  useModificarServicio,
+  useServicios,
+} from '@/hooks/use-servicios';
+import { cn } from '@/lib/utils';
 
 import { IncrementoMensual } from './IncrementoMensual';
 
@@ -35,6 +41,8 @@ const valoresIniciales = {
   aCotizar: false,
   // Solo en la edición: el alta no la pide (la categoría nace en null).
   categoria: '',
+  // HU-34 / RN-10: su porcentaje de incremento mensual, que reemplaza al general. Vacío: el general.
+  porcentajeIncremento: '',
 };
 
 // HU-32 del Sprint 4: al editar, el formulario arranca con los datos del servicio.
@@ -49,6 +57,8 @@ function valoresDe(servicio: Servicio): typeof valoresIniciales {
     admiteModalidad: servicio.admiteModalidad,
     aCotizar: servicio.precio === null,
     categoria: servicio.categoria ?? '',
+    porcentajeIncremento:
+      servicio.porcentajeIncremento === null ? '' : String(Number(servicio.porcentajeIncremento)),
   };
 }
 
@@ -88,11 +98,14 @@ function FormularioServicio({
 
     // Se valida con el mismo schema que usa el servidor (packages/shared): si el body no pasa
     // acá, tampoco pasaría la API, así que se evita el request y se muestra el error al toque.
-    const { aCotizar, categoria, ...cuerpo } = valores;
+    const { aCotizar, categoria, porcentajeIncremento, ...cuerpo } = valores;
+    // Se acepta la coma decimal. Un tercerizado no se proyecta: no lleva porcentaje propio.
+    const propio = porcentajeIncremento.trim().replace(',', '.');
     const datos = {
       ...cuerpo,
       precio: aCotizar && cuerpo.tercerizado ? null : cuerpo.precio,
       admiteModalidad: cuerpo.porPersona && cuerpo.admiteModalidad,
+      porcentajeIncremento: cuerpo.tercerizado || propio === '' ? null : propio,
     };
     function mostrarErrores(issues: { path: PropertyKey[]; message: string }[]) {
       const errores: Record<string, string> = {};
@@ -220,6 +233,33 @@ function FormularioServicio({
         </div>
       )}
 
+      {/* HU-34 / RN-10: un porcentaje propio reemplaza al general (no se suman). */}
+      {!valores.tercerizado && (
+        <div className="space-y-1.5">
+          <Label htmlFor="porcentajeIncremento">
+            Incremento mensual propio{' '}
+            <span className="font-normal text-muted-foreground">
+              (opcional: vacío usa el general)
+            </span>
+          </Label>
+          <div className="flex items-center gap-1.5">
+            <Input
+              id="porcentajeIncremento"
+              inputMode="decimal"
+              className="w-24"
+              placeholder="General"
+              value={valores.porcentajeIncremento}
+              aria-invalid={!!erroresCampos['porcentajeIncremento']}
+              onChange={(e) => actualizarCampo('porcentajeIncremento', e.target.value)}
+            />
+            <span className="text-sm text-muted-foreground">% por mes</span>
+          </div>
+          {erroresCampos['porcentajeIncremento'] && (
+            <p className="text-sm text-destructive">{erroresCampos['porcentajeIncremento']}</p>
+          )}
+        </div>
+      )}
+
       {/* Agrupa el catálogo en la landing. Las del tarifario: Coffee breaks, Desayunos,
           Degustación, Lunch y cocktail, Almuerzo y cena. */}
       {servicio && (
@@ -263,11 +303,19 @@ function FormularioServicio({
 }
 
 // El catálogo de servicios. El alta y el incremento mensual se abren desde sus botones, en
-// una ventana sobre el listado.
+// una ventana sobre el listado. Muestra también los dados de baja, para reactivarlos (HU-35 del
+// backlog).
 export function RegistrarServicio() {
-  const { data: servicios, isLoading, isError } = useServicios();
+  const { data: servicios, isLoading, isError } = useServicios(true);
   const [abierto, setAbierto] = useState(false);
   const [enEdicion, setEnEdicion] = useState<Servicio | null>(null);
+  const cambiarEstado = useCambiarEstadoServicio();
+  // El servicio cuya baja se está confirmando en su fila.
+  const [aDarDeBaja, setADarDeBaja] = useState<number | null>(null);
+
+  function cambiar(servicio: Servicio, activo: boolean) {
+    cambiarEstado.mutate({ id: servicio.id, activo }, { onSettled: () => setADarDeBaja(null) });
+  }
 
   return (
     <div className="mx-auto max-w-2xl space-y-8 p-6">
@@ -298,7 +346,7 @@ export function RegistrarServicio() {
         abierto={enEdicion !== null}
         onCambiarAbierto={(abiertoEdicion) => !abiertoEdicion && setEnEdicion(null)}
         titulo="Modificar servicio"
-        descripcion="Los presupuestos nuevos o recalculados toman los datos nuevos."
+        descripcion="Si cambiás el precio o el porcentaje propio, las consultas todavía sin seña que tienen este servicio quedan con el precio anterior y avisadas: en cada una elegís si recalculás o mantenés. Los confirmados y los vencidos no cambian."
       >
         {/* Se desmonta al cerrar: cada apertura arranca con los datos guardados del servicio. */}
         {enEdicion && (
@@ -314,35 +362,101 @@ export function RegistrarServicio() {
         <h2 className="text-lg font-medium">Catálogo actual</h2>
         {isLoading && <Cargando texto="Cargando…" />}
         {isError && <p className="text-sm text-destructive">No se pudo cargar el catálogo.</p>}
+        {cambiarEstado.isError && (
+          <p className="text-sm text-destructive">
+            {cambiarEstado.error instanceof ErrorApiCliente
+              ? cambiarEstado.error.message
+              : 'No se pudo cambiar el estado del servicio.'}
+          </p>
+        )}
         {servicios && servicios.length === 0 && (
           <p className="text-sm text-muted-foreground">Todavía no hay servicios registrados.</p>
         )}
         <ul className="divide-y rounded-lg border">
           {servicios?.map((servicio) => (
-            <li key={servicio.id} className="flex items-center justify-between gap-3 p-3 text-sm">
-              <div>
-                <p className="font-medium">{servicio.nombre}</p>
+            <li
+              key={servicio.id}
+              className={cn(
+                'flex flex-wrap items-center justify-between gap-3 p-3 text-sm',
+                !servicio.activo && 'text-muted-foreground',
+              )}
+            >
+              <div className="min-w-0 flex-1">
+                <p className="font-medium">
+                  {servicio.nombre}
+                  {!servicio.activo && (
+                    <span className="ml-2 rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold">
+                      Dado de baja
+                    </span>
+                  )}
+                </p>
                 <p className="text-muted-foreground">
                   {servicio.descripcion} — {servicio.unidadMedida}
                   {servicio.porPersona ? ' (por persona)' : ''}
                   {servicio.tercerizado ? ' (tercerizado)' : ''}
                 </p>
               </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <span className="font-medium">
-                  {servicio.precio === null
-                    ? 'A cotizar'
-                    : formateadorPrecio.format(Number(servicio.precio))}
+              {aDarDeBaja === servicio.id ? (
+                // En su propio renglón, debajo de la descripción, para no aplastarla.
+                <span className="flex w-full flex-wrap items-center justify-end gap-1.5 text-xs">
+                  ¿Dar de baja? Deja de ofrecerse; los presupuestos que ya lo tienen no cambian.
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    disabled={cambiarEstado.isPending}
+                    onClick={() => cambiar(servicio, false)}
+                  >
+                    Sí
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => setADarDeBaja(null)}>
+                    No
+                  </Button>
                 </span>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Modificar ${servicio.nombre}`}
-                  onClick={() => setEnEdicion(servicio)}
-                >
-                  <Pencil />
-                </Button>
-              </div>
+              ) : (
+                <div className="flex shrink-0 items-center gap-2">
+                  {/* HU-34: el porcentaje propio, para verlo sin abrir el servicio. */}
+                  {servicio.porcentajeIncremento !== null && (
+                    <span
+                      className="rounded-full bg-dorado/15 px-2 py-0.5 text-xs text-foreground/80"
+                      title="Incremento mensual propio: reemplaza al general"
+                    >
+                      +{Number(servicio.porcentajeIncremento)}%/mes
+                    </span>
+                  )}
+                  <span className="font-medium">
+                    {servicio.precio === null
+                      ? 'A cotizar'
+                      : formateadorPrecio.format(Number(servicio.precio))}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Modificar ${servicio.nombre}`}
+                    title="Modificar"
+                    onClick={() => setEnEdicion(servicio)}
+                  >
+                    <Pencil />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    disabled={cambiarEstado.isPending}
+                    aria-label={
+                      servicio.activo
+                        ? `Dar de baja ${servicio.nombre}`
+                        : `Reactivar ${servicio.nombre}`
+                    }
+                    title={servicio.activo ? 'Dar de baja' : 'Reactivar'}
+                    onClick={() => {
+                      cambiarEstado.reset();
+                      if (servicio.activo) setADarDeBaja(servicio.id);
+                      else cambiar(servicio, true);
+                    }}
+                  >
+                    {servicio.activo ? <Ban /> : <ArchiveRestore />}
+                  </Button>
+                </div>
+              )}
             </li>
           ))}
         </ul>

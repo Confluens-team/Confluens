@@ -250,10 +250,10 @@ describe('agendarEvento: distribución por día (HU-50)', () => {
 
     // Paraná los días 1 y 2 (100 y 101 son los ids de esos días), Pucará los días 2 y 3.
     expect(guardadas(repo)).toEqual([
-      { diaId: 100, salonId: 5, distribucionId: 1 },
-      { diaId: 101, salonId: 5, distribucionId: 1 },
-      { diaId: 101, salonId: 6, distribucionId: 2 },
-      { diaId: 102, salonId: 6, distribucionId: 2 },
+      { diaId: 100, salonId: 5, distribucionId: 1, distribucionOtra: null },
+      { diaId: 101, salonId: 5, distribucionId: 1, distribucionOtra: null },
+      { diaId: 101, salonId: 6, distribucionId: 2, distribucionOtra: null },
+      { diaId: 102, salonId: 6, distribucionId: 2, distribucionOtra: null },
     ]);
   });
 
@@ -272,10 +272,10 @@ describe('agendarEvento: distribución por día (HU-50)', () => {
     );
 
     expect(guardadas(repo)).toEqual([
-      { diaId: 100, salonId: 5, distribucionId: 1 },
-      { diaId: 101, salonId: 5, distribucionId: 3 },
-      { diaId: 101, salonId: 6, distribucionId: 2 },
-      { diaId: 102, salonId: 6, distribucionId: 2 },
+      { diaId: 100, salonId: 5, distribucionId: 1, distribucionOtra: null },
+      { diaId: 101, salonId: 5, distribucionId: 3, distribucionOtra: null },
+      { diaId: 101, salonId: 6, distribucionId: 2, distribucionOtra: null },
+      { diaId: 102, salonId: 6, distribucionId: 2, distribucionOtra: null },
     ]);
   });
 

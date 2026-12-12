@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { esquemaFechaHora, esquemaId, esquemaImporte } from './comunes.esquema.js';
+import { esquemaPorcentajeIncremento } from './configuracion-precios.esquema.js';
 
 export const esquemaServicio = z.object({
   id: esquemaId,
@@ -14,6 +15,8 @@ export const esquemaServicio = z.object({
   activo: z.boolean(),
   categoria: z.string().nullable(), // agrupa el catálogo en la landing (HU-07)
   fotoUrl: z.url().nullable(),
+  // HU-34 / RN-10: su porcentaje de incremento mensual, que reemplaza al general. null: el general.
+  porcentajeIncremento: esquemaPorcentajeIncremento.nullable(),
   creadoEn: esquemaFechaHora,
   actualizadoEn: esquemaFechaHora,
 });
@@ -65,6 +68,8 @@ export const esquemaCrearServicio = esquemaServicio
     descripcion: descripcionDeServicio,
     unidadMedida: unidadDeMedida,
     admiteModalidad: z.boolean().default(false),
+    // HU-34: sin el campo, usa el porcentaje general.
+    porcentajeIncremento: esquemaPorcentajeIncremento.nullable().default(null),
   })
   // HU-11: "a cotizar" (precio null) es solo para tercerizados (dominio.md).
   .refine((servicio) => servicio.precio !== null || servicio.tercerizado, {
@@ -96,6 +101,8 @@ export const esquemaModificarServicio = z
       .max(60, 'La categoría admite hasta 60 caracteres')
       .nullable()
       .transform((categoria) => categoria || null),
+    // HU-34 / RN-10: el porcentaje propio, que reemplaza al general; null vuelve al general.
+    porcentajeIncremento: esquemaPorcentajeIncremento.nullable().default(null),
   })
   .refine((servicio) => servicio.precio !== null || servicio.tercerizado, {
     path: ['precio'],
@@ -126,3 +133,20 @@ export const esquemaActualizarLandingServicio = z.object({
   fotoUrl: z.url('Ingresá una URL válida').nullable(),
 });
 export type ActualizarLandingServicio = z.infer<typeof esquemaActualizarLandingServicio>;
+
+// Body de PATCH /servicios/:id/estado (HU-35 del backlog): baja lógica (activo: false) o
+// reactivación (activo: true), igual que las distribuciones y el personal. Dado de baja, el servicio
+// deja de ofrecerse en el cotizador, el panel y la landing; los presupuestos que ya lo tienen lo
+// conservan con su precio congelado (RN-03).
+export const esquemaCambiarEstadoServicio = z.object({
+  activo: z.boolean('Indicá si el servicio queda activo o dado de baja'),
+});
+export type CambiarEstadoServicio = z.infer<typeof esquemaCambiarEstadoServicio>;
+
+// Filtro de GET /servicios. Sin parámetros devuelve solo los activos, que es lo que usan el
+// cotizador y el panel al presupuestar; Servicios y precios pide también los dados de baja para
+// poder reactivarlos (HU-35 del backlog). Al cliente se le ignora: nunca ve los dados de baja.
+export const esquemaFiltrosServicios = z.object({
+  incluirInactivos: z.stringbool().optional(),
+});
+export type FiltrosServicios = z.infer<typeof esquemaFiltrosServicios>;

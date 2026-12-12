@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { esquemaRegistroCliente } from './sesion.esquema.js';
-import { esquemaCelular, normalizarCelular, PAISES_TELEFONICOS } from './telefono.esquema.js';
+import {
+  esquemaCelular,
+  normalizarCelular,
+  PAISES_TELEFONICOS,
+  separarCelular,
+} from './telefono.esquema.js';
 
 describe('normalizarCelular', () => {
   it.each([
@@ -31,8 +36,8 @@ describe('normalizarCelular', () => {
 });
 
 describe('normalizarCelular con el país del selector', () => {
-  it('con Argentina por defecto, el número nacional sin 0 ni 15 alcanza (3516167991)', () => {
-    expect(normalizarCelular('3516167991')).toBe('+5493516167991');
+  it('con Argentina por defecto, el número nacional sin 0 ni 15 alcanza (3515550123)', () => {
+    expect(normalizarCelular('3515550123')).toBe('+5493515550123');
   });
 
   it('con otro país usa su código: Uruguay + 94123456', () => {
@@ -40,11 +45,11 @@ describe('normalizarCelular con el país del selector', () => {
   });
 
   it('un número que no es celular en el país elegido se rechaza', () => {
-    expect(normalizarCelular('3516167991', 'UY')).toBeNull();
+    expect(normalizarCelular('3515550123', 'UY')).toBeNull();
   });
 
   it('si el texto trae + manda ese código y no el del selector', () => {
-    expect(normalizarCelular('+54 9 351 616 7991', 'UY')).toBe('+5493516167991');
+    expect(normalizarCelular('+54 9 351 555 0123', 'UY')).toBe('+5493515550123');
   });
 });
 
@@ -74,6 +79,8 @@ describe('esquemaRegistroCliente', () => {
     email: '  Ana.Paz@Mail.com ',
     telefono: '351 15 612-3456',
     contrasena: 'secreta1',
+    aceptaPrivacidad: true,
+    mayorDeEdad: true,
   };
 
   it('normaliza el email a minúsculas sin espacios y el celular a E.164', () => {
@@ -86,5 +93,26 @@ describe('esquemaRegistroCliente', () => {
   it('con un email sin formato válido indica el campo (C2 de HU-48)', () => {
     const resultado = esquemaRegistroCliente.safeParse({ ...datos, email: 'ana@' });
     expect(resultado.error?.issues.map((issue) => issue.path)).toEqual([['email']]);
+  });
+});
+
+describe('separarCelular', () => {
+  it('separa un celular argentino en el país y el número sin el 9 de los móviles', () => {
+    expect(separarCelular('+5493516123456')).toEqual({ pais: 'AR', numero: '3516123456' });
+  });
+
+  it('separa un celular de otro país', () => {
+    expect(separarCelular('+59899123456')).toEqual({ pais: 'UY', numero: '99123456' });
+  });
+
+  it('vuelve a armar el mismo celular con normalizarCelular', () => {
+    for (const guardado of ['+5493516123456', '+59899123456', '+34612345678']) {
+      const { pais, numero } = separarCelular(guardado);
+      expect(normalizarCelular(numero, pais)).toBe(guardado);
+    }
+  });
+
+  it('un teléfono viejo que no se puede interpretar vuelve tal cual, con Argentina', () => {
+    expect(separarCelular('sin teléfono')).toEqual({ pais: 'AR', numero: 'sin teléfono' });
   });
 });

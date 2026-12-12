@@ -4,7 +4,7 @@ import { z } from 'zod';
 // con una firma que arma la API; en la base solo se guarda la URL resultante (`fotoUrl`).
 
 // Carpeta de Cloudinary según de qué es la foto.
-export const esquemaDestinoFoto = z.enum(['salones', 'servicios']);
+export const esquemaDestinoFoto = z.enum(['salones', 'servicios', 'formatos']);
 export type DestinoFoto = z.infer<typeof esquemaDestinoFoto>;
 
 // Body de POST /fotos/firma.

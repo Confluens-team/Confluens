@@ -1,13 +1,17 @@
 import {
   esquemaChoquesDeConsulta,
   esquemaConsultaDetallada,
+  esquemaCrearConsultaManual,
   esquemaCrearConsultaSocial,
   esquemaCrearPresupuesto,
+  esquemaFecha,
   esquemaFiltrosPresupuestos,
   esquemaModificarPresupuesto,
   esquemaPresupuestoDetallado,
   esquemaPresupuestoListado,
+  esquemaDecisionDePrecios,
   esquemaSeguimientoConsulta,
+  MAXIMO_DE_DIAS_DE_UN_EVENTO,
 } from '@confluens/shared';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -21,6 +25,7 @@ import { validar } from '../../middlewares/validar.js';
 import {
   crear,
   crearDeEvento,
+  crearManual,
   crearSocial,
   darDeBaja,
   listar,
@@ -28,11 +33,43 @@ import {
   obtener,
   obtenerChoques,
   ocultar,
+  precios,
   seguimiento,
 } from './presupuestos.controlador.js';
 
 const esquemaIdParam = z.object({ id: z.coerce.number().int().positive() });
 const esquemaEventoIdParam = z.object({ eventoId: z.coerce.number().int().positive() });
+
+// A5 del Sprint 6: los salones que el personal tiene en pantalla, todavía sin guardar, para que el
+// aviso de choques los tenga en cuenta. Un `dia` por día del evento, «AAAA-MM-DD:5,6» (un día sin
+// salones va como «AAAA-MM-DD:»). Sin `dia`, el aviso usa los salones guardados, como siempre.
+// Solo lo usa esta ruta y lo arma a mano el editor de la consulta, por eso vive acá y no en shared.
+const FORMATO_DIA_EN_PANTALLA = /^(\d{4}-\d{2}-\d{2}):((?:\d+)(?:,\d+)*)?$/;
+const esquemaChoquesEnPantalla = z.object({
+  dia: z
+    .preprocess(
+      (valor) => (valor === undefined || Array.isArray(valor) ? valor : [valor]),
+      z
+        .array(
+          z
+            .string()
+            .regex(FORMATO_DIA_EN_PANTALLA, 'Cada día va como AAAA-MM-DD:id,id')
+            .transform((texto) => {
+              const [, fecha, ids] = FORMATO_DIA_EN_PANTALLA.exec(texto)!;
+              return { fecha: fecha!, salonIds: ids ? ids.split(',').map(Number) : [] };
+            })
+            .pipe(
+              z.object({
+                fecha: esquemaFecha,
+                salonIds: z.array(z.number().int().positive()).max(5),
+              }),
+            ),
+        )
+        .min(1)
+        .max(MAXIMO_DE_DIAS_DE_UN_EVENTO),
+    )
+    .optional(),
+});
 const respuestaConsulta = {
   'application/json': { schema: z.object({ data: esquemaConsultaDetallada }) },
 };
@@ -79,6 +116,28 @@ registroOpenApi.registerPath({
     404: { description: 'La sesión no tiene ficha de cliente, o no existe la solicitud' },
     409: { description: 'La solicitud ya fue tomada' },
     429: { description: 'Se pasó el límite de consultas por ventana' },
+  },
+});
+
+registroOpenApi.registerPath({
+  method: 'post',
+  path: '/presupuestos/manual',
+  tags: ['Presupuestos'],
+  summary:
+    'El personal carga a mano una consulta corporativa o social, para un cliente existente o uno nuevo que se da de alta en la misma operación',
+  request: { body: { content: { 'application/json': { schema: esquemaCrearConsultaManual } } } },
+  responses: {
+    201: {
+      description:
+        'Evento en consulta con su presupuesto: Estimado y armado si es corporativo, sin armar si es social',
+      content: { 'application/json': { schema: z.object({ data: esquemaPresupuestoDetallado }) } },
+    },
+    400: { description: 'Datos inválidos' },
+    ...erroresDeSesion,
+    404: { description: 'No existe el cliente, alguno de los salones o alguno de los servicios' },
+    409: { description: 'Ya hay un cliente con el correo del cliente nuevo' },
+    422: { description: 'Alguno de los servicios no está activo o supera las personas del día' },
+    429: { description: 'Se pasó el límite de escrituras por ventana' },
   },
 });
 
@@ -141,11 +200,11 @@ registroOpenApi.registerPath({
   tags: ['Presupuestos'],
   summary:
     'Aviso preventivo: los salones que otros eventos ya ocupan en los días de la consulta (HU-50)',
-  request: { params: esquemaIdParam },
+  request: { params: esquemaIdParam, query: esquemaChoquesEnPantalla },
   responses: {
     200: {
       description:
-        'Cada día y salón con el evento reservado que lo ocupa y su horario; lista vacía si no hay',
+        'Cada día y salón con el evento reservado que lo ocupa y su horario; lista vacía si no hay. Con `dia`, se calcula con los salones de pantalla en vez de los guardados',
       content: { 'application/json': { schema: z.object({ data: esquemaChoquesDeConsulta }) } },
     },
     404: { description: 'No existe el presupuesto' },
@@ -230,6 +289,25 @@ registroOpenApi.registerPath({
   },
 });
 
+registroOpenApi.registerPath({
+  method: 'post',
+  path: '/presupuestos/{id}/precios',
+  tags: ['Presupuestos'],
+  summary:
+    'Recalcula con los precios de hoy un presupuesto que quedó con los anteriores (reinicia la vigencia) o mantiene los anteriores y saca el aviso',
+  request: {
+    params: esquemaIdParam,
+    body: { content: { 'application/json': { schema: esquemaDecisionDePrecios } } },
+  },
+  responses: {
+    200: { description: 'Consulta con los precios que quedaron', content: respuestaConsulta },
+    400: { description: 'Datos inválidos' },
+    404: { description: 'No existe el presupuesto' },
+    422: { description: 'El presupuesto no está en consulta: con la seña los precios no cambian' },
+    ...erroresDeSesion,
+  },
+});
+
 export const rutasPresupuestos = Router();
 
 // H1 de la auditoría de seguridad (OWASP A01): este POST estaba montado solo con validar(), sin
@@ -259,6 +337,13 @@ rutasPresupuestos.post(
 const personalDeConsultas = [autenticar, autorizar(...ROLES_PERSONAL)] as const;
 
 rutasPresupuestos.post(
+  '/manual',
+  ...personalDeConsultas,
+  limitadorEscrituras,
+  validar({ body: esquemaCrearConsultaManual }),
+  asincrono(crearManual),
+);
+rutasPresupuestos.post(
   '/para-evento/:eventoId',
   ...personalDeConsultas,
   limitadorEscrituras,
@@ -280,7 +365,7 @@ rutasPresupuestos.get(
 rutasPresupuestos.get(
   '/:id/choques',
   ...personalDeConsultas,
-  validar({ params: esquemaIdParam }),
+  validar({ params: esquemaIdParam, query: esquemaChoquesEnPantalla }),
   asincrono(obtenerChoques),
 );
 rutasPresupuestos.patch(
@@ -294,6 +379,14 @@ rutasPresupuestos.post(
   ...personalDeConsultas,
   validar({ params: esquemaIdParam }),
   asincrono(darDeBaja),
+);
+// Franco, 10/12/2026: el personal decide si aplica el cambio de precios del catálogo.
+rutasPresupuestos.post(
+  '/:id/precios',
+  ...personalDeConsultas,
+  limitadorEscrituras,
+  validar({ params: esquemaIdParam, body: esquemaDecisionDePrecios }),
+  asincrono(precios),
 );
 rutasPresupuestos.patch(
   '/:id/seguimiento',

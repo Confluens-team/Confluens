@@ -88,7 +88,8 @@ export function useCrearDistribucion() {
 }
 
 // HU-26: modificar los precios del salón. Invalidar ['salones'] actualiza el cotizador y la edición
-// del presupuesto, que los leen de useSalones.
+// del presupuesto, que los leen de useSalones. El precio nuevo avisa a las consultas que quedaron con
+// el anterior (Franco, 10/12/2026): se invalidan también las consultas y los eventos.
 export function useModificarSalon() {
   const queryClient = useQueryClient();
 
@@ -103,6 +104,8 @@ export function useModificarSalon() {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['salones'] });
+      void queryClient.invalidateQueries({ queryKey: ['presupuestos'] });
+      void queryClient.invalidateQueries({ queryKey: ['eventos'] });
     },
   });
 }

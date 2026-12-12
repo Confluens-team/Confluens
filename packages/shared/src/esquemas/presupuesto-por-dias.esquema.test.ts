@@ -7,6 +7,7 @@ import {
 } from './crear-presupuesto.esquema.js';
 import {
   aModificacionDeUnDia,
+  esquemaAdicional,
   diasDeModificacion,
   esquemaModificarPresupuesto,
 } from './modificar-presupuesto.esquema.js';
@@ -14,7 +15,7 @@ import {
 // HU-50: el pedido de un solo día sigue aceptándose con los campos sueltos de siempre, y el de
 // varios días trae `dias`. Las dos formas llegan al servicio como la misma lista de días.
 
-const contacto = { nombre: 'Ana', telefono: '3511234567', correo: 'ana@example.com' };
+const contacto = { nombre: 'Ana', telefono: '+5493516123456', correo: 'ana@example.com' };
 const unDia = (fecha: string) => ({
   fecha,
   cantidadPersonas: 40,
@@ -195,6 +196,21 @@ describe('esquemaModificarPresupuesto', () => {
     expect(resultado.success).toBe(true);
   });
 
+  it('el horario de un día va completo: las dos horas, las dos en null para borrarlo o ninguna', () => {
+    const conHorario = (horario: object) =>
+      esquemaModificarPresupuesto.safeParse({
+        dias: [{ ...dia('2040-05-15'), ...horario }, dia('2040-05-16')],
+      }).success;
+    const inicio = '2040-05-15T12:00:00.000Z';
+    const fin = '2040-05-15T21:00:00.000Z';
+
+    expect(conHorario({ inicio, fin })).toBe(true);
+    expect(conHorario({ inicio: null, fin: null })).toBe(true);
+    expect(conHorario({})).toBe(true);
+    expect(conHorario({ inicio, fin: null })).toBe(false);
+    expect(conHorario({ inicio: null })).toBe(false);
+  });
+
   it('en la forma de un día falta fecha, personas o jornada: sigue fallando por campo', () => {
     const resultado = esquemaModificarPresupuesto.safeParse({ salones: [{ salonId: 1 }] });
     expect(resultado.success).toBe(false);
@@ -203,5 +219,35 @@ describe('esquemaModificarPresupuesto', () => {
       'fecha',
       'tipoJornada',
     ]);
+  });
+});
+
+describe('esquemaAdicional: la observación del servicio propio (HU-51)', () => {
+  const adicional = (observacion?: string) =>
+    esquemaAdicional.safeParse({
+      descripcion: 'Torta',
+      cantidad: 1,
+      precioUnitario: '0',
+      observacion,
+    });
+
+  it('es opcional y vacía cuenta como ausente', () => {
+    expect(adicional().success).toBe(true);
+    expect(adicional('   ').data?.observacion).toBeUndefined();
+  });
+
+  it('acepta números sueltos, como una cantidad o un horario', () => {
+    expect(adicional('Para 30 chicos, a las 21').data?.observacion).toBe(
+      'Para 30 chicos, a las 21',
+    );
+  });
+
+  it.each(['$5000', 'Incluye flores por $ 3.000'])('rechaza un importe: %s', (texto) => {
+    expect(adicional(texto).success).toBe(false);
+  });
+
+  it('rechaza más de 300 caracteres', () => {
+    expect(adicional('a'.repeat(300)).success).toBe(true);
+    expect(adicional('a'.repeat(301)).success).toBe(false);
   });
 });

@@ -1,9 +1,11 @@
 import type {
   ChoquesDeConsulta,
   ConsultaDetallada,
+  CrearConsultaManual,
   CrearConsultaSocial,
   CrearPresupuesto,
   CrearSolicitud,
+  DecisionDePrecios,
   FiltrosPresupuestos,
   ModificarPresupuesto,
   PresupuestoDetallado,
@@ -49,6 +51,30 @@ export function useSolicitarPresupuesto() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['solicitudes'] });
       void queryClient.invalidateQueries({ queryKey: ['presupuestos'] });
+    },
+  });
+}
+
+// El personal carga a mano una consulta, con el cliente elegido en el buscador o uno nuevo que la
+// API da de alta en la misma operación. Sin Solicitud: no la pidió el cliente desde la landing.
+export function useCrearConsultaManual() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (datos: CrearConsultaManual) => {
+      const respuesta = await apiFetch<RespuestaExito<PresupuestoDetallado>>(
+        '/presupuestos/manual',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(datos),
+        },
+      );
+      return respuesta.data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['presupuestos'] });
+      void queryClient.invalidateQueries({ queryKey: ['eventos'] });
+      void queryClient.invalidateQueries({ queryKey: ['clientes'] });
     },
   });
 }
@@ -128,13 +154,24 @@ export function useConsulta(id: number | undefined) {
 
 // HU-50: el aviso preventivo de solapamientos de una consulta (día, salón, evento y horario).
 // Sin id (un evento sin presupuesto, o uno que ya no está en consulta) no se pide nada.
-export function useChoquesDeConsulta(id: number | undefined) {
+// A5 del Sprint 6: con `enPantalla` (los días y los salones que se están editando) la API calcula
+// los choques con eso y no con lo guardado, así un salón recién agregado avisa antes de guardar.
+// Mientras llega la respuesta nueva se sigue mostrando la anterior, para que el aviso no parpadee.
+export function useChoquesDeConsulta(
+  id: number | undefined,
+  enPantalla?: { fecha: string; salonIds: number[] }[],
+) {
+  const parametros = new URLSearchParams();
+  for (const dia of enPantalla ?? [])
+    parametros.append('dia', `${dia.fecha}:${dia.salonIds.join(',')}`);
+  const consulta = parametros.size ? `?${parametros}` : '';
   return useQuery({
-    queryKey: ['presupuestos', 'consulta', id, 'choques'],
+    queryKey: ['presupuestos', 'consulta', id, 'choques', consulta],
     enabled: id !== undefined,
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const respuesta = await apiFetch<RespuestaExito<ChoquesDeConsulta>>(
-        `/presupuestos/${id}/choques`,
+        `/presupuestos/${id}/choques${consulta}`,
       );
       return respuesta.data;
     },
@@ -170,6 +207,22 @@ export function useDarDeBajaConsulta(id: number) {
     const respuesta = await apiFetch<RespuestaExito<ConsultaDetallada>>(
       `/presupuestos/${id}/dar-de-baja`,
       { method: 'POST' },
+    );
+    return respuesta.data;
+  });
+}
+
+// Franco, 10/12/2026: qué hace el Responsable de Eventos con un presupuesto que quedó con los precios
+// anteriores: recalcularlo con los de hoy o mantenerlos.
+export function useDecidirPrecios(id: number) {
+  return useAccionSobreConsulta(async (decision: DecisionDePrecios) => {
+    const respuesta = await apiFetch<RespuestaExito<ConsultaDetallada>>(
+      `/presupuestos/${id}/precios`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(decision),
+      },
     );
     return respuesta.data;
   });

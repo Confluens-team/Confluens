@@ -1,10 +1,26 @@
 # Backlog — Confluens
 
-Las 53 historias del Product Backlog, alineadas con el Seguimiento del Proyecto.
+Las 52 historias del Product Backlog, alineadas con el Seguimiento del Proyecto.
 Una línea por historia: para los criterios de aceptación completos ver el archivo del sprint
 en curso. **Jira es la fuente de verdad del estado**; este archivo solo dice qué existe y dónde cae.
 
-Total: 53 historias · 226 + 6 story points\* · 9 historias sin estimar (HU-48 a HU-56) · 12 Epics
+Total: 52 historias · 239 + 6 story points\* · 6 historias sin estimar (HU-48 a HU-53) · 12 Epics
+
+> **Al cierre del Sprint 5 (20/11/2026):** el PO estimó HU-54 y HU-55 en 5 puntos cada una y HU-56 en
+> 8 (14/11/2026). Entraron al Sprint 5 HU-50, HU-54, HU-55 y HU-56; HU-34 pasó al Sprint 6; HU-18 y
+> HU-22 salieron del Sprint 4 y HU-43 no entró en el 5, y las tres siguen sin sprint. HU-50 está
+> construida y se estima en la Planning. Detalle en `sprint-05.md`; la propuesta del Sprint 6, con lo que
+> quedó de los anteriores, en `sprint-06.md`.
+
+> **Cierre del Sprint 6 (04/12/2026, último del proyecto):** construidas HU-35 (PR #160), HU-39
+> (PR #161), HU-21 (PR #162), HU-34 (PR #170), HU-51 (PR #169) y HU-48 completa: verificación del
+> celular (PR #163, ADR 0015) y consulta manual del personal (PR #168). HU-18 y HU-43 no tienen
+> criterios escritos; revisadas contra el código, HU-18 está cubierta por el cambio de salón de un
+> evento confirmado, y HU-43 quedó cubierta con el PR #165. **Sin construir:** HU-23 (bloqueada por
+> `S-05`) y HU-52. Detalle en `sprint-06.md`, «Cierre del sprint».
+
+> **Se elimina HU-22** (Generar el reporte de servicios contratados; PO, 30/11/2026): quedó obsoleta.
+> No se construye. El código HU-22 no se reasigna.
 
 > **Cambios por la reunión con el cliente del 05/11/2026** (validados por el PO el 06/11/2026; las
 > reglas están en `dominio.md`, con la marca «Reunión 05/11/2026 → HU-xx»):
@@ -36,12 +52,12 @@ Total: 53 historias · 226 + 6 story points\* · 9 historias sin estimar (HU-48 
 > - **HU-43 (Emitir el presupuesto confirmado)** se mueve de "Reportes e Indicadores" a **"Gestión de Presupuestos de Eventos"**, porque así la agrupa el Story Map de Seguimiento del Proyecto.
 > - Las historias en sí (HU-01 a HU-47), sus puntos, RD y actor no cambian: ese nivel de detalle solo existe en la Definición del Producto v0.3 (Seguimiento del Proyecto no numera historias ni asigna puntos). Los totales de puntos por Epic se recalcularon según el nuevo agrupamiento, pero el total general (235 pts) es el mismo.
 > - El Story Map de Seguimiento (2.1.7) menciona 4 títulos sin HU/RD/puntos propios en la Definición del Producto: **Cerrar sesión** y **Cambiar contraseña** (bajo Administración de Accesos), y **Consultar pagos de un evento** y **Generar y emitir un recibo como comprobante válido de pago** (bajo Pagos de Clientes). Quedan listados al pie del Epic correspondiente como pendientes: a definir si necesitan HU propia o ya están cubiertas por los criterios de HU-27, HU-30, HU-41 y HU-11.
-> - Aviso: los códigos RG-XX de cada Epic (heredados de la Definición del Producto/Plan de Proyecto) ya **no coinciden numéricamente** con el nuevo EPIC-XX — p. ej. Servicios sigue citado como RG-09 aunque ahora es EPIC-04. No los renumeré por no tener acceso al Plan de Proyecto para confirmar si el RG es un código fijo independiente del orden de Epics. Conviene chequearlo ahí.
+> - Los códigos RG y RD de este archivo se corrigieron el 12/12/2026 con los del `Plan de Proyecto` de Drive, donde RG-nn coincide con EPIC-nn (Servicios es RG-04, Eventos RG-05, Pagos RG-06, y así hasta Accesos, RG-12).
 > - \* HU-46 y HU-47 (Landing Page) figuran como pendientes de Planning Poker en la Definición del Producto v0.3, pero el Sprint 1 (más reciente) ya las trabajó con 3 puntos cada una — ver nota de EPIC-10.
 
 ## EPIC-01 — Gestión de Salones
 
-RG-01. Gestionar los salones de eventos y su disponibilidad.  ·  3 historias  ·  11 pts  ·  Must have
+RG-01. Gestionar los salones de eventos y su disponibilidad.  ·  3 historias  ·  11 pts  ·  Alta
 
 | HU | Título | RD | Pts | Sprint | Actor |
 |---|---|---|---|---|---|
@@ -51,7 +67,7 @@ RG-01. Gestionar los salones de eventos y su disponibilidad.  ·  3 historias  �
 
 ## EPIC-02 — Gestión de Clientes
 
-RG-02. Gestionar los clientes de la organización.  ·  4 historias  ·  13 pts  ·  Must have
+RG-02. Gestionar los clientes de la organización.  ·  4 historias  ·  13 pts  ·  Alta
 
 | HU | Título | RD | Pts | Sprint | Actor |
 |---|---|---|---|---|---|
@@ -64,7 +80,7 @@ RG-02. Gestionar los clientes de la organización.  ·  4 historias  ·  13 pts 
 
 ## EPIC-03 — Gestión de Presupuestos de Eventos
 
-RG-03. Gestionar los presupuestos.  ·  13 historias  ·  37 pts + HU-49 y HU-51 a HU-55 sin estimar  ·  Alta
+RG-03. Gestionar los presupuestos.  ·  13 historias  ·  47 pts + HU-49 y HU-51 a HU-53 sin estimar  ·  Alta
 
 | HU | Título | RD | Pts | Sprint | Actor |
 |---|---|---|---|---|---|
@@ -74,13 +90,13 @@ RG-03. Gestionar los presupuestos.  ·  13 historias  ·  37 pts + HU-49 y HU-51
 | HU-12 | Modificar un presupuesto | RD-03.3 | 8 | 2 | Responsable de Eventos |
 | HU-13 | Registrar un presupuesto confirmado | RD-03.5 | 5 | 2 | Responsable de Eventos |
 | HU-45 | Registrar un presupuesto cancelado | RD-03.6 | 2 | 3 | Responsable de Eventos |
-| HU-43 | Emitir el presupuesto confirmado | RD-05.3 | 3 | 5 | Responsable de Eventos |
+| HU-43 | Emitir el presupuesto confirmado | RD-03.7 | 3 | a definir | Responsable de Eventos |
 | HU-49 | Armar un presupuesto estimado y confirmar la consulta en el canal público | — | a estimar | a definir | Cliente |
 | HU-51 | Agregar servicios propios a un evento | — | a estimar | a definir | Responsable de Eventos |
 | HU-52 | Registrar lo pagado de más como no reintegrable | — | a estimar | a definir | Responsable de Eventos |
 | HU-53 | Calcular todo presupuesto nuevo con IVA | — | a estimar | 4 | Sistema |
-| HU-54 | Recalcular el presupuesto automáticamente | — | a estimar | a definir | Sistema |
-| HU-55 | Cobrar la seña de un presupuesto vencido | — | a estimar | 5 | Responsable de Finanzas |
+| HU-54 | Recalcular el presupuesto automáticamente | RD-03.9 | 5 | 5 | Sistema |
+| HU-55 | Cobrar la seña de un presupuesto vencido | RD-03.10 | 5 | 5 | Responsable de Finanzas |
 
 **HU-51.** Desde el detalle del presupuesto, el personal agrega servicios que no están en el
 catálogo, propios de ese evento: cada uno es una línea con precio, cantidad y su propia
@@ -103,9 +119,8 @@ crean con `true`.
 de la fecha nueva, en cualquier estado, y se reinicia la vigencia; al cambiar el porcentaje (o un
 tramo, HU-34) se recalculan solo los presupuestos `Estimado` de eventos `EnConsulta`, sin
 reiniciar la vigencia. Un `Expirado` se recalcula solo si cambia su fecha. Corrige HU-27 del
-Sprint 4, que deja recalcular un presupuesto confirmado. **El recálculo por cambio de fecha ya está
-construido** (09/11/2026, ver «Recálculo automático» en `dominio.md`); faltan el del porcentaje y
-sacar el botón Recalcular.
+Sprint 4, que deja recalcular un presupuesto confirmado. **Construida en el Sprint 5** (PR #113, más
+el cambio de fecha de `develop` del 09/11/2026; ver «Recálculo» en `dominio.md`).
 
 **HU-55.** La seña se registra aunque el presupuesto esté `Expirado`, sin recalcular: la vigencia
 de 10 días es una leyenda para el cliente (RN-06, RN-08). Agrega `Expirado → Confirmado` a la
@@ -115,14 +130,14 @@ máquina del presupuesto.
 
 ## EPIC-04 — Gestión de Servicios
 
-RG-09. Gestionar servicios.  ·  4 historias  ·  23 pts  ·  Media
+RG-04. Gestionar servicios.  ·  4 historias  ·  23 pts  ·  Media
 
 | HU | Título | RD | Pts | Sprint | Actor |
 |---|---|---|---|---|---|
-| HU-32 | Registrar un servicio | RD-09.1 | 5 | 1 | Responsable de Eventos |
-| HU-33 | Modificar un servicio | RD-09.2 | 3 | 4 | Responsable de Eventos |
-| HU-34 | Configurar el incremento de precios (mensual automático, global o por servicio) | RD-09.3 | 13 | 5 | Responsable de Eventos |
-| HU-35 | Dar de baja un servicio | RD-09.4 | 2 | 6 | Responsable de Eventos |
+| HU-32 | Registrar un servicio | RD-04.1 | 5 | 1 | Responsable de Eventos |
+| HU-33 | Modificar un servicio | RD-04.2 | 3 | 4 | Responsable de Eventos |
+| HU-34 | Configurar el incremento de precios (mensual automático, global o por servicio) | RD-04.3 | 13 | 6 | Responsable de Eventos |
+| HU-35 | Dar de baja un servicio | RD-04.4 | 2 | 6 | Responsable de Eventos |
 
 **HU-34** (alcance ampliado el 05/11/2026). El porcentaje general se carga en tramos con fecha de
 inicio y de fin («+» para sumar): consecutivos, el inicio de cada uno lo completa el sistema al día
@@ -134,24 +149,26 @@ Conviene re-estimarla.
 
 ## EPIC-05 — Gestión de Reservas de Eventos
 
-RG-04. Gestionar eventos.  ·  9 historias  ·  62 pts + HU-50 sin estimar  ·  Alta
+RG-05. Gestionar eventos.  ·  9 historias  ·  62 pts + HU-50 sin estimar  ·  Alta
 
 | HU | Título | RD | Pts | Sprint | Actor |
 |---|---|---|---|---|---|
-| HU-14 | Registrar un evento en consulta | RD-04.2 | 5 | 1 | Cliente |
-| HU-15 | Registrar la reserva de un evento | RD-04.1 | 13 | 1 | Responsable de Eventos |
-| HU-16 | Modificar los datos de un evento | RD-04.3 | 5 | 4 | Responsable de Eventos |
-| HU-17 | Consultar el calendario de eventos | RD-04.5 | 13 | 2 | Responsable de Eventos |
-| HU-18 | Reasignar un evento a otro salón | RD-04.3 / RD-04.5 | 8 | 4 | Responsable de Eventos |
-| HU-19 | Reutilizar la configuración de un evento anterior | RD-04.4 | 8 | 3 | Responsable de Eventos |
-| HU-20 | Registrar un evento como pagado | RD-04.6 | 5 | 4 | Responsable de Finanzas |
-| HU-44 | Registrar un evento cancelado | RD-04.7 | 5 | 3 | Responsable de Eventos |
-| HU-50 | Reservar un evento de varios días | — | a estimar | a definir | Responsable de Eventos |
+| HU-14 | Registrar un evento en consulta | RD-05.2 | 5 | 1 | Cliente |
+| HU-15 | Registrar la reserva de un evento | RD-05.1 | 13 | 1 | Responsable de Eventos |
+| HU-16 | Modificar los datos de un evento | RD-05.3 | 5 | 4 | Responsable de Eventos |
+| HU-17 | Consultar el calendario de eventos | RD-05.5 | 13 | 2 | Responsable de Eventos |
+| HU-18 | Reasignar un evento a otro salón | RD-05.3 / RD-05.5 | 8 | a definir | Responsable de Eventos |
+| HU-19 | Reutilizar la configuración de un evento anterior | RD-05.4 | 8 | 3 | Responsable de Eventos |
+| HU-20 | Registrar un evento como pagado | RD-05.6 | 5 | 4 | Responsable de Finanzas |
+| HU-44 | Registrar un evento cancelado | RD-05.7 | 5 | 3 | Responsable de Eventos |
+| HU-50 | Reservar un evento de varios días | RD-05.8 | a estimar | 5 | Responsable de Eventos |
 
 **HU-50.** Un evento abarca varios días consecutivos, cada uno con su horario, jornada, salones,
 servicios y cantidad de personas; el salón se cobra según la jornada de cada día. El solapamiento
 (RN-12) se controla por día y por salón, sale una comanda por día, y todo va en un solo presupuesto
 con una sola seña. Cambia el modelo del evento. Es grande: hay que estimarla en la Planning.
+**Construida en el Sprint 5** (PR #141 a #144 y #150 a #153, ADR 0014), con el horario estimado de
+cada día (S-16) y la jornada que sale de ese horario, en lugar de elegirla.
 
 **Definición del PO (12/11/2026).** Reglas en `dominio.md`, «Evento de varios días».
 
@@ -349,78 +366,79 @@ Repetir evento y recálculo. Sin puntos hasta la Planning Poker.
 
 ## EPIC-06 — Gestión de Pagos de Clientes de los Eventos
 
-RG-11. Gestionar los pagos y cobros de los eventos.  ·  2 historias  ·  21 pts  ·  Alta
+RG-06. Gestionar los pagos y cobros de los eventos.  ·  2 historias  ·  21 pts  ·  Alta
 
 | HU | Título | RD | Pts | Sprint | Actor |
 |---|---|---|---|---|---|
-| HU-40 | Registrar el pago de un evento | RD-11.1 | 13 | 2 | Responsable de Finanzas |
-| HU-41 | Consultar el estado de cuenta de un evento | RD-11.1 | 8 | 3 | Responsable de Finanzas |
+| HU-40 | Registrar el pago de un evento | RD-06.1 | 13 | 2 | Responsable de Finanzas |
+| HU-41 | Consultar el estado de cuenta de un evento | RD-06.2 | 8 | 3 | Responsable de Finanzas |
 
 **Pendiente de HU propia** (mencionadas en el Story Map de Seguimiento del Proyecto, sin HU/RD/puntos en la Definición del Producto): *Consultar pagos de un evento*, *Generar y emitir un recibo como comprobante válido de pago*. La Definición del Producto sugiere que podrían estar ya cubiertas por HU-41 y HU-11 respectivamente — a confirmar con el equipo. **El recibo se eliminó (PO, 06/11/2026):** era HU-36 del Sprint 4 y no se construye.
 
 ## EPIC-07 — Notificaciones y Alertas
 
-RG-06. Gestionar las notificaciones y alertas del sistema.  ·  2 historias  ·  13 pts  ·  Baja
+RG-07. Gestionar las notificaciones y alertas del sistema.  ·  2 historias  ·  13 pts  ·  Baja
 
 | HU | Título | RD | Pts | Sprint | Actor |
 |---|---|---|---|---|---|
-| HU-23 | Notificar el próximo vencimiento de un pago | RD-06.1 | 8 | 6 | Responsable de Finanzas |
-| HU-24 | Avisar por WhatsApp la recepción de la consulta y descargar su resumen en PDF | RD-06.2 | 5 | 5 | Responsable de Eventos |
+| HU-23 | Notificar el próximo vencimiento de un pago | RD-07.1 | 8 | 6 | Responsable de Finanzas |
+| HU-24 | Avisar por WhatsApp la recepción de la consulta y descargar su resumen en PDF | RD-07.2 | 5 | 5 | Responsable de Eventos |
 
 **HU-24.** Desde el detalle de la consulta, un botón abre `wa.me` con el teléfono del cliente y un mensaje prearmado (consulta recibida, próximo contacto). No envía el presupuesto. Otro botón descarga el resumen en PDF (pdfmake) para que el Responsable de Eventos lo envíe a mano.
 
 ## EPIC-08 — Auditoría de Cambios
 
-RG-07. Administrar la auditoría de cambios del sistema.  ·  1 historia  ·  8 pts  ·  Baja
+RG-08. Administrar la auditoría de cambios del sistema.  ·  1 historia  ·  8 pts  ·  Baja
 
 | HU | Título | RD | Pts | Sprint | Actor |
 |---|---|---|---|---|---|
-| HU-25 | Registrar el usuario y la fecha de cada modificación | RD-07.1 | 8 | 5 | Sistema |
+| HU-25 | Registrar el usuario y la fecha de cada modificación | RD-08.1 | 8 | 5 | Sistema |
 
 ## EPIC-09 — Gestión de Medios de Pago
 
-RG-10. Gestionar medios de pago.  ·  4 historias  ·  7 pts  ·  Media
+RG-09. Gestionar medios de pago.  ·  4 historias  ·  7 pts  ·  Media
 
 | HU | Título | RD | Pts | Sprint | Actor |
 |---|---|---|---|---|---|
-| HU-36 | Registrar un medio de pago | RD-10.1 | 2 | 3 | Responsable de Finanzas |
-| HU-37 | Consultar los medios de pago | RD-10.4 | 1 | 3 | Responsable de Finanzas |
-| HU-38 | Modificar un medio de pago | RD-10.2 | 2 | 4 | Responsable de Finanzas |
-| HU-39 | Dar de baja un medio de pago | RD-10.3 | 2 | 6 | Responsable de Finanzas |
+| HU-36 | Registrar un medio de pago | RD-09.1 | 2 | 3 | Responsable de Finanzas |
+| HU-37 | Consultar los medios de pago | RD-09.4 | 1 | 3 | Responsable de Finanzas |
+| HU-38 | Modificar un medio de pago | RD-09.2 | 2 | 4 | Responsable de Finanzas |
+| HU-39 | Dar de baja un medio de pago | RD-09.3 | 2 | 6 | Responsable de Finanzas |
 
 ## EPIC-10 — Gestión de la Landing Page
 
-RG-12. Gestionar información de la landing page.  ·  2 historias  ·  6 pts\*  ·  Alta
+RG-10. Gestionar información de la landing page.  ·  2 historias  ·  6 pts\*  ·  Alta
 
 | HU | Título | RD | Pts | Sprint | Actor |
 |---|---|---|---|---|---|
-| HU-46 | Consultar información de salones en la landing page | RD-12.1 | 3\* | 1\* | Cliente |
-| HU-47 | Registrar y actualizar la información de salones publicada en la landing page | RD-12.2 | 3\* | 1\* | Responsable de Eventos |
+| HU-46 | Consultar información de salones en la landing page | RD-10.1 | 3\* | 1\* | Cliente |
+| HU-47 | Registrar y actualizar la información de salones publicada en la landing page | RD-10.2 | 3\* | 1\* | Responsable de Eventos |
 
 \* La Definición del Producto v0.3 marca estos dos valores como pendientes de Planning Poker; los puntos y el sprint que se muestran acá son los que el equipo ya usó de hecho en el documento de Sprint 1.
 
 ## EPIC-11 — Reportes e Indicadores
 
-RG-05. Gestionar reportes e indicadores del negocio.  ·  2 historias  ·  13 pts  ·  Baja
+RG-11. Gestionar reportes e indicadores del negocio.  ·  1 historia  ·  8 pts  ·  Baja
 
 | HU | Título | RD | Pts | Sprint | Actor |
 |---|---|---|---|---|---|
-| HU-21 | Generar el reporte de ingresos | RD-05.1 | 8 | 6 | Gerente General |
-| HU-22 | Generar el reporte de servicios contratados | RD-05.2 | 5 | 4 | Gerente General |
+| HU-21 | Generar el reporte de ingresos | RD-11.1 | 8 | 6 | Gerente General |
+
+~~HU-22 Generar el reporte de servicios contratados~~: eliminada, quedó obsoleta (PO, 30/11/2026). El código HU-22 no se reasigna.
 
 ## EPIC-12 — Administración de Accesos al Sistema
 
-RG-08. Administrar los accesos al sistema.  ·  7 historias  ·  18 pts + HU-48 y HU-56 sin estimar  ·  Media
+RG-12. Administrar los accesos al sistema.  ·  7 historias  ·  26 pts + HU-48 sin estimar  ·  Media
 
 | HU | Título | RD | Pts | Sprint | Actor |
 |---|---|---|---|---|---|
-| HU-27 | Autenticar a un usuario según su rol | RD-08.1 | 8 | 1 | Responsable de Eventos |
-| HU-28 | Registrar un usuario | RD-08.2 | 3 | 4 | Gerente General |
-| HU-29 | Consultar usuarios | RD-08.3 | 2 | 4 | Gerente General |
-| HU-30 | Modificar un usuario | RD-08.5 | 3 | 5 | Gerente General |
-| HU-31 | Dar de baja un usuario | RD-08.4 | 2 | 5 | Gerente General |
-| HU-48 | Registrarse como cliente en el canal público | — | a estimar | a definir | Cliente |
-| HU-56 | Restringir el panel interno según el rol | — | a estimar | a definir | Gerente General |
+| HU-27 | Autenticar a un usuario según su rol | RD-12.1 | 8 | 1 | Responsable de Eventos |
+| HU-28 | Registrar un usuario | RD-12.2 | 3 | 4 | Gerente General |
+| HU-29 | Consultar usuarios | RD-12.3 | 2 | 4 | Gerente General |
+| HU-30 | Modificar un usuario | RD-12.5 | 3 | 5 | Gerente General |
+| HU-31 | Dar de baja un usuario | RD-12.4 | 2 | 5 | Gerente General |
+| HU-48 | Registrarse como cliente en el canal público | RD-02.1 | a estimar | a definir | Cliente |
+| HU-56 | Restringir el panel interno según el rol | RD-12.8 | 8 | 5 | Gerente General |
 
 **HU-28 a HU-31** (alcance actualizado el 05/11/2026). Se gestionan desde la sección **Personal**
 de Configuración de negocio, que usan solo el GG y el ADM. Listan solo al personal; registrar
@@ -446,10 +464,13 @@ provisoria del PO del 06/10/2026.
 | 1 | HU-01 · HU-09 · HU-14 · HU-15 · HU-27 · HU-32 · HU-46\* · HU-47\* | 53\* |
 | 2 | HU-04 · HU-10 · HU-11 · HU-12 · HU-13 · HU-17 · HU-40 | 48 |
 | 3 | HU-05 · HU-06 · HU-07 · HU-45 · HU-19 · HU-44 · HU-36 · HU-37 · HU-41 | 36 |
-| 4 | HU-02 · HU-03 · HU-16 · HU-18 · HU-20 · HU-22 · HU-28 · HU-29 · HU-33 · HU-38 · HU-53 | 41 + HU-53 |
-| 5 | HU-43 · HU-24 · HU-25 · HU-30 · HU-31 · HU-34 · HU-55 | 34 + HU-55 |
-| 6 | HU-21 · HU-23 · HU-35 · HU-39 | 20 |
-| a definir | HU-48 · HU-49 · HU-50 · HU-51 · HU-52 · HU-54 · HU-56 | sin estimar |
+| 4 | HU-02 · HU-03 · HU-16 · HU-20 · HU-28 · HU-29 · HU-33 · HU-38 · HU-53 | 28 + HU-53 |
+| 5 | HU-24 · HU-25 · HU-30 · HU-31 · HU-54 · HU-55 · HU-56 · HU-50 | 36 + HU-50 |
+| 6 | HU-21 · HU-23\*\* · HU-34 · HU-35 · HU-39 · HU-48 · HU-51 | 33 + HU-48 y HU-51 |
+| sin sprint | HU-18 · HU-43 · HU-49 · HU-52 | 11 + HU-49 y HU-52 |
+
+\*\* HU-23 no se construyó (`S-05`). HU-18, HU-43 y HU-49 están cubiertas por lo construido, pero quedaron fuera
+del compromiso de los sprints; HU-52 no se construyó.
 
 Los puntos son los del backlog general (con HU-46 y HU-47 marcadas \*, ver nota de EPIC-10). Cada Sprint Planning re-estima según el alcance real: el Sprint 1 se cerró en 8 historias y 31 puntos tras re-estimar HU-27, HU-32, HU-01 y HU-09 a la baja (ver el documento de Sprint 1, que usa numeración local HU-01 a HU-08 para este subconjunto).
 
@@ -464,3 +485,70 @@ cubierto como criterios de aceptación:
 Los códigos HU-26 y HU-42 no se reasignan. Por el mismo motivo, HU-46 y HU-47 (EPIC-10) continúan la numeración existente en lugar de insertarse en un rango intermedio.
 
 Además de estas dos, hay 4 títulos que aparecen en el Story Map de Seguimiento del Proyecto sin HU propia en la Definición del Producto (ver notas de EPIC-06 y EPIC-12 más arriba); a diferencia de HU-26/HU-42, esa consolidación no está documentada explícitamente en ningún lado — es una observación de esta corrección, pendiente de que el equipo la confirme.
+
+## Correspondencia con el Seguimiento y la Definición del Producto
+
+Las dos numeraciones de historias conviven. **El Seguimiento del Proyecto y la Definición del Producto** (los documentos entregados a la cátedra, v0.8 y v0.9 del 09/12/2026) numeran HU-01 a HU-56 **por sprint**, en el orden en que se abordaron. **Este archivo, el código y los pull requests** usan el código del backlog general. La tabla las une; las columnas Epic, RD y puntos son las de la Definición del Producto.
+
+| Seguimiento | Historia | Epic | RD | Código de este archivo | Pts backlog | SP del sprint | Sprint |
+|---|---|---|---|---|---|---|---|
+| HU-01 | Iniciar sesión según su rol | EPIC-12 | RD-12.1 | HU-27 | 8 | 5 | 1 |
+| HU-02 | Registrar servicio | EPIC-04 | RD-04.1 | HU-32 | 5 | 3 | 1 |
+| HU-03 | Consultar salones y su capacidad | EPIC-01 | RD-01.2 | HU-01 | 3 | 2 | 1 |
+| HU-04 | Registrar evento en consulta enviada por el propio cliente | EPIC-05 | RD-05.2 | HU-14 | 5 | 5 | 1 |
+| HU-05 | Generar presupuesto estimado | EPIC-03 | RD-03.1 | HU-09 | 13 | 5 | 1 |
+| HU-06 | Registrar confirmación de evento por el personal | EPIC-05 | RD-05.1 | HU-15 | 13 | 5 | 1 |
+| HU-07 | Visualizar información de salones en landing page | EPIC-10 | RD-10.1 | HU-46 | 3 | 3 | 1 |
+| HU-08 | Registrar información de salones en landing page | EPIC-10 | RD-10.2 | HU-47 | 3 | 3 | 1 |
+| HU-09 | Registrarse como cliente en la aplicación | EPIC-02 | RD-02.1 | HU-48 | 8 | 8 | 2 |
+| HU-10 | Consultar listado de presupuestos | EPIC-03 | RD-03.2 | HU-10 | 3 | 3 | 2 |
+| HU-11 | Consultar detalle de un presupuesto | EPIC-03 | RD-03.4 | HU-11 | 3 | 3 | 2 |
+| HU-12 | Modificar presupuesto | EPIC-03 | RD-03.3 | HU-12 | 8 | 5 | 2 |
+| HU-13 | Registrar presupuesto confirmado | EPIC-03 | RD-03.5 | HU-13 | 5 | 3 | 2 |
+| HU-14 | Registrar pago de un evento | EPIC-06 | RD-06.1 | HU-40 | 13 | 5 | 2 |
+| HU-15 | Consultar calendario de eventos | EPIC-05 | RD-05.5 | HU-17 | 13 | 5 | 2 |
+| HU-16 | Consultar clientes | EPIC-02 | RD-02.4 | HU-05 | 3 | 3 | 3 |
+| HU-17 | Modificar datos de cliente | EPIC-02 | RD-02.2 | HU-06 | 2 | 2 | 3 |
+| HU-18 | Consultar historial de eventos de un cliente | EPIC-02 | RD-02.3 | HU-07 | 5 | 5 | 3 |
+| HU-19 | Registrar medio de pago | EPIC-09 | RD-09.1 | HU-36 | 2 | 2 | 3 |
+| HU-20 | Consultar medios de pago | EPIC-09 | RD-09.4 | HU-37 | 1 | 1 | 3 |
+| HU-21 | Consultar el estado de cuenta de un evento | EPIC-06 | RD-06.2 | HU-41 | 8 | 8 | 3 |
+| HU-22 | Registrar presupuesto cancelado | EPIC-03 | RD-03.6 | HU-45 | 2 | 2 | 3 |
+| HU-23 | Registrar evento cancelado | EPIC-05 | RD-05.7 | HU-44 | 5 | 5 | 3 |
+| HU-24 | Reutilizar configuración de un evento anterior | EPIC-05 | RD-05.4 | HU-19 | 8 | 8 | 3 |
+| HU-25 | Registrar distribuciones posibles de un salón | EPIC-01 | RD-01.1 | HU-02 | 5 | 5 | 4 |
+| HU-26 | Modificar información de un salón | EPIC-01 | RD-01.3 | HU-03 | 3 | 3 | 4 |
+| HU-27 | Modificar datos de un evento | EPIC-05 | RD-05.3 | HU-16 | 5 | 5 | 4 |
+| HU-28 | Registrar evento cobrado | EPIC-05 | RD-05.6 | HU-20 | 5 | 5 | 4 |
+| HU-29 | Generar y emitir comanda | EPIC-05 | RD-11.2 | — (S-07) | 2 | 2 | 4 |
+| HU-30 | Registrar usuario | EPIC-12 | RD-12.2 | HU-28 | 3 | 3 | 4 |
+| HU-31 | Consultar usuario | EPIC-12 | RD-12.3 | HU-29 | 2 | 2 | 4 |
+| HU-32 | Modificar servicio | EPIC-04 | RD-04.2 | HU-33 | 3 | 3 | 4 |
+| HU-33 | Modificar medio de pago | EPIC-09 | RD-09.2 | HU-38 | 2 | 2 | 4 |
+| HU-34 | Consultar pagos de un evento | EPIC-06 | — | — | 2 | 2 | 4 |
+| HU-35 | Anular pago de un evento | EPIC-06 | — | — | 2 | 2 | 4 |
+| HU-37 | Registrar usuario, fecha y detalle de cada modificación | EPIC-08 | RD-08.1 | HU-25 | 8 | 8 | 5 |
+| HU-38 | Recalcular el presupuesto automáticamente | EPIC-03 | RD-03.9 | HU-54 | 5 | 5 | 5 |
+| HU-39 | Cobrar la seña de un presupuesto vencido | EPIC-03 | RD-03.10 | HU-55 | 5 | 5 | 5 |
+| HU-40 | Modificar usuario | EPIC-12 | RD-12.5 | HU-30 | 3 | 3 | 5 |
+| HU-41 | Dar de baja usuario | EPIC-12 | RD-12.4 | HU-31 | 2 | 2 | 5 |
+| HU-42 | Avisar por WhatsApp la recepción de la consulta y descargar su resumen en PDF | EPIC-07 | RD-07.2 | HU-24 | 5 | 5 | 5 |
+| HU-43 | Enviar correo de confirmación de consulta | EPIC-07 | RD-07.3 | — | 3 | 3 | 5 |
+| HU-44 | Restringir el panel interno según el rol | EPIC-12 | RD-12.8 | HU-56 | 8 | 8 | 5 |
+| HU-45 | Reservar un evento de varios días | EPIC-05 | RD-05.8 | HU-50 | 5 | 8 | 5 |
+| HU-46 | Cerrar sesión | EPIC-12 | RD-12.6 | — | 2 | 2 | 5 |
+| HU-47 | Cambiar contraseña | EPIC-12 | RD-12.7 | — | 3 | 3 | 5 |
+| HU-48 | Ver el estado de conexión del personal | EPIC-12 | RD-12.9 | — | 3 | 3 | 5 |
+| HU-49 | Dar de baja un servicio | EPIC-04 | RD-04.4 | HU-35 | 2 | 2 | 6 |
+| HU-50 | Dar de baja un medio de pago | EPIC-09 | RD-09.3 | HU-39 | 2 | 2 | 6 |
+| HU-51 | Generar el reporte de ingresos | EPIC-11 | RD-11.1 | HU-21 | 8 | 8 | 6 |
+| HU-52 | Configurar el incremento de precios | EPIC-04 | RD-04.3 | HU-34 | 13 | 13 | 6 |
+| HU-53 | Registrar una consulta manual del personal | EPIC-03 | — | HU-48 (A1) | 5 | 5 | 6 |
+| HU-54 | Verificar el celular del cliente | EPIC-02 | RD-02.1 | HU-48 (A2, A3) | 5 | 5 | 6 |
+| HU-55 | Agregar servicios propios a un evento | EPIC-03 | — | HU-51 | 3 | 3 | 6 |
+| HU-56 | Enviar notificación de vencimiento de pago | EPIC-07 | RD-07.1 | HU-23 | 8 | 8 | 6, no completada (`S-05`) |
+| ~~HU-36~~ | ~~Generar y emitir un recibo como comprobante válido de pago~~ | EPIC-06 | RD-06.3 | — | — | — | Eliminada (PO, 06/11/2026) |
+
+- **Sin código del Seguimiento:** HU-18 (reasignar un evento a otro salón; cubierta por el cambio de salón del evento confirmado), HU-43 (emitir el presupuesto confirmado), HU-49 (armar el presupuesto en el canal público), HU-52 (lo pagado de más como no reintegrable, no incluida en el proyecto) y HU-53 (todo presupuesto con IVA). La Definición las lista como historias candidatas del Epic 3 sin numerarlas. HU-22 (reporte de servicios contratados) se eliminó el 30/11/2026.
+- **Prioridad:** la Definición marca todas las historias como *Must have*, salvo «Ver el estado de conexión del personal» (Seguimiento HU-48), que es *Should have*. La prioridad de cada Epic (Alta, Media o Baja) es la de la tabla de Epics del Seguimiento.
+- **RD de la comanda:** el Seguimiento HU-29 (Generar y emitir comanda) figura en el Epic 5 con el RD-11.2 en la Definición, que en el Plan de Proyecto es el reporte de servicio contratado.

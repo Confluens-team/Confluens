@@ -36,6 +36,8 @@ export interface FuentesDePrecio {
   precioSalonCatalogo: (salonId: number) => string | null;
   precioServicioCatalogo: (servicioId: number) => string | null;
   proyectar: (precio: string, fecha: string) => string;
+  // HU-34: un servicio con porcentaje propio se proyecta con el suyo. Sin esto, como el salón.
+  proyectarServicio?: (servicioId: number, precio: string, fecha: string) => string;
 }
 
 export function preciosParaFecha<S extends SalonConPrecio, L extends LineaConPrecio>(
@@ -59,7 +61,11 @@ export function preciosParaFecha<S extends SalonConPrecio, L extends LineaConPre
       const original = fuentes.originalesLinea.get(linea.clave);
       if (enFechaOriginal && original !== undefined) return { ...linea, precio: original };
       const catalogo = fuentes.precioServicioCatalogo(linea.servicioId);
-      return catalogo === null ? linea : { ...linea, precio: fuentes.proyectar(catalogo, fecha) };
+      if (catalogo === null) return linea;
+      const precio = fuentes.proyectarServicio
+        ? fuentes.proyectarServicio(linea.servicioId, catalogo, fecha)
+        : fuentes.proyectar(catalogo, fecha);
+      return { ...linea, precio };
     }),
   };
 }
@@ -99,4 +105,31 @@ export function cambiosDePrecio(
         ahora: l.precio,
       })),
   ];
+}
+
+// «Guardar con los precios anteriores» (11/12/2026): después de cambiar la fecha, el Responsable de
+// Eventos puede guardar sin el recálculo. El salón y los servicios propios del catálogo que ya
+// estaban vuelven a su precio guardado. Lo que no tiene precio guardado (un día, salón o servicio
+// agregado en esta edición) queda como está, y el salón de un día que cambió de jornada también: el
+// precio guardado es el de la otra jornada.
+export function conPreciosGuardados<S extends SalonConPrecio, L extends LineaConPrecio>(
+  salones: S[],
+  lineas: L[],
+  originalesSalon: Map<number, string>,
+  originalesLinea: Map<string, string>,
+  jornadaOriginalCoincide: boolean,
+): { salones: S[]; lineas: L[] } {
+  return {
+    salones: salones.map((salon) => {
+      const original = originalesSalon.get(salon.salonId);
+      return jornadaOriginalCoincide && original !== undefined
+        ? { ...salon, precio: original }
+        : salon;
+    }),
+    lineas: lineas.map((linea) => {
+      if (linea.servicioId === null || linea.tercerizado) return linea;
+      const original = originalesLinea.get(linea.clave);
+      return original === undefined ? linea : { ...linea, precio: original };
+    }),
+  };
 }

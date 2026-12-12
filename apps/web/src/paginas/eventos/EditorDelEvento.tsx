@@ -39,7 +39,7 @@ export function EditorDelEvento({
       consulta={consulta.data}
       salones={salones.data}
       catalogo={servicios.data}
-      porcentajeMensual={configuracion.data.porcentajeMensual}
+      tramos={configuracion.data.tramos}
       incrustado
       accionIzquierda={accionIzquierda}
       onImprimirComanda={onImprimirComanda}

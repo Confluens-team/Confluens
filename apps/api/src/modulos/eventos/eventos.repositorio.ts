@@ -71,6 +71,7 @@ export async function listarAgenda(
         select: {
           salon: { select: { id: true, nombre: true } },
           distribucion: { select: { id: true, nombre: true } },
+          distribucionOtra: true,
         },
         orderBy: { salonId: 'asc' },
       },
@@ -89,6 +90,7 @@ export async function listarAgenda(
             select: {
               salon: { select: { id: true, nombre: true } },
               distribucion: { select: { id: true, nombre: true } },
+              distribucionOtra: true,
             },
             orderBy: { salonId: 'asc' },
           },
@@ -222,7 +224,13 @@ export async function agendarConDistribuciones(
   datos: {
     eventoId: number;
     // HU-50: una por renglón (día, salón); el renglón se identifica por su clave.
-    distribuciones: { diaId: number; salonId: number; distribucionId: number }[];
+    // «Otro» (Franco, 10/12/2026): distribucionId null y el armado escrito a mano.
+    distribuciones: {
+      diaId: number;
+      salonId: number;
+      distribucionId: number | null;
+      distribucionOtra: string | null;
+    }[];
     // Un evento de un solo día: el horario de su único día.
     inicio: Date;
     fin: Date;
@@ -258,10 +266,10 @@ export async function agendarConDistribuciones(
     });
     // Se vuelve a leer: el resumen (inicio y fin) cambió por el trigger y es lo que se audita.
     const evento = await t.evento.findUniqueOrThrow({ where: { id: datos.eventoId } });
-    for (const { diaId, salonId, distribucionId } of datos.distribuciones) {
+    for (const { diaId, salonId, distribucionId, distribucionOtra } of datos.distribuciones) {
       await t.eventoSalon.update({
         where: { diaId_salonId: { diaId, salonId } },
-        data: { distribucionId },
+        data: { distribucionId, distribucionOtra },
       });
     }
     // HU-25 del backlog: el horario y, como un campo más, los salones con su distribución.

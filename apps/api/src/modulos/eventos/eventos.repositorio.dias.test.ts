@@ -30,8 +30,8 @@ describe('eventos.repositorio: agendarConDistribuciones (HU-50)', () => {
         {
           eventoId: 20,
           distribuciones: [
-            { diaId: 1, salonId: 5, distribucionId: 11 },
-            { diaId: 1, salonId: 6, distribucionId: 12 },
+            { diaId: 1, salonId: 5, distribucionId: 11, distribucionOtra: null },
+            { diaId: 1, salonId: 6, distribucionId: 12, distribucionOtra: null },
           ],
           inicio,
           fin,
@@ -53,11 +53,11 @@ describe('eventos.repositorio: agendarConDistribuciones (HU-50)', () => {
     // Cada renglón se escribe por su clave (día, salón): nunca por salón, que tocaría todos los días.
     expect(tx.eventoSalon.update).toHaveBeenCalledWith({
       where: { diaId_salonId: { diaId: 1, salonId: 5 } },
-      data: { distribucionId: 11 },
+      data: { distribucionId: 11, distribucionOtra: null },
     });
     expect(tx.eventoSalon.update).toHaveBeenCalledWith({
       where: { diaId_salonId: { diaId: 1, salonId: 6 } },
-      data: { distribucionId: 12 },
+      data: { distribucionId: 12, distribucionOtra: null },
     });
   });
 });

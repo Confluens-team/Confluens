@@ -20,15 +20,20 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
+import { useState } from 'react';
 
 import { ConfluensMarca } from '@/components/ConfluensMarca';
 import { Logo } from '@/components/Logo';
 import { Button } from '@/components/ui/button';
-import { FOTOS } from '@/lib/fotos';
+import { useFormatosArmado } from '@/hooks/use-formatos-armado';
+import { FOTOS, fotoOptimizada } from '@/lib/fotos';
 import { SalonesPublicos } from '@/paginas/salones/SalonesPublicos';
+import { type DocumentoLegal, VentanaLegal } from '@/paginas/legales/VentanaLegal';
 import { ServiciosPublicos } from '@/paginas/servicios/ServiciosPublicos';
 import {
   CONDICIONES_DE_CONTRATACION,
+  CONTACTO,
+  EMPRESA,
   FORMATOS_DE_ARMADO,
   INCLUIDO_SIN_CARGO,
   INSTAGRAM,
@@ -134,13 +139,14 @@ function TituloSeccion({
 // Tres y no cinco: antes cada sección tenía el suyo y la página se leía como cinco caminos
 // distintos en lugar de una acción repetida. Se quitaron el de esta sección y el de cada ficha de
 // salón (ver SalonesPublicos, que documenta el criterio de HU-07 que eso deja sin cumplir).
-export function Landing({
-  onCotizar,
-  onAccesoPersonal,
-}: {
-  onCotizar: (salonId?: number) => void;
-  onAccesoPersonal: () => void;
-}) {
+export function Landing({ onCotizar }: { onCotizar: (salonId?: number) => void }) {
+  // Los formatos con su foto salen de la API; si no responde, los del tarifario sin foto, para que
+  // la sección no quede vacía.
+  const { data: formatosDeLaApi } = useFormatosArmado();
+  const [documentoLegal, setDocumentoLegal] = useState<DocumentoLegal | null>(null);
+  const formatosDeArmado =
+    formatosDeLaApi ?? FORMATOS_DE_ARMADO.map((nombre) => ({ nombre, fotoUrl: null }));
+
   return (
     <main className="fondo-papel text-foreground">
       {/* Portada */}
@@ -283,13 +289,26 @@ export function Landing({
           bajada="Elegí el formato de armado; lo que ves abajo viene incluido con el salón."
         />
         <ol className="mt-12 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-          {FORMATOS_DE_ARMADO.map((formato, indice) => (
+          {formatosDeArmado.map((formato, indice) => (
             <li
-              key={formato}
-              className="rounded-xl bg-card p-6 text-center shadow-sm ring-1 ring-border"
+              key={formato.nombre}
+              className="overflow-hidden rounded-xl bg-card text-center shadow-sm ring-1 ring-border"
             >
-              <span className="font-serif text-2xl text-dorado-texto">{NUMERALES[indice]}</span>
-              <p className="mt-2 font-medium text-bordo">{formato}</p>
+              {formato.fotoUrl ? (
+                <img
+                  src={fotoOptimizada(formato.fotoUrl, 480)}
+                  alt={`Salón armado en formato ${formato.nombre}`}
+                  className="h-32 w-full object-cover"
+                  loading="lazy"
+                />
+              ) : (
+                // Mientras no se suba la foto desde Landing y fotos, el número del formato, del
+                // mismo alto que la foto para que las tarjetas no queden desparejas.
+                <span className="flex h-32 items-center justify-center bg-muted/40 font-serif text-3xl text-dorado-texto">
+                  {NUMERALES[indice]}
+                </span>
+              )}
+              <p className="p-4 font-medium text-bordo">{formato.nombre}</p>
             </li>
           ))}
         </ol>
@@ -432,14 +451,39 @@ export function Landing({
           </div>
         </div>
         <div className="border-t border-crema/10">
-          <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 text-xs text-crema/50 sm:px-6">
-            <span>© 2026 Los Abuelos Servicios Gastronómicos SRL</span>
-            <button type="button" className="hover:text-crema" onClick={onAccesoPersonal}>
-              Acceso personal
-            </button>
+          <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-4 text-xs text-crema/50 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <div className="flex flex-col gap-0.5">
+              <span>
+                © 2026 {EMPRESA.razonSocial} · CUIT {EMPRESA.cuit}
+              </span>
+              <span>{EMPRESA.domicilio}</span>
+              {CONTACTO.email && (
+                <a href={`mailto:${CONTACTO.email}`} className="hover:text-crema">
+                  {CONTACTO.email}
+                </a>
+              )}
+            </div>
+            {/* Los textos legales se leen en una ventana, sin salir de la landing. */}
+            <div className="flex gap-4">
+              <button
+                type="button"
+                onClick={() => setDocumentoLegal('terminos')}
+                className="underline hover:text-crema"
+              >
+                Términos y condiciones
+              </button>
+              <button
+                type="button"
+                onClick={() => setDocumentoLegal('privacidad')}
+                className="underline hover:text-crema"
+              >
+                Política de privacidad
+              </button>
+            </div>
           </div>
         </div>
       </footer>
+      <VentanaLegal documento={documentoLegal} onCambiarDocumento={setDocumentoLegal} />
     </main>
   );
 }
