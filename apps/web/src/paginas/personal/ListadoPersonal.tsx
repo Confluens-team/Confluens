@@ -13,6 +13,7 @@ import { useState } from 'react';
 
 import { Cargando } from '@/components/PantallaDeCarga';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { useCambiarEstadoUsuario, useUsuarios } from '@/hooks/use-usuarios';
 import { ErrorApiCliente } from '@/lib/api';
@@ -65,7 +66,10 @@ export function ListadoPersonal({
 }) {
   const [rol, setRol] = useState<RolPersonal | undefined>(undefined);
   // Se refresca solo: la luz de conexión tiene que estar al día mientras se mira la pantalla.
-  const { data: usuarios, isLoading, isError } = useUsuarios(rol, true);
+  const { data: todos, isLoading, isError } = useUsuarios(rol, true);
+  // Por defecto se ven también los dados de baja; destildar la casilla los oculta (filtro de la web).
+  const [verDadosDeBaja, setVerDadosDeBaja] = useState(true);
+  const usuarios = verDadosDeBaja ? todos : todos?.filter((u) => u.activo);
   const cambiarEstado = useCambiarEstadoUsuario();
   // El usuario cuya baja se está confirmando en su fila.
   const [aDarDeBaja, setADarDeBaja] = useState<number | null>(null);
@@ -78,21 +82,31 @@ export function ListadoPersonal({
     <div className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h2 className="text-lg font-medium">Usuarios del personal</h2>
-        <div className="w-56 space-y-1.5">
-          <Label htmlFor="personal-filtro-rol">Rol</Label>
-          <select
-            id="personal-filtro-rol"
-            className={CLASES_SELECT}
-            value={rol ?? ''}
-            onChange={(e) => setRol(e.target.value ? (e.target.value as RolPersonal) : undefined)}
-          >
-            <option value="">Todos los roles</option>
-            {esquemaRolPersonal.options.map((opcion) => (
-              <option key={opcion} value={opcion}>
-                {NOMBRES_DE_ROL[opcion]}
-              </option>
-            ))}
-          </select>
+        <div className="flex flex-wrap items-end gap-4">
+          <div className="flex min-h-9 items-center gap-2">
+            <Checkbox
+              id="personal-ver-dados-de-baja"
+              checked={verDadosDeBaja}
+              onCheckedChange={(marcado) => setVerDadosDeBaja(marcado === true)}
+            />
+            <Label htmlFor="personal-ver-dados-de-baja">Visualizar Dados de Baja</Label>
+          </div>
+          <div className="w-56 space-y-1.5">
+            <Label htmlFor="personal-filtro-rol">Rol</Label>
+            <select
+              id="personal-filtro-rol"
+              className={CLASES_SELECT}
+              value={rol ?? ''}
+              onChange={(e) => setRol(e.target.value ? (e.target.value as RolPersonal) : undefined)}
+            >
+              <option value="">Todos los roles</option>
+              {esquemaRolPersonal.options.map((opcion) => (
+                <option key={opcion} value={opcion}>
+                  {NOMBRES_DE_ROL[opcion]}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
       {isLoading && <Cargando texto="Cargando…" />}
@@ -108,7 +122,11 @@ export function ListadoPersonal({
       )}
       {usuarios && usuarios.length === 0 && (
         <p className="text-sm text-muted-foreground">
-          {rol ? 'No hay usuarios con ese rol.' : 'Todavía no hay usuarios del personal.'}
+          {rol
+            ? 'No hay usuarios con ese rol.'
+            : todos && todos.length > 0
+              ? 'No hay usuarios activos.'
+              : 'Todavía no hay usuarios del personal.'}
         </p>
       )}
       {usuarios && usuarios.length > 0 && (
