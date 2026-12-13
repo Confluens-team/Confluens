@@ -84,6 +84,12 @@ const CTA_DORADO = `${CTA_BASE} bg-dorado text-bordo-oscuro hover:bg-dorado/90`;
 // 2 px al 70 % y suma un velo bordó, para que se lea como botón y no como texto suelto.
 const CTA_CLARO = `${CTA_BASE} border-2 border-crema/70 bg-bordo-oscuro/30 text-crema backdrop-blur-sm hover:bg-crema/15 hover:text-crema`;
 
+// Filete dorado de un pixel entre una sección y la siguiente, en el corte de color o de fondo
+// (equipo, 13/12/2026). Ocupa todo el ancho: las secciones angostas no pueden llevarlo como borde.
+function FiloDorado() {
+  return <div aria-hidden className="h-px w-full bg-dorado/70" />;
+}
+
 // Encabezado de sección con el filete dorado del tarifario.
 function TituloSeccion({
   antetitulo,
@@ -214,6 +220,7 @@ export function Landing({ onCotizar }: { onCotizar: (salonId?: number) => void }
           </dl>
         </div>
       </section>
+      <FiloDorado />
 
       {/* Presentación */}
       <section className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-24 sm:px-6 lg:grid-cols-2">
@@ -253,6 +260,7 @@ export function Landing({ onCotizar }: { onCotizar: (salonId?: number) => void }
           </div>
         </div>
       </section>
+      <FiloDorado />
 
       {/* Salones (HU-07) */}
       <section id="salones" className="scroll-mt-20 py-24">
@@ -265,6 +273,7 @@ export function Landing({ onCotizar }: { onCotizar: (salonId?: number) => void }
           <SalonesPublicos />
         </div>
       </section>
+      <FiloDorado />
 
       {/* Gastronomía */}
       <section id="gastronomia" className="scroll-mt-20 bg-bordo-oscuro py-24 text-crema">
@@ -293,6 +302,7 @@ export function Landing({ onCotizar }: { onCotizar: (salonId?: number) => void }
           <ServiciosPublicos />
         </div>
       </section>
+      <FiloDorado />
 
       {/* Formatos de armado e incluido sin cargo */}
       <section id="armado" className="mx-auto max-w-6xl scroll-mt-20 px-4 pt-24 pb-16 sm:px-6">
@@ -354,6 +364,7 @@ export function Landing({ onCotizar }: { onCotizar: (salonId?: number) => void }
           </ul>
         </div>
       </section>
+      <FiloDorado />
 
       {/* Condiciones de contratación */}
       <section id="condiciones" className="scroll-mt-20 pt-16 pb-24">
@@ -384,6 +395,7 @@ export function Landing({ onCotizar }: { onCotizar: (salonId?: number) => void }
           </dl>
         </div>
       </section>
+      <FiloDorado />
 
       {/* Llamado final y ubicación, en dos columnas: la consulta siempre pasa por la cuenta del
           cliente; el mapa es solo vista y el click lo cubre el link, que abre Google Maps. */}
@@ -453,6 +465,7 @@ export function Landing({ onCotizar }: { onCotizar: (salonId?: number) => void }
           </div>
         </div>
       </section>
+      <FiloDorado />
 
       <footer className="bg-bordo-oscuro text-crema/80">
         <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-12 sm:px-6 md:flex-row md:items-center md:justify-between">
