@@ -36,6 +36,8 @@ import { Agenda } from '@/paginas/eventos/Agenda';
 import { leerDiaEnLaAgenda } from '@/paginas/eventos/dia-en-la-agenda';
 import { RegistrarMedioPago } from '@/paginas/medios-pago/RegistrarMedioPago';
 import { Auditoria } from '@/paginas/auditoria/Auditoria';
+import { BotonAvisos } from '@/paginas/panel/AvisoConsultasNuevas';
+import { ponerInsignia, useConsultasNuevas } from '@/paginas/panel/avisos-de-consultas';
 import { BotonCambiarMiContrasena } from '@/paginas/panel/CambiarMiContrasena';
 import { Personal } from '@/paginas/personal/Personal';
 import { AdministrarLanding } from '@/paginas/salones/AdministrarLanding';
@@ -252,6 +254,7 @@ export function PanelInterno({ sesion }: { sesion: Sesion }) {
   const diaEnLaAgenda = leerDiaEnLaAgenda(parametros);
   const activa = PESTANIAS.find((p) => p.valor === pestania);
   const [oscuro, alternarModoOscuro] = useModoOscuro();
+  const consultasNuevas = useConsultasNuevas(sesion.id);
 
   // Marca el <html> mientras se está en el panel (ver index.css: sin scroll suave).
   useEffect(() => {
@@ -259,9 +262,21 @@ export function PanelInterno({ sesion }: { sesion: Sesion }) {
     return () => document.documentElement.classList.remove('panel-interno');
   }, []);
 
+  // El ícono de la pestaña: el sitio público lleva el de Los Abuelos y el panel, el de Confluens.
+  useEffect(() => {
+    const icono = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (!icono) return;
+    const delSitio = icono.getAttribute('href');
+    icono.setAttribute('href', '/confluens-isotipo.png');
+    return () => {
+      if (delSitio) icono.setAttribute('href', delSitio);
+    };
+  }, []);
+
   // Primero se sale a la landing y después se cierra la sesión: si fuera al revés, la ruta /admin
   // se quedaría sin sesión y redirigiría al login del personal.
   function salir() {
+    ponerInsignia(0);
     navigate('/');
     cerrarSesion.mutate();
   }
@@ -284,6 +299,10 @@ export function PanelInterno({ sesion }: { sesion: Sesion }) {
           </button>
           <div className="flex items-center gap-2 text-sm">
             <span className="hidden text-muted-foreground sm:inline">{sesion.email}</span>
+            <BotonAvisos
+              nuevas={consultasNuevas}
+              onVerConsultas={() => navigate('/admin/consultas')}
+            />
             <Button
               variant="ghost"
               size="icon-sm"
@@ -323,6 +342,14 @@ export function PanelInterno({ sesion }: { sesion: Sesion }) {
               )}
             >
               <Icono className="size-4" /> {texto}
+              {valor === 'consultas' && consultasNuevas > 0 && (
+                <span
+                  className="rounded-full bg-destructive px-1.5 text-[0.65rem] leading-4 font-bold text-white"
+                  aria-label={`${consultasNuevas} nuevas`}
+                >
+                  {consultasNuevas}
+                </span>
+              )}
             </button>
           ))}
         </nav>

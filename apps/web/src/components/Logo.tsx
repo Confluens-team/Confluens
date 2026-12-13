@@ -1,6 +1,7 @@
 import { cn } from '@/lib/utils';
 
-// Isotipo "LA" del tarifario del cliente: círculo bordó con las iniciales en serif.
+// Logo de Los Abuelos para todo lo que ve el cliente (13/12/2026: el logo oficial "LA" que pasó el
+// cliente, en public/los-abuelos-logo.png, en lugar del círculo con las iniciales).
 export function Logo({
   className,
   claro = false,
@@ -13,17 +14,17 @@ export function Logo({
 }) {
   return (
     <span className={cn('inline-flex items-center gap-3', className)}>
-      <span
+      <img
+        src="/los-abuelos-logo.png"
+        alt=""
+        width={44}
+        height={44}
         className={cn(
-          'flex size-11 shrink-0 items-center justify-center rounded-full font-serif text-lg font-semibold tracking-tight shadow-sm',
-          claro
-            ? 'bg-crema text-bordo ring-1 ring-dorado/60'
-            : 'bg-gradient-to-br from-bordo to-bordo-oscuro text-crema ring-1 ring-dorado/40',
+          'size-11 shrink-0 rounded-md object-cover shadow-sm ring-1',
+          claro ? 'ring-dorado/60' : 'ring-dorado/40',
         )}
         aria-hidden
-      >
-        LA
-      </span>
+      />
       <span className={cn('flex-col leading-none', compacto ? 'hidden sm:flex' : 'flex')}>
         <span
           className={cn(

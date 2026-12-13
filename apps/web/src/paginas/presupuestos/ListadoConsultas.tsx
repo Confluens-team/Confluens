@@ -28,6 +28,7 @@ import { fechaLocal, formatearPesos, nombreCompleto, nombresDeSalones } from '@/
 import { textoDeDias } from '@/lib/rango-de-fechas';
 import { COLORES_TIPO_EVENTO } from '@/lib/tipo-evento';
 import { cn } from '@/lib/utils';
+import { esConsultaNueva } from '@/paginas/panel/consultas-nuevas';
 
 import { CotizarEvento } from './CotizarEvento';
 import { EditarConsulta } from './EditarConsulta';
@@ -348,8 +349,7 @@ export function ListadoConsultas({ reinicio }: { reinicio?: string }) {
                   const sinArmar = presupuesto.venceEn === null;
                   const importes = desglosarIva(presupuesto.total);
                   // Recién entrada: nadie le avisó todavía al cliente que se recibió.
-                  const nueva =
-                    presupuesto.avisoRecepcionEn === null && presupuesto.estado !== 'Cancelado';
+                  const nueva = esConsultaNueva(presupuesto);
                   return (
                     <tr
                       key={presupuesto.id}
