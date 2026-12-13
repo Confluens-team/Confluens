@@ -23,8 +23,11 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      # Sesión sin actividad: 2 horas los clientes, 8 horas el personal.
       - key: JWT_EXPIRA_MINUTOS
         value: 120
+      - key: JWT_EXPIRA_MINUTOS_PERSONAL
+        value: 480
       # Lo genera Render: nadie tiene que inventar ni guardar este secreto en el repo.
       - key: JWT_SECRET
         generateValue: true

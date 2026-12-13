@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { describe, expect, it } from 'vitest';
 
-import { firmarToken, verificarToken, versionDelToken } from './jwt.js';
+import { firmarToken, opcionesCookieSesion, verificarToken, versionDelToken } from './jwt.js';
 
 // El secreto de desarrollo que usa jwt.ts cuando no hay JWT_SECRET (los tests corren sin env vars).
 const SECRETO = 'clave-de-desarrollo-confluens-no-usar-en-produccion';
@@ -91,5 +91,30 @@ describe('versionDelToken', () => {
   it('devuelve null para un texto que no es un token', () => {
     expect(versionDelToken('abc')).toBeNull();
     expect(versionDelToken('')).toBeNull();
+  });
+});
+
+// 13/12/2026: la sesión del personal dura 8 horas sin actividad y la de los clientes, 2.
+describe('duración de la sesión según el rol', () => {
+  const minutosDelToken = (token: string) => {
+    const { iat, exp } = jwt.decode(token) as { iat: number; exp: number };
+    return (exp - iat) / 60;
+  };
+
+  it('el token y la cookie del personal duran 8 horas', () => {
+    for (const rol of [
+      'ADMINISTRADOR_SISTEMA',
+      'GERENTE_GENERAL',
+      'RESPONSABLE_EVENTOS',
+      'RESPONSABLE_FINANZAS',
+    ] as const) {
+      expect(minutosDelToken(firmarToken({ ...sesion, rol }))).toBe(480);
+      expect(opcionesCookieSesion(rol).maxAge).toBe(480 * 60 * 1000);
+    }
+  });
+
+  it('el token y la cookie de un cliente duran 2 horas', () => {
+    expect(minutosDelToken(firmarToken({ ...sesion, rol: 'CLIENTE' }))).toBe(120);
+    expect(opcionesCookieSesion('CLIENTE').maxAge).toBe(120 * 60 * 1000);
   });
 });
