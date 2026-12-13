@@ -262,6 +262,17 @@ export function PanelInterno({ sesion }: { sesion: Sesion }) {
     return () => document.documentElement.classList.remove('panel-interno');
   }, []);
 
+  // El ícono de la pestaña: el sitio público lleva el de Los Abuelos y el panel, el de Confluens.
+  useEffect(() => {
+    const icono = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (!icono) return;
+    const delSitio = icono.getAttribute('href');
+    icono.setAttribute('href', '/confluens-isotipo.png');
+    return () => {
+      if (delSitio) icono.setAttribute('href', delSitio);
+    };
+  }, []);
+
   // Primero se sale a la landing y después se cierra la sesión: si fuera al revés, la ruta /admin
   // se quedaría sin sesión y redirigiría al login del personal.
   function salir() {
