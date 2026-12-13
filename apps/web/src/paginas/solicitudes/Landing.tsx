@@ -30,6 +30,7 @@ import { Logo } from '@/components/Logo';
 import { Button } from '@/components/ui/button';
 import { useFormatosArmado } from '@/hooks/use-formatos-armado';
 import { FOTOS, fotoOptimizada } from '@/lib/fotos';
+import { cn } from '@/lib/utils';
 import { SalonesPublicos } from '@/paginas/salones/SalonesPublicos';
 import { type DocumentoLegal, VentanaLegal } from '@/paginas/legales/VentanaLegal';
 import { ServiciosPublicos } from '@/paginas/servicios/ServiciosPublicos';
@@ -152,6 +153,10 @@ export function Landing({ onCotizar }: { onCotizar: (salonId?: number) => void }
     nombre: string;
     fotoUrl: string;
   } | null>(null);
+  // Abierta y cerrada van aparte del formato: al cerrar, la foto se queda hasta que termina la
+  // animación de salida, y no desaparece de golpe.
+  const [ampliadoAbierto, setAmpliadoAbierto] = useState(false);
+  const [fotoAmpliadaLista, setFotoAmpliadaLista] = useState(false);
   const formatosDeArmado =
     formatosDeLaApi ?? FORMATOS_DE_ARMADO.map((nombre) => ({ nombre, fotoUrl: null }));
 
@@ -307,9 +312,11 @@ export function Landing({ onCotizar }: { onCotizar: (salonId?: number) => void }
               {formato.fotoUrl ? (
                 <button
                   type="button"
-                  onClick={() =>
-                    setFormatoAmpliado({ nombre: formato.nombre, fotoUrl: formato.fotoUrl! })
-                  }
+                  onClick={() => {
+                    setFormatoAmpliado({ nombre: formato.nombre, fotoUrl: formato.fotoUrl! });
+                    setFotoAmpliadaLista(false);
+                    setAmpliadoAbierto(true);
+                  }}
                   className="group relative block w-full cursor-zoom-in overflow-hidden focus-visible:ring-2 focus-visible:ring-dorado focus-visible:outline-none"
                   aria-label={`Ver en grande el formato ${formato.nombre}`}
                 >
@@ -505,13 +512,10 @@ export function Landing({ onCotizar }: { onCotizar: (salonId?: number) => void }
           </div>
         </div>
       </footer>
-      <Dialog.Root
-        open={formatoAmpliado !== null}
-        onOpenChange={(abrir) => !abrir && setFormatoAmpliado(null)}
-      >
+      <Dialog.Root open={ampliadoAbierto} onOpenChange={setAmpliadoAbierto}>
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-bordo-oscuro/80 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
-          <Dialog.Content className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-5xl -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-xl bg-card shadow-xl focus:outline-none">
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-bordo-oscuro/80 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-300 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:duration-500" />
+          <Dialog.Content className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-5xl -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-xl bg-card shadow-xl ease-out focus:outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=closed]:duration-300 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=open]:duration-500">
             <Dialog.Close
               className="absolute top-3 right-3 z-10 grid size-9 place-items-center rounded-full bg-bordo-oscuro/70 text-crema hover:bg-bordo-oscuro"
               aria-label="Cerrar"
@@ -522,7 +526,15 @@ export function Landing({ onCotizar }: { onCotizar: (salonId?: number) => void }
               <img
                 src={fotoOptimizada(formatoAmpliado.fotoUrl, 1800)}
                 alt={`Salón armado en formato ${formatoAmpliado.nombre}`}
-                className="max-h-[80vh] w-full object-contain"
+                // Si la foto ya estaba en caché, onLoad puede no llegar a dispararse: se mira también al montar.
+                ref={(img) => {
+                  if (img?.complete && img.naturalWidth > 0) setFotoAmpliadaLista(true);
+                }}
+                onLoad={() => setFotoAmpliadaLista(true)}
+                className={cn(
+                  'max-h-[80vh] w-full object-contain transition-opacity duration-700',
+                  fotoAmpliadaLista ? 'opacity-100' : 'opacity-0',
+                )}
               />
             )}
             <Dialog.Title className="p-4 text-center font-serif text-xl font-semibold text-bordo">
