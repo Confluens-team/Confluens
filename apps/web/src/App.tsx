@@ -11,6 +11,7 @@ import {
   useSearchParams,
 } from 'react-router';
 
+import { ConfirmarSalida } from '@/components/ConfirmarSalida';
 import { EncabezadoSitio } from '@/components/EncabezadoSitio';
 import { PantallaDeCarga } from '@/components/PantallaDeCarga';
 import { useCerrarSesion, useSesion } from '@/hooks/use-sesion';
@@ -106,14 +107,11 @@ function SitioPublico({ sesionCliente }: { sesionCliente: Sesion | null }) {
     navigate('/', { replace: true, state: null });
   }, [saliendo, cerrar, navigate]);
 
+  // Antes de salir se pide confirmarlo (13/12/2026); en el cotizador, además, avisa que la consulta
+  // a medio armar se pierde.
+  const [confirmandoSalida, setConfirmandoSalida] = useState(false);
   function salir() {
-    const enCotizador = location.pathname === '/cotizar';
-    if (
-      enCotizador &&
-      !window.confirm('¿Seguro que querés salir? Tu consulta todavía no se completó.')
-    ) {
-      return;
-    }
+    setConfirmandoSalida(false);
     navigate('/', { replace: true, state: { salir: true } });
   }
 
@@ -124,7 +122,17 @@ function SitioPublico({ sesionCliente }: { sesionCliente: Sesion | null }) {
         sesionCliente={sesionCliente}
         onInicio={() => navigate('/')}
         onCotizar={() => cotizar()}
-        onCerrarSesion={salir}
+        onCerrarSesion={() => setConfirmandoSalida(true)}
+      />
+      <ConfirmarSalida
+        abierto={confirmandoSalida}
+        onCambiarAbierto={setConfirmandoSalida}
+        aviso={
+          location.pathname === '/cotizar'
+            ? 'Tu consulta todavía no se completó y se va a perder.'
+            : null
+        }
+        onConfirmar={salir}
       />
       <Outlet context={{ cotizar }} />
       <AccesoCliente
