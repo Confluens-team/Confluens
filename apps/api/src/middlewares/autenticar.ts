@@ -51,7 +51,7 @@ function crearAutenticar(exigirCelular: boolean): RequestHandler {
         res.cookie(
           NOMBRE_COOKIE_SESION,
           firmarToken(sesion, version ?? undefined),
-          opcionesCookieSesion(),
+          opcionesCookieSesion(sesion.rol),
         );
         req.usuario = sesion;
         if (exigirCelular && sesion.celularVerificado === false) {

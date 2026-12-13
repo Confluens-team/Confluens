@@ -11,7 +11,7 @@ import {
 } from '@confluens/shared';
 import type { Request, Response } from 'express';
 
-import { JWT_EXPIRA_MINUTOS } from '../../lib/jwt.js';
+import { JWT_EXPIRA_MINUTOS_PERSONAL } from '../../lib/jwt.js';
 
 import {
   cambiarContrasenaUsuario,
@@ -50,7 +50,7 @@ export async function listar(req: Request, res: Response): Promise<void> {
       ultimaActividad: usuario.ultimaActividad,
       activo: usuario.activo,
       ahora,
-      minutosDeSesion: JWT_EXPIRA_MINUTOS,
+      minutosDeSesion: JWT_EXPIRA_MINUTOS_PERSONAL,
     }),
   })) as unknown as UsuarioDelListado[];
   const cuerpo: RespuestaExito<UsuarioDelListado[]> = { data };

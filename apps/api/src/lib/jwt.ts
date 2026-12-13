@@ -1,4 +1,4 @@
-import { esquemaSesion, type Sesion } from '@confluens/shared';
+import { esquemaSesion, type Rol, type Sesion } from '@confluens/shared';
 import type { CookieOptions } from 'express';
 import jwt from 'jsonwebtoken';
 
@@ -9,7 +9,17 @@ export const NOMBRE_COOKIE_SESION = 'confluens_sesion';
 // ajustarla sin tocar código; default 120 minutos = las "2 horas" acordadas con el
 // usuario. autenticar.ts renueva la cookie en cada request exitoso, así que esto es
 // en realidad una ventana deslizante, no una duración fija desde el login.
+// Desde el 13/12/2026 (Franco) vale solo para los clientes: el personal pasa el día con el panel
+// abierto y su sesión dura 8 horas sin actividad (JWT_EXPIRA_MINUTOS_PERSONAL).
 export const JWT_EXPIRA_MINUTOS = Number(process.env['JWT_EXPIRA_MINUTOS'] ?? 120);
+export const JWT_EXPIRA_MINUTOS_PERSONAL = Number(
+  process.env['JWT_EXPIRA_MINUTOS_PERSONAL'] ?? 480,
+);
+
+// Cuánto dura sin actividad la sesión de un rol.
+export function minutosDeSesion(rol: Rol): number {
+  return rol === 'CLIENTE' ? JWT_EXPIRA_MINUTOS : JWT_EXPIRA_MINUTOS_PERSONAL;
+}
 
 // Por qué esto NO usa config/entorno.ts: cargarEntorno() exige DATABASE_URL y hace
 // process.exit(1) si falta, y el pipeline de CI corre los tests sin ninguna env var
@@ -36,7 +46,7 @@ export function firmarToken(sesion: Sesion, version?: number): string {
   // cada pedido y no viaja en el token.
   const { id, email, rol } = sesion;
   const payload = version === undefined ? { id, email, rol } : { id, email, rol, v: version };
-  return jwt.sign(payload, obtenerSecreto(), { expiresIn: `${JWT_EXPIRA_MINUTOS}m` });
+  return jwt.sign(payload, obtenerSecreto(), { expiresIn: `${minutosDeSesion(rol)}m` });
 }
 
 // Token del enlace para restablecer la contraseña (C8 de HU-48). Vence a los 30 minutos y se firma
@@ -74,7 +84,7 @@ export function verificarTokenRestablecimiento(token: string, hashContrasena: st
 
 // Opciones de la cookie de sesión, compartidas entre el login (auth.controlador.ts)
 // y la renovación en cada request (middlewares/autenticar.ts) para que no se
-// desincronicen.
+// desincronicen. La cookie dura lo mismo que el token del rol.
 //
 // Por qué `secure`/`sameSite` dependen de NODE_ENV: en producción, Vercel (web) y
 // Render (api) son dominios distintos, así que la cookie es cross-site y el
@@ -84,14 +94,8 @@ export function verificarTokenRestablecimiento(token: string, hashContrasena: st
 // HTTPS — con `secure: true` fijo, el login funcionaría en producción pero
 // quedaría roto en local. `sameSite: 'lax'` alcanza en dev porque el proxy de Vite
 // (`/api` → localhost:3000) hace que el navegador vea todo como same-origin.
-export function opcionesCookieSesion(): CookieOptions {
-  const esProduccion = process.env['NODE_ENV'] === 'production';
-  return {
-    httpOnly: true,
-    sameSite: esProduccion ? 'none' : 'lax',
-    secure: esProduccion,
-    maxAge: JWT_EXPIRA_MINUTOS * 60 * 1000,
-  };
+export function opcionesCookieSesion(rol: Rol): CookieOptions {
+  return { ...opcionesLimpiarCookieSesion(), maxAge: minutosDeSesion(rol) * 60 * 1000 };
 }
 
 // Mismas opciones que opcionesCookieSesion() pero sin maxAge: Express 4.22 marca
@@ -99,8 +103,12 @@ export function opcionesCookieSesion(): CookieOptions {
 // ya emite un warning). httpOnly/sameSite/secure sí importan acá: el navegador solo
 // borra la cookie si estos atributos coinciden con los que se usaron al setearla.
 export function opcionesLimpiarCookieSesion(): CookieOptions {
-  const { maxAge: _maxAge, ...resto } = opcionesCookieSesion();
-  return resto;
+  const esProduccion = process.env['NODE_ENV'] === 'production';
+  return {
+    httpOnly: true,
+    sameSite: esProduccion ? 'none' : 'lax',
+    secure: esProduccion,
+  };
 }
 
 // Devuelve la sesión si el token es válido y tiene la forma esperada, o null si
