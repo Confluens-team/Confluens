@@ -11,6 +11,7 @@ import type { Request, Response } from 'express';
 
 import {
   asignarEtiquetaACliente,
+  eliminarCuentaDePractica,
   listarClientes,
   modificarCliente,
   obtenerCliente,
@@ -62,4 +63,10 @@ export async function modificar(req: Request, res: Response): Promise<void> {
     data: cliente as unknown as ClienteConResumen,
   };
   res.status(200).json(cuerpo);
+}
+
+// TEMPORAL (presentación de la tesis): ver eliminarCuentaDePractica en clientes.servicio.ts.
+export async function eliminarCuentaPractica(req: Request, res: Response): Promise<void> {
+  await eliminarCuentaDePractica(Number(req.params.id));
+  res.status(204).end();
 }

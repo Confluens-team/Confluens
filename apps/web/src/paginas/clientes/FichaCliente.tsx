@@ -11,6 +11,7 @@ import { EditarConsulta } from '@/paginas/presupuestos/EditarConsulta';
 
 import { EditorDatosCliente } from './EditorDatosCliente';
 import { EditorEtiqueta, ID_LISTA_ETIQUETAS } from './EditorEtiqueta';
+import { EliminarCuentaDePractica } from './EliminarCuentaDePractica';
 import { HistorialCliente } from './HistorialCliente';
 
 const cantidad = (n: number, singular: string, plural: string) =>
@@ -131,6 +132,13 @@ export function FichaCliente({ clienteId, onVolver }: { clienteId: number; onVol
           </dl>
 
           <EditorDatosCliente cliente={cliente.data} />
+
+          {/* TEMPORAL (presentación de la tesis): ver EliminarCuentaDePractica.tsx. */}
+          <EliminarCuentaDePractica
+            clienteId={cliente.data.id}
+            correo={cliente.data.correo}
+            onEliminada={onVolver}
+          />
         </section>
       )}
 
