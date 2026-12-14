@@ -59,6 +59,7 @@ import { horaDentroDelHorario, jornadaDeHoras, textoHorarioEstimado } from '@/li
 import { telefonoInternacional } from '@/lib/paises';
 import { textoDeDias } from '@/lib/rango-de-fechas';
 import { cn } from '@/lib/utils';
+import { type DocumentoLegal, VentanaLegal } from '@/paginas/legales/VentanaLegal';
 import { CopiarDiaCargado, type OpcionDeCopia } from './cotizador/CopiarDiaCargado';
 import { TarjetaDia } from './cotizador/TarjetaDia';
 import { type ClienteElegido, ElegirCliente } from './ElegirCliente';
@@ -409,6 +410,9 @@ export function CotizarEvento({
   // deber de información; equipo, 09/12/2026). Solo en la web: el presupuesto es estimado y la
   // constancia es su creación. El personal que cotiza por teléfono no la marca.
   const [aceptaCondiciones, setAceptaCondiciones] = useState(false);
+  // Las condiciones se leen en la ventana de los términos, sin salir del cotizador (13/12/2026):
+  // el enlace a /#condiciones abría la landing en otra pestaña, arriba de todo y no en la sección.
+  const [documentoLegal, setDocumentoLegal] = useState<DocumentoLegal | null>(null);
   const enviarSocial = useEnviarConsultaSocial();
   const crearManual = useCrearConsultaManual();
   const [clienteElegido, setClienteElegido] = useState<ClienteElegido | null>(null);
@@ -1828,14 +1832,17 @@ export function CotizarEvento({
                       />
                       <span>
                         Acepto las{' '}
-                        <a
-                          href="/#condiciones"
-                          target="_blank"
-                          rel="noreferrer"
+                        <button
+                          type="button"
+                          onClick={(evento) => {
+                            // Está adentro del label: sin esto, el clic también marcaría la casilla.
+                            evento.preventDefault();
+                            setDocumentoLegal('terminos');
+                          }}
                           className="font-medium text-bordo underline"
                         >
                           condiciones de contratación
-                        </a>
+                        </button>
                         .
                       </span>
                     </label>
@@ -1870,6 +1877,7 @@ export function CotizarEvento({
           )}
         </aside>
       </div>
+      <VentanaLegal documento={documentoLegal} onCambiarDocumento={setDocumentoLegal} />
     </main>
   );
 }
