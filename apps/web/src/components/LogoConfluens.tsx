@@ -15,7 +15,7 @@ export function LogoConfluens({
     <span className={cn('inline-flex items-center gap-3', className)}>
       <ConfluensMarca className="size-11 shrink-0" />
       <span className={cn('flex-col leading-none', compacto ? 'hidden sm:flex' : 'flex')}>
-        <span className="font-serif text-lg font-semibold tracking-[0.12em] whitespace-nowrap text-bordo">
+        <span className="font-serif text-lg font-semibold tracking-[0.12em] whitespace-nowrap text-bordo dark:text-dorado-texto">
           CONFLUENS
         </span>
         <span className="mt-1 text-[0.6rem] font-medium tracking-[0.22em] whitespace-nowrap text-muted-foreground uppercase">
