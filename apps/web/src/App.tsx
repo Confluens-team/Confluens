@@ -11,6 +11,7 @@ import {
   useSearchParams,
 } from 'react-router';
 
+import { ConfirmarSalida } from '@/components/ConfirmarSalida';
 import { EncabezadoSitio } from '@/components/EncabezadoSitio';
 import { PantallaDeCarga } from '@/components/PantallaDeCarga';
 import { useCerrarSesion, useSesion } from '@/hooks/use-sesion';
@@ -21,6 +22,7 @@ import { RestablecerContrasena } from '@/paginas/auth/RestablecerContrasena';
 import { VerificarCelular } from '@/paginas/auth/VerificarCelular';
 import { PanelInterno } from '@/paginas/panel/PanelInterno';
 import { CotizarEvento, type ResultadoCotizacion } from '@/paginas/presupuestos/CotizarEvento';
+import { abrirSitioPublico, enLaAppInstalada, useEtiquetasDeLaApp } from '@/lib/app-instalable';
 import { leerDestino, olvidarDestino, recordarDestino } from '@/lib/destino-tras-ingreso';
 import { ConsultaRecibida } from '@/paginas/presupuestos/ConsultaRecibida';
 import { PresupuestoEstimado } from '@/paginas/presupuestos/PresupuestoEstimado';
@@ -32,7 +34,7 @@ import { Landing } from '@/paginas/solicitudes/Landing';
 //   /presupuesto  presupuesto recién generado (viaja en el state de la navegación)
 //   /verificar-celular  código para verificar el celular del cliente (ADR 0015); mientras no lo
 //                 verifica, cualquier otra ruta lo trae acá
-//   /acceso       login del personal
+//   /acceso       login del personal (en la app instalada, el login se muestra en /admin)
 //   /olvide-contrasena       pide el enlace para restablecer la contraseña (cliente y personal)
 //   /restablecer-contrasena  pantalla del enlace del correo (?token=)
 //   /admin/:tab   panel interno, el mismo para todo el personal (consultas, agenda, clientes,
@@ -106,14 +108,11 @@ function SitioPublico({ sesionCliente }: { sesionCliente: Sesion | null }) {
     navigate('/', { replace: true, state: null });
   }, [saliendo, cerrar, navigate]);
 
+  // Antes de salir se pide confirmarlo (13/12/2026); en el cotizador, además, avisa que la consulta
+  // a medio armar se pierde.
+  const [confirmandoSalida, setConfirmandoSalida] = useState(false);
   function salir() {
-    const enCotizador = location.pathname === '/cotizar';
-    if (
-      enCotizador &&
-      !window.confirm('¿Seguro que querés salir? Tu consulta todavía no se completó.')
-    ) {
-      return;
-    }
+    setConfirmandoSalida(false);
     navigate('/', { replace: true, state: { salir: true } });
   }
 
@@ -124,7 +123,17 @@ function SitioPublico({ sesionCliente }: { sesionCliente: Sesion | null }) {
         sesionCliente={sesionCliente}
         onInicio={() => navigate('/')}
         onCotizar={() => cotizar()}
-        onCerrarSesion={salir}
+        onCerrarSesion={() => setConfirmandoSalida(true)}
+      />
+      <ConfirmarSalida
+        abierto={confirmandoSalida}
+        onCambiarAbierto={setConfirmandoSalida}
+        aviso={
+          location.pathname === '/cotizar'
+            ? 'Tu consulta todavía no se completó y se va a perder.'
+            : null
+        }
+        onConfirmar={salir}
       />
       <Outlet context={{ cotizar }} />
       <AccesoCliente
@@ -196,13 +205,24 @@ function RutaLanding() {
 }
 
 function RutaAcceso({ sesion }: { sesion: Sesion | null | undefined }) {
-  const navigate = useNavigate();
   // Con la sesión del personal ya iniciada (también justo después del login) va a su panel.
   if (esPersonal(sesion)) return <Navigate to={INICIO_DEL_PERSONAL} replace />;
+  return <AccesoDelPersonal />;
+}
+
+// Login del personal. En /acceso y, en la app instalada, también en /admin sin sesión: la app es
+// solo el panel (scope /admin), así que al salir o al vencerse la sesión el login aparece ahí
+// mismo en lugar de llevar a una ruta que queda afuera de la app.
+function AccesoDelPersonal() {
+  const navigate = useNavigate();
+  useEtiquetasDeLaApp();
   return (
     <div className="min-h-screen bg-background text-foreground">
       <div className="flex justify-start border-b bg-card p-2 text-xs">
-        <button className="underline underline-offset-2" onClick={() => navigate('/')}>
+        <button
+          className="underline underline-offset-2"
+          onClick={() => abrirSitioPublico(() => navigate('/'))}
+        >
           ← Volver al sitio público
         </button>
       </div>
@@ -305,6 +325,8 @@ export default function App() {
           element={
             esPersonal(sesion) ? (
               <PanelInterno sesion={sesion} />
+            ) : enLaAppInstalada() ? (
+              <AccesoDelPersonal />
             ) : (
               <Navigate to="/acceso" replace />
             )
