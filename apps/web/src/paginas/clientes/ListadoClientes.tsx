@@ -101,7 +101,7 @@ export function ListadoClientes({ reinicio }: { reinicio?: string }) {
                       <button
                         type="button"
                         onClick={() => setAbierto(cliente.id)}
-                        className="text-left font-medium text-bordo underline-offset-2 hover:underline"
+                        className="text-left font-medium text-bordo underline-offset-2 dark:text-dorado-texto hover:underline"
                         aria-label={`Ver la ficha de ${nombreCompleto(cliente)}`}
                       >
                         {nombreCompleto(cliente)}
