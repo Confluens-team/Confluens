@@ -145,3 +145,21 @@ export async function modificarCliente(
   const correo = cambiaElCorreo ? nuevoCorreo : undefined;
   return conResumen(await repo.modificarDatos(clienteId, { ...datos, correo }));
 }
+
+// TEMPORAL, para practicar la presentación de la tesis (Franco, 14/12/2026): se quita después.
+// La única cuenta que se puede eliminar desde el panel es la de práctica de Franco: se registra
+// como cliente, muestra el sistema y la borra para repetir. Cualquier otro cliente, 422. El mismo
+// correo está en la ficha del cliente de la web (FichaCliente.tsx), que muestra el botón.
+export const CORREO_CUENTA_DE_PRACTICA = 'francorossi0811@gmail.com';
+
+export async function eliminarCuentaDePractica(
+  clienteId: number,
+  repo: ClientesRepositorio = clientesRepositorioReal,
+) {
+  const cliente = await repo.buscarConResumen(clienteId);
+  if (!cliente) throw ErrorApi.noEncontrado('No existe el cliente');
+  if (cliente.correo.trim().toLowerCase() !== CORREO_CUENTA_DE_PRACTICA) {
+    throw ErrorApi.reglaNegocio('Solo se puede eliminar la cuenta de práctica de la presentación');
+  }
+  await repo.eliminarCuentaDePractica(clienteId);
+}

@@ -147,6 +147,44 @@ export async function modificarDatos(clienteId: number, datos: ModificarCliente)
   });
 }
 
+// TEMPORAL, para practicar la presentación de la tesis (Franco, 14/12/2026): se quita después.
+// Borra la cuenta de práctica entera, en el orden que piden las claves foráneas: pagos, líneas y
+// presupuestos, consultas, eventos (los días y salones caen en cascada), la ficha y su usuario. Los
+// registros de auditoría que el personal dejó sobre esos eventos quedan: audit_log no se borra. El
+// usuario se borra solo si es de un cliente: uno del personal tiene auditoría a su nombre.
+export async function eliminarCuentaDePractica(clienteId: number) {
+  return prisma.$transaction(async (tx) => {
+    const cliente = await tx.cliente.findUniqueOrThrow({
+      where: { id: clienteId },
+      include: { usuario: { select: { id: true, rol: true } } },
+    });
+    const eventoIds = (
+      await tx.evento.findMany({ where: { clienteId }, select: { id: true } })
+    ).map(({ id }) => id);
+
+    await tx.pago.deleteMany({ where: { eventoId: { in: eventoIds } } });
+    await tx.lineaPresupuesto.deleteMany({
+      where: { presupuesto: { eventoId: { in: eventoIds } } },
+    });
+    await tx.presupuesto.deleteMany({ where: { eventoId: { in: eventoIds } } });
+    await tx.solicitud.deleteMany({
+      where: { OR: [{ clienteId }, { eventoId: { in: eventoIds } }] },
+    });
+    await tx.evento.deleteMany({ where: { id: { in: eventoIds } } });
+    await tx.cliente.delete({ where: { id: clienteId } });
+    if (cliente.usuario?.rol === 'CLIENTE') {
+      await tx.usuario.delete({ where: { id: cliente.usuario.id } });
+    }
+
+    await registrarAuditoria(tx, {
+      entidad: 'Cliente',
+      entidadId: clienteId,
+      anterior: { cuentaDePractica: `${cliente.correo} (${eventoIds.length} eventos)` },
+      nuevo: { cuentaDePractica: 'eliminada' },
+    });
+  });
+}
+
 export type ClientesRepositorio = {
   listarConResumen: typeof listarConResumen;
   buscarConResumen: typeof buscarConResumen;
@@ -157,4 +195,5 @@ export type ClientesRepositorio = {
   asignarEtiqueta: typeof asignarEtiqueta;
   existeOtroClienteConCorreo: typeof existeOtroClienteConCorreo;
   modificarDatos: typeof modificarDatos;
+  eliminarCuentaDePractica: typeof eliminarCuentaDePractica;
 };

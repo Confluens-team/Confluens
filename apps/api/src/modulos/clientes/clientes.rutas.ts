@@ -14,7 +14,14 @@ import { asincrono } from '../../lib/asincrono.js';
 import { autenticar } from '../../middlewares/autenticar.js';
 import { autorizar, ROLES_PERSONAL } from '../../middlewares/autorizar.js';
 import { validar } from '../../middlewares/validar.js';
-import { asignarEtiqueta, historial, listar, modificar, obtener } from './clientes.controlador.js';
+import {
+  asignarEtiqueta,
+  eliminarCuentaPractica,
+  historial,
+  listar,
+  modificar,
+  obtener,
+} from './clientes.controlador.js';
 
 // Detalle de la capa HTTP, no se comparte con el frontend (a diferencia de los esquemas de body).
 const esquemaIdParam = z.object({ id: z.coerce.number().int().positive() });
@@ -124,6 +131,24 @@ registroOpenApi.registerPath({
   },
 });
 
+// TEMPORAL, para practicar la presentación de la tesis (Franco, 14/12/2026): se quita después.
+registroOpenApi.registerPath({
+  method: 'delete',
+  path: '/clientes/{id}/cuenta-practica',
+  tags: ['Clientes'],
+  summary:
+    'Elimina la cuenta de práctica de la presentación con sus consultas, eventos, presupuestos y ' +
+    'pagos, para volver a registrarse. Temporal: solo admite el correo de práctica',
+  request: { params: esquemaIdParam },
+  responses: {
+    204: { description: 'Cuenta eliminada' },
+    401: { description: 'Sin sesión' },
+    403: { description: 'La sesión no es del personal' },
+    404: { description: 'No existe el cliente' },
+    422: { description: 'El cliente no es la cuenta de práctica' },
+  },
+});
+
 export const rutasClientes = Router();
 
 // Solo para el personal: tiene datos de contacto de los clientes y su etiqueta, que es interna.
@@ -163,4 +188,12 @@ rutasClientes.patch(
   autorizar(...ROLES_PERSONAL),
   validar({ params: esquemaIdParam, body: esquemaAsignarEtiqueta }),
   asincrono(asignarEtiqueta),
+);
+// TEMPORAL (presentación de la tesis): ver eliminarCuentaDePractica en clientes.servicio.ts.
+rutasClientes.delete(
+  '/:id/cuenta-practica',
+  autenticar,
+  autorizar(...ROLES_PERSONAL),
+  validar({ params: esquemaIdParam }),
+  asincrono(eliminarCuentaPractica),
 );

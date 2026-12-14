@@ -16,6 +16,7 @@ vi.mock('./clientes.repositorio.js', () => ({
   asignarEtiqueta: vi.fn(),
   existeOtroClienteConCorreo: vi.fn(),
   modificarDatos: vi.fn(),
+  eliminarCuentaDePractica: vi.fn(),
 }));
 
 const {
@@ -28,6 +29,7 @@ const {
   asignarEtiqueta,
   existeOtroClienteConCorreo,
   modificarDatos,
+  eliminarCuentaDePractica,
 } = await import('./clientes.repositorio.js');
 const listarConResumenMock = vi.mocked(listarConResumen);
 const buscarConResumenMock = vi.mocked(buscarConResumen);
@@ -38,6 +40,7 @@ const existeEtiquetaMock = vi.mocked(existeEtiqueta);
 const asignarEtiquetaMock = vi.mocked(asignarEtiqueta);
 const existeOtroClienteConCorreoMock = vi.mocked(existeOtroClienteConCorreo);
 const modificarDatosMock = vi.mocked(modificarDatos);
+const eliminarCuentaDePracticaMock = vi.mocked(eliminarCuentaDePractica);
 
 const FECHA = new Date('2026-09-29T00:00:00.000Z');
 
@@ -664,5 +667,85 @@ describe('PATCH /api/clientes/:id (HU-17)', () => {
     expect(sinSesion.status).toBe(401);
     expect(comoCliente.status).toBe(403);
     expect(modificarDatosMock).not.toHaveBeenCalled();
+  });
+});
+
+// TEMPORAL, para practicar la presentación de la tesis: se quita junto con la ruta.
+describe('DELETE /api/clientes/:id/cuenta-practica', () => {
+  const app = crearApp();
+
+  const fila = (correo: string) => ({
+    id: 5,
+    nombre: 'Franco',
+    apellido: 'Rossi',
+    telefono: '+5493515551234',
+    correo,
+    celularVerificadoEn: FECHA,
+    activo: true,
+    usuarioId: 40,
+    etiquetaId: null,
+    etiqueta: null,
+    creadoEn: FECHA,
+    actualizadoEn: FECHA,
+    _count: { eventos: 1, solicitudes: 1 },
+  });
+
+  const eliminar = (id: number, rol: Parameters<typeof cookieDe>[0] = 'ADMINISTRADOR_SISTEMA') =>
+    request(app)
+      .delete(`/api/clientes/${id}/cuenta-practica`)
+      .set('Cookie', [cookieDe(rol)]);
+
+  beforeEach(() => {
+    buscarConResumenMock.mockReset();
+    eliminarCuentaDePracticaMock.mockReset();
+    eliminarCuentaDePracticaMock.mockResolvedValue(undefined);
+  });
+
+  it('elimina la cuenta de práctica y responde 204, sin importar mayúsculas en el correo', async () => {
+    buscarConResumenMock.mockResolvedValue(fila('FrancoRossi0811@gmail.com') as never);
+
+    const respuesta = await eliminar(5, 'GERENTE_GENERAL');
+
+    expect(respuesta.status).toBe(204);
+    expect(eliminarCuentaDePracticaMock).toHaveBeenCalledWith(5);
+  });
+
+  it('con cualquier otro cliente responde 422 y no borra nada', async () => {
+    buscarConResumenMock.mockResolvedValue(fila('ana@empresa.com') as never);
+
+    const respuesta = await eliminar(5);
+
+    expect(respuesta.status).toBe(422);
+    expect(respuesta.body.error.code).toBe('BUSINESS_RULE_VIOLATION');
+    expect(eliminarCuentaDePracticaMock).not.toHaveBeenCalled();
+  });
+
+  it('un alias del correo de práctica no es la cuenta de práctica', async () => {
+    buscarConResumenMock.mockResolvedValue(fila('francorossi0811+admin@gmail.com') as never);
+
+    const respuesta = await eliminar(5);
+
+    expect(respuesta.status).toBe(422);
+    expect(eliminarCuentaDePracticaMock).not.toHaveBeenCalled();
+  });
+
+  it('si el cliente no existe responde 404', async () => {
+    buscarConResumenMock.mockResolvedValue(null);
+
+    const respuesta = await eliminar(99);
+
+    expect(respuesta.status).toBe(404);
+    expect(eliminarCuentaDePracticaMock).not.toHaveBeenCalled();
+  });
+
+  it('sin sesión responde 401 y con sesión de Cliente 403', async () => {
+    buscarConResumenMock.mockResolvedValue(fila('francorossi0811@gmail.com') as never);
+
+    const sinSesion = await request(app).delete('/api/clientes/5/cuenta-practica');
+    const comoCliente = await eliminar(5, 'CLIENTE');
+
+    expect(sinSesion.status).toBe(401);
+    expect(comoCliente.status).toBe(403);
+    expect(eliminarCuentaDePracticaMock).not.toHaveBeenCalled();
   });
 });

@@ -115,3 +115,22 @@ export function useModificarCliente() {
     },
   });
 }
+
+/**
+ * TEMPORAL, para practicar la presentación de la tesis (Franco, 14/12/2026): se quita después.
+ * Elimina la cuenta de práctica con todo lo suyo. Sus consultas y eventos desaparecen de todas las
+ * listas, así que se invalidan las mismas que al modificar un cliente.
+ */
+export function useEliminarCuentaDePractica() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (clienteId: number) =>
+      apiFetch<void>(`/clientes/${clienteId}/cuenta-practica`, { method: 'DELETE' }),
+    onSuccess: (_respuesta, clienteId) => {
+      queryClient.removeQueries({ queryKey: ['clientes', clienteId] });
+      void queryClient.invalidateQueries({ queryKey: ['clientes'] });
+      void queryClient.invalidateQueries({ queryKey: ['presupuestos'] });
+      void queryClient.invalidateQueries({ queryKey: ['eventos'] });
+    },
+  });
+}
