@@ -573,8 +573,13 @@ describe('GET /api/usuarios (HU-31 del Sprint 4)', () => {
       expect((await conexionDe(haceMinutos(30))).conexion).toBe('Ausente');
     });
 
-    it('pasadas las 2 horas de la sesión no tiene sesión', async () => {
-      expect((await conexionDe(haceMinutos(200))).conexion).toBe('SinSesion');
+    // La sesión del personal dura 8 horas sin actividad (13/12/2026; antes, 2).
+    it('a las 3 horas sin actividad sigue con la sesión abierta', async () => {
+      expect((await conexionDe(haceMinutos(180))).conexion).toBe('Ausente');
+    });
+
+    it('pasadas las 8 horas de la sesión no tiene sesión', async () => {
+      expect((await conexionDe(haceMinutos(500))).conexion).toBe('SinSesion');
     });
 
     it('sin marca no tiene sesión', async () => {

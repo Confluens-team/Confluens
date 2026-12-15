@@ -26,9 +26,11 @@ import {
 import { useEffect, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 
+import { ConfirmarSalida } from '@/components/ConfirmarSalida';
 import { LogoConfluens } from '@/components/LogoConfluens';
 import { Button } from '@/components/ui/button';
 import { useCerrarSesion } from '@/hooks/use-sesion';
+import { abrirSitioPublico, enLaAppInstalada, useEtiquetasDeLaApp } from '@/lib/app-instalable';
 import { NOMBRES_DE_ROL } from '@/lib/roles';
 import { cn } from '@/lib/utils';
 import { ListadoClientes } from '@/paginas/clientes/ListadoClientes';
@@ -36,6 +38,8 @@ import { Agenda } from '@/paginas/eventos/Agenda';
 import { leerDiaEnLaAgenda } from '@/paginas/eventos/dia-en-la-agenda';
 import { RegistrarMedioPago } from '@/paginas/medios-pago/RegistrarMedioPago';
 import { Auditoria } from '@/paginas/auditoria/Auditoria';
+import { BotonAvisos } from '@/paginas/panel/AvisoConsultasNuevas';
+import { ponerInsignia, useConsultasNuevas } from '@/paginas/panel/avisos-de-consultas';
 import { BotonCambiarMiContrasena } from '@/paginas/panel/CambiarMiContrasena';
 import { Personal } from '@/paginas/personal/Personal';
 import { AdministrarLanding } from '@/paginas/salones/AdministrarLanding';
@@ -252,6 +256,7 @@ export function PanelInterno({ sesion }: { sesion: Sesion }) {
   const diaEnLaAgenda = leerDiaEnLaAgenda(parametros);
   const activa = PESTANIAS.find((p) => p.valor === pestania);
   const [oscuro, alternarModoOscuro] = useModoOscuro();
+  const consultasNuevas = useConsultasNuevas(sesion.id);
 
   // Marca el <html> mientras se está en el panel (ver index.css: sin scroll suave).
   useEffect(() => {
@@ -259,10 +264,27 @@ export function PanelInterno({ sesion }: { sesion: Sesion }) {
     return () => document.documentElement.classList.remove('panel-interno');
   }, []);
 
-  // Primero se sale a la landing y después se cierra la sesión: si fuera al revés, la ruta /admin
-  // se quedaría sin sesión y redirigiría al login del personal.
+  useEtiquetasDeLaApp();
+
+  // El ícono de la pestaña: el sitio público lleva el de Los Abuelos y el panel, el de Confluens.
+  useEffect(() => {
+    const icono = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (!icono) return;
+    const delSitio = icono.getAttribute('href');
+    icono.setAttribute('href', '/confluens-isotipo.png');
+    return () => {
+      if (delSitio) icono.setAttribute('href', delSitio);
+    };
+  }, []);
+
+  // En el navegador, primero se sale a la landing y después se cierra la sesión: si fuera al revés,
+  // la ruta /admin se quedaría sin sesión y redirigiría al login del personal. En la app instalada
+  // sí se queda en /admin, que muestra el login: la landing queda afuera de la app.
+  const [confirmandoSalida, setConfirmandoSalida] = useState(false);
   function salir() {
-    navigate('/');
+    setConfirmandoSalida(false);
+    ponerInsignia(0);
+    if (!enLaAppInstalada()) navigate('/');
     cerrarSesion.mutate();
   }
 
@@ -284,6 +306,10 @@ export function PanelInterno({ sesion }: { sesion: Sesion }) {
           </button>
           <div className="flex items-center gap-2 text-sm">
             <span className="hidden text-muted-foreground sm:inline">{sesion.email}</span>
+            <BotonAvisos
+              nuevas={consultasNuevas}
+              onVerConsultas={() => navigate('/admin/consultas')}
+            />
             <Button
               variant="ghost"
               size="icon-sm"
@@ -293,10 +319,19 @@ export function PanelInterno({ sesion }: { sesion: Sesion }) {
             >
               {oscuro ? <Sun /> : <Moon />}
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => navigate('/')}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => abrirSitioPublico(() => navigate('/'))}
+            >
               <Globe /> Ver la landing
             </Button>
-            <Button variant="outline" size="sm" onClick={salir} disabled={cerrarSesion.isPending}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setConfirmandoSalida(true)}
+              disabled={cerrarSesion.isPending}
+            >
               <LogOut /> Salir
             </Button>
           </div>
@@ -323,6 +358,14 @@ export function PanelInterno({ sesion }: { sesion: Sesion }) {
               )}
             >
               <Icono className="size-4" /> {texto}
+              {valor === 'consultas' && consultasNuevas > 0 && (
+                <span
+                  className="rounded-full bg-destructive px-1.5 text-[0.65rem] leading-4 font-bold text-white"
+                  aria-label={`${consultasNuevas} nuevas`}
+                >
+                  {consultasNuevas}
+                </span>
+              )}
             </button>
           ))}
         </nav>
@@ -354,8 +397,16 @@ export function PanelInterno({ sesion }: { sesion: Sesion }) {
         {pestania === 'consultas' && <ListadoConsultas reinicio={navegacion} />}
         {pestania === 'clientes' && <ListadoClientes reinicio={navegacion} />}
         {pestania === 'configuracion' && <ConfiguracionDeNegocio sesion={sesion} />}
-        {pestania === 'cuenta' && <MiCuenta sesion={sesion} onCerrarSesion={salir} />}
+        {pestania === 'cuenta' && (
+          <MiCuenta sesion={sesion} onCerrarSesion={() => setConfirmandoSalida(true)} />
+        )}
       </main>
+      <ConfirmarSalida
+        abierto={confirmandoSalida}
+        onCambiarAbierto={setConfirmandoSalida}
+        saliendo={cerrarSesion.isPending}
+        onConfirmar={salir}
+      />
     </div>
   );
 }

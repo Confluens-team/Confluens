@@ -28,6 +28,7 @@ import { fechaLocal, formatearPesos, nombreCompleto, nombresDeSalones } from '@/
 import { textoDeDias } from '@/lib/rango-de-fechas';
 import { COLORES_TIPO_EVENTO } from '@/lib/tipo-evento';
 import { cn } from '@/lib/utils';
+import { esConsultaNueva } from '@/paginas/panel/consultas-nuevas';
 
 import { CotizarEvento } from './CotizarEvento';
 import { EditarConsulta } from './EditarConsulta';
@@ -235,7 +236,9 @@ export function ListadoConsultas({ reinicio }: { reinicio?: string }) {
 
         <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
           <div className="space-y-1.5">
-            <Label htmlFor="filtro-cliente">Cliente</Label>
+            <Label htmlFor="filtro-cliente" className="dark:text-dorado-texto">
+              Cliente
+            </Label>
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -248,7 +251,9 @@ export function ListadoConsultas({ reinicio }: { reinicio?: string }) {
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="filtro-desde">Evento desde</Label>
+            <Label htmlFor="filtro-desde" className="dark:text-dorado-texto">
+              Evento desde
+            </Label>
             <SelectorFecha
               id="filtro-desde"
               className="bg-card"
@@ -257,7 +262,9 @@ export function ListadoConsultas({ reinicio }: { reinicio?: string }) {
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="filtro-hasta">Evento hasta</Label>
+            <Label htmlFor="filtro-hasta" className="dark:text-dorado-texto">
+              Evento hasta
+            </Label>
             <SelectorFecha
               id="filtro-hasta"
               className="bg-card"
@@ -348,8 +355,7 @@ export function ListadoConsultas({ reinicio }: { reinicio?: string }) {
                   const sinArmar = presupuesto.venceEn === null;
                   const importes = desglosarIva(presupuesto.total);
                   // Recién entrada: nadie le avisó todavía al cliente que se recibió.
-                  const nueva =
-                    presupuesto.avisoRecepcionEn === null && presupuesto.estado !== 'Cancelado';
+                  const nueva = esConsultaNueva(presupuesto);
                   return (
                     <tr
                       key={presupuesto.id}

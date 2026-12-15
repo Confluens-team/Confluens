@@ -9,6 +9,7 @@ import {
   CreditCard,
   Hammer,
   HandCoins,
+  Maximize2,
   MapPin,
   PencilLine,
   Receipt,
@@ -18,8 +19,10 @@ import {
   Users,
   UtensilsCrossed,
   Wallet,
+  X,
   type LucideIcon,
 } from 'lucide-react';
+import { Dialog } from 'radix-ui';
 import { useState } from 'react';
 
 import { ConfluensMarca } from '@/components/ConfluensMarca';
@@ -27,6 +30,7 @@ import { Logo } from '@/components/Logo';
 import { Button } from '@/components/ui/button';
 import { useFormatosArmado } from '@/hooks/use-formatos-armado';
 import { FOTOS, fotoOptimizada } from '@/lib/fotos';
+import { cn } from '@/lib/utils';
 import { SalonesPublicos } from '@/paginas/salones/SalonesPublicos';
 import { type DocumentoLegal, VentanaLegal } from '@/paginas/legales/VentanaLegal';
 import { ServiciosPublicos } from '@/paginas/servicios/ServiciosPublicos';
@@ -79,6 +83,12 @@ const CTA_DORADO = `${CTA_BASE} bg-dorado text-bordo-oscuro hover:bg-dorado/90`;
 // Secundario de la portada, apoyado sobre la foto: el contorno pasa de 1 px al 40 % (3.4:1) a
 // 2 px al 70 % y suma un velo bordó, para que se lea como botón y no como texto suelto.
 const CTA_CLARO = `${CTA_BASE} border-2 border-crema/70 bg-bordo-oscuro/30 text-crema backdrop-blur-sm hover:bg-crema/15 hover:text-crema`;
+
+// Filete dorado de un pixel entre una sección y la siguiente, en el corte de color o de fondo
+// (equipo, 13/12/2026). Ocupa todo el ancho: las secciones angostas no pueden llevarlo como borde.
+function FiloDorado() {
+  return <div aria-hidden className="h-px w-full bg-dorado/70" />;
+}
 
 // Encabezado de sección con el filete dorado del tarifario.
 function TituloSeccion({
@@ -144,6 +154,15 @@ export function Landing({ onCotizar }: { onCotizar: (salonId?: number) => void }
   // la sección no quede vacía.
   const { data: formatosDeLaApi } = useFormatosArmado();
   const [documentoLegal, setDocumentoLegal] = useState<DocumentoLegal | null>(null);
+  // El formato de armado cuya foto está abierta en grande (equipo, 13/12/2026).
+  const [formatoAmpliado, setFormatoAmpliado] = useState<{
+    nombre: string;
+    fotoUrl: string;
+  } | null>(null);
+  // Abierta y cerrada van aparte del formato: al cerrar, la foto se queda hasta que termina la
+  // animación de salida, y no desaparece de golpe.
+  const [ampliadoAbierto, setAmpliadoAbierto] = useState(false);
+  const [fotoAmpliadaLista, setFotoAmpliadaLista] = useState(false);
   const formatosDeArmado =
     formatosDeLaApi ?? FORMATOS_DE_ARMADO.map((nombre) => ({ nombre, fotoUrl: null }));
 
@@ -201,6 +220,7 @@ export function Landing({ onCotizar }: { onCotizar: (salonId?: number) => void }
           </dl>
         </div>
       </section>
+      <FiloDorado />
 
       {/* Presentación */}
       <section className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-24 sm:px-6 lg:grid-cols-2">
@@ -240,6 +260,7 @@ export function Landing({ onCotizar }: { onCotizar: (salonId?: number) => void }
           </div>
         </div>
       </section>
+      <FiloDorado />
 
       {/* Salones (HU-07) */}
       <section id="salones" className="scroll-mt-20 py-24">
@@ -252,6 +273,7 @@ export function Landing({ onCotizar }: { onCotizar: (salonId?: number) => void }
           <SalonesPublicos />
         </div>
       </section>
+      <FiloDorado />
 
       {/* Gastronomía */}
       <section id="gastronomia" className="scroll-mt-20 bg-bordo-oscuro py-24 text-crema">
@@ -280,35 +302,52 @@ export function Landing({ onCotizar }: { onCotizar: (salonId?: number) => void }
           <ServiciosPublicos />
         </div>
       </section>
+      <FiloDorado />
 
       {/* Formatos de armado e incluido sin cargo */}
-      <section id="armado" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-24 sm:px-6">
+      <section id="armado" className="mx-auto max-w-6xl scroll-mt-20 px-4 pt-24 pb-16 sm:px-6">
         <TituloSeccion
           antetitulo="Armado y servicios"
           titulo="Cada salón, a la medida de tu evento"
           bajada="Elegí el formato de armado; lo que ves abajo viene incluido con el salón."
         />
-        <ol className="mt-12 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+        {/* Tres por fila en pantallas grandes y dos en las medianas; la última fila queda centrada.
+            Con foto, la tarjeta es un botón: al hacer click la foto se abre en grande. */}
+        <ol className="mt-12 flex flex-wrap justify-center gap-5">
           {formatosDeArmado.map((formato, indice) => (
             <li
               key={formato.nombre}
-              className="overflow-hidden rounded-xl bg-card text-center shadow-sm ring-1 ring-border"
+              className="w-full overflow-hidden rounded-xl bg-card text-center shadow-sm ring-1 ring-border sm:w-[calc(50%-0.625rem)] lg:w-[calc(33.333%-0.85rem)]"
             >
               {formato.fotoUrl ? (
-                <img
-                  src={fotoOptimizada(formato.fotoUrl, 480)}
-                  alt={`Salón armado en formato ${formato.nombre}`}
-                  className="h-32 w-full object-cover"
-                  loading="lazy"
-                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFormatoAmpliado({ nombre: formato.nombre, fotoUrl: formato.fotoUrl! });
+                    setFotoAmpliadaLista(false);
+                    setAmpliadoAbierto(true);
+                  }}
+                  className="group relative block w-full cursor-zoom-in overflow-hidden focus-visible:ring-2 focus-visible:ring-dorado focus-visible:outline-none"
+                  aria-label={`Ver en grande el formato ${formato.nombre}`}
+                >
+                  <img
+                    src={fotoOptimizada(formato.fotoUrl, 900)}
+                    alt={`Salón armado en formato ${formato.nombre}`}
+                    className="aspect-[4/3] w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    loading="lazy"
+                  />
+                  <span className="absolute right-3 bottom-3 grid size-9 place-items-center rounded-full bg-bordo-oscuro/70 text-crema opacity-90 transition-opacity group-hover:opacity-100">
+                    <Maximize2 className="size-4" aria-hidden />
+                  </span>
+                </button>
               ) : (
                 // Mientras no se suba la foto desde Landing y fotos, el número del formato, del
-                // mismo alto que la foto para que las tarjetas no queden desparejas.
-                <span className="flex h-32 items-center justify-center bg-muted/40 font-serif text-3xl text-dorado-texto">
+                // mismo tamaño que la foto para que las tarjetas no queden desparejas.
+                <span className="flex aspect-[4/3] items-center justify-center bg-muted/40 font-serif text-5xl text-dorado-texto">
                   {NUMERALES[indice]}
                 </span>
               )}
-              <p className="p-4 font-medium text-bordo">{formato.nombre}</p>
+              <p className="p-4 text-lg font-medium text-bordo">{formato.nombre}</p>
             </li>
           ))}
         </ol>
@@ -325,9 +364,10 @@ export function Landing({ onCotizar }: { onCotizar: (salonId?: number) => void }
           </ul>
         </div>
       </section>
+      <FiloDorado />
 
       {/* Condiciones de contratación */}
-      <section id="condiciones" className="scroll-mt-20 py-24">
+      <section id="condiciones" className="scroll-mt-20 pt-16 pb-24">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <TituloSeccion
             antetitulo="Condiciones de contratación"
@@ -355,6 +395,7 @@ export function Landing({ onCotizar }: { onCotizar: (salonId?: number) => void }
           </dl>
         </div>
       </section>
+      <FiloDorado />
 
       {/* Llamado final y ubicación, en dos columnas: la consulta siempre pasa por la cuenta del
           cliente; el mapa es solo vista y el click lo cubre el link, que abre Google Maps. */}
@@ -424,6 +465,7 @@ export function Landing({ onCotizar }: { onCotizar: (salonId?: number) => void }
           </div>
         </div>
       </section>
+      <FiloDorado />
 
       <footer className="bg-bordo-oscuro text-crema/80">
         <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-12 sm:px-6 md:flex-row md:items-center md:justify-between">
@@ -483,6 +525,40 @@ export function Landing({ onCotizar }: { onCotizar: (salonId?: number) => void }
           </div>
         </div>
       </footer>
+      <Dialog.Root open={ampliadoAbierto} onOpenChange={setAmpliadoAbierto}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-bordo-oscuro/80 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-300 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:duration-500" />
+          <Dialog.Content className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-5xl -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-xl bg-card shadow-xl ease-out focus:outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=closed]:duration-300 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=open]:duration-500">
+            <Dialog.Close
+              className="absolute top-3 right-3 z-10 grid size-9 place-items-center rounded-full bg-bordo-oscuro/70 text-crema hover:bg-bordo-oscuro"
+              aria-label="Cerrar"
+            >
+              <X className="size-5" />
+            </Dialog.Close>
+            {formatoAmpliado && (
+              <img
+                src={fotoOptimizada(formatoAmpliado.fotoUrl, 1800)}
+                alt={`Salón armado en formato ${formatoAmpliado.nombre}`}
+                // Si la foto ya estaba en caché, onLoad puede no llegar a dispararse: se mira también al montar.
+                ref={(img) => {
+                  if (img?.complete && img.naturalWidth > 0) setFotoAmpliadaLista(true);
+                }}
+                onLoad={() => setFotoAmpliadaLista(true)}
+                className={cn(
+                  'max-h-[80vh] w-full object-contain transition-opacity duration-700',
+                  fotoAmpliadaLista ? 'opacity-100' : 'opacity-0',
+                )}
+              />
+            )}
+            <Dialog.Title className="p-4 text-center font-serif text-xl font-semibold text-bordo">
+              {formatoAmpliado?.nombre}
+            </Dialog.Title>
+            <Dialog.Description className="sr-only">
+              Foto de un salón armado en este formato.
+            </Dialog.Description>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
       <VentanaLegal documento={documentoLegal} onCambiarDocumento={setDocumentoLegal} />
     </main>
   );

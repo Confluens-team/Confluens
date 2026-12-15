@@ -139,48 +139,54 @@
   --sidebar-ring: #8a3a2f;
 }
 
-/* Prueba de modo oscuro del panel interno: la misma paleta del tarifario, de noche. El fondo es
-   un marrón casi negro en vez de gris, el bordó pasa a un rosado claro para que se lea como texto y
-   el crema se invierte, porque se usa como texto sobre bordó y como fondo claro. Los estados
-   cambian el -fondo claro por un tinte oscuro y el -texto oscuro por uno claro. Va dentro de
+/* Modo oscuro del panel interno: bajo el agua. Si el modo claro es la paleta de Los Abuelos sobre el
+   mar, el oscuro es la inmersión: fondo abisal (#031722), superficies que se aclaran como el agua
+   cerca de la luz (barra #072233, tarjetas #0a2c3d, menús #0f3a50, hover #144a63), texto en blanco
+   espuma (#e4f3f2), aqua (#6fd3e4) para la navegación, los enlaces y el foco, verde azulado
+   (#0f6f86) para los botones y las selecciones, y el dorado de siempre (#c9a876) para los
+   títulos, los rótulos y los nombres, como un tesoro hundido. Los tokens históricos se reasignan:
+   `bordo` es el aqua (texto y bordes de acción) y `crema` el fondo abisal que se escribe sobre
+   rellenos claros. Los estados cambian el -fondo claro por un tinte oscuro y el -texto oscuro por
+   uno claro. Contraste (WCAG 1.4.3): texto principal 8.4:1 y secundario 5.1:1 como mínimo; aqua
+   8.4:1 y dorado 6.5:1 sobre las tarjetas; texto blanco sobre el verde azulado 5.8:1. Va dentro de
    `@media screen` para que la impresión y el PDF no hereden la paleta oscura. */
 @media screen {
   .dark {
-    --background: #1a1311;
-    --foreground: #efe6dc;
-    --card: #241a17;
-    --card-foreground: #efe6dc;
-    --popover: #241a17;
-    --popover-foreground: #efe6dc;
-    --primary: #d98b80;
-    --primary-foreground: #1a1311;
-    --secondary: #33251f;
-    --secondary-foreground: #efe6dc;
-    --muted: #2d211d;
-    --muted-foreground: #b3a397;
-    --accent: #3a2a23;
-    --accent-foreground: #efe6dc;
+    --background: #031722;
+    --foreground: #e4f3f2;
+    --card: #0a2c3d;
+    --card-foreground: #e4f3f2;
+    --popover: #0f3a50;
+    --popover-foreground: #e4f3f2;
+    --primary: #0f6f86;
+    --primary-foreground: #ffffff;
+    --secondary: #0f3a50;
+    --secondary-foreground: #e4f3f2;
+    --muted: #0c3245;
+    --muted-foreground: #9bc3ce;
+    --accent: #144a63;
+    --accent-foreground: #e4f3f2;
     --destructive: oklch(0.704 0.191 22.216);
-    --border: #3d2d27;
-    --input: #4a3830;
-    --ring: #d98b80;
-    --chart-1: #d98b80;
-    --chart-2: #c2a071;
-    --chart-3: #a8574b;
-    --chart-4: #5b4a40;
-    --chart-5: #efe6dc;
-    --sidebar: #241a17;
-    --sidebar-foreground: #efe6dc;
-    --sidebar-primary: #d98b80;
-    --sidebar-primary-foreground: #1a1311;
-    --sidebar-accent: #3a2a23;
-    --sidebar-accent-foreground: #efe6dc;
-    --sidebar-border: #3d2d27;
-    --sidebar-ring: #d98b80;
+    --border: #1d5570;
+    --input: #286b8a;
+    --ring: #6fd3e4;
+    --chart-1: #6fd3e4;
+    --chart-2: #c9a876;
+    --chart-3: #2aa7b8;
+    --chart-4: #1d5570;
+    --chart-5: #e4f3f2;
+    --sidebar: #0a2c3d;
+    --sidebar-foreground: #e4f3f2;
+    --sidebar-primary: #0f6f86;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #144a63;
+    --sidebar-accent-foreground: #e4f3f2;
+    --sidebar-border: #1d5570;
+    --sidebar-ring: #6fd3e4;
 
-    --color-bordo: #d98b80;
-    --color-crema: #1a1311;
-    --color-papel: #241a17;
+    --color-bordo: #6fd3e4;
+    --color-crema: #031722;
+    --color-papel: #072233;
     --color-dorado-texto: #c9a876;
 
     --color-estado-consulta-fondo: #3a2e1c;
@@ -364,5 +370,31 @@
      comanda de cocina. Sin esto cada navegador elige el suyo. */
   @page {
     margin: 14mm;
+  }
+}
+
+/* Modo oscuro: lo que se pinta con `bg-bordo` (selecciones, chips, botones del calendario) lleva el
+   verde azulado de los botones, y el aqua queda para texto y bordes. El botón de tipo enlace usa
+   `text-primary`, que de noche es ese verde azulado y no se lee sobre el fondo: pasa a aqua. Los
+   títulos van en dorado, igual que el título del calendario. */
+@media screen {
+  .dark .bg-bordo {
+    background-color: #0f6f86;
+    color: #ffffff;
+  }
+
+  .dark .calendario-agenda .fc .fc-button-primary:not(:disabled).fc-button-active,
+  .dark .calendario-agenda .fc .fc-button-primary:not(:disabled):active {
+    background-color: #0f6f86;
+    color: #ffffff;
+  }
+
+  .dark .text-primary {
+    color: #6fd3e4;
+  }
+
+  .dark :is(h1, h2, h3, h4).text-bordo,
+  .dark .calendario-agenda .fc .fc-toolbar-title {
+    color: var(--color-dorado-texto);
   }
 }

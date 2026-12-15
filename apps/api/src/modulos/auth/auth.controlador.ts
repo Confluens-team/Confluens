@@ -26,7 +26,7 @@ export async function login(req: Request, res: Response): Promise<void> {
   const { sesion, token } = await iniciarSesion(req.body);
   // El token viaja SOLO en la cookie httpOnly, nunca en el body: si fuera parte
   // de la respuesta JSON, cualquier script en la página (XSS) podría leerlo.
-  res.cookie(NOMBRE_COOKIE_SESION, token, opcionesCookieSesion());
+  res.cookie(NOMBRE_COOKIE_SESION, token, opcionesCookieSesion(sesion.rol));
   const cuerpo: RespuestaExito<Sesion> = { data: sesion };
   res.json(cuerpo);
 }
@@ -47,7 +47,7 @@ export function yo(req: Request, res: Response): void {
 // Mismo manejo de cookie que login: el cliente queda con la sesión iniciada al registrarse.
 export async function registro(req: Request, res: Response): Promise<void> {
   const { sesion, token } = await registrarCliente(req.body);
-  res.cookie(NOMBRE_COOKIE_SESION, token, opcionesCookieSesion());
+  res.cookie(NOMBRE_COOKIE_SESION, token, opcionesCookieSesion(sesion.rol));
   const cuerpo: RespuestaExito<Sesion> = { data: sesion };
   res.status(201).json(cuerpo);
 }
@@ -74,14 +74,14 @@ export function olvidoContrasena(req: Request, res: Response): void {
 // la versión de sesión nueva: es la única sesión que queda abierta.
 export async function cambiarContrasena(req: Request, res: Response): Promise<void> {
   const { sesion, token } = await cambiarMiContrasena(req.usuario!.id, req.body);
-  res.cookie(NOMBRE_COOKIE_SESION, token, opcionesCookieSesion());
+  res.cookie(NOMBRE_COOKIE_SESION, token, opcionesCookieSesion(sesion.rol));
   const cuerpo: RespuestaExito<Sesion> = { data: sesion };
   res.json(cuerpo);
 }
 
 export async function restablecer(req: Request, res: Response): Promise<void> {
   const { sesion, token } = await restablecerContrasena(req.body);
-  res.cookie(NOMBRE_COOKIE_SESION, token, opcionesCookieSesion());
+  res.cookie(NOMBRE_COOKIE_SESION, token, opcionesCookieSesion(sesion.rol));
   const cuerpo: RespuestaExito<Sesion> = { data: sesion };
   res.json(cuerpo);
 }

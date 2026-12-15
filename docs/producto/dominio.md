@@ -612,7 +612,7 @@ acceden a todo el sistema.
 - **Estado de conexión** (PO, 14/11/2026): el listado muestra una luz por usuario. **En línea**
   (verde) si hizo algo en los últimos 5 minutos, **Ausente** (amarillo) si la sesión sigue abierta
   pero hace más que eso que no hace nada, y **Sin sesión** (gris) si cerró sesión, está dado de baja,
-  nunca entró o pasó el tiempo de la sesión (2 horas sin actividad). No hay una conexión permanente
+  nunca entró o pasó el tiempo de la sesión (8 horas sin actividad para el personal; los clientes, 2 horas). No hay una conexión permanente
   (la sesión es una cookie): «conectado» se deduce de la última actividad, así que quien tiene el
   panel abierto sin tocar nada pasa a Ausente a los 5 minutos. Lo ven solo el GG y el ADM, porque
   Personal es de ellos, y se actualiza solo cada 30 segundos mientras la pantalla está a la vista.
