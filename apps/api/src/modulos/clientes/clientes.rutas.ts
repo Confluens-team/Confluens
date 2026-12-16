@@ -1,4 +1,5 @@
 import {
+  esquemaAltaClientePorPersonal,
   esquemaAsignarEtiqueta,
   esquemaClienteConResumen,
   esquemaFiltrosClientes,
@@ -16,6 +17,7 @@ import { autorizar, ROLES_PERSONAL } from '../../middlewares/autorizar.js';
 import { validar } from '../../middlewares/validar.js';
 import {
   asignarEtiqueta,
+  crear,
   eliminarCuentaPractica,
   historial,
   listar,
@@ -44,6 +46,28 @@ registroOpenApi.registerPath({
     400: { description: 'La búsqueda supera los 100 caracteres' },
     401: { description: 'Sin sesión' },
     403: { description: 'La sesión no es del personal' },
+  },
+});
+
+registroOpenApi.registerPath({
+  method: 'post',
+  path: '/clientes',
+  tags: ['Clientes'],
+  summary:
+    'Da de alta un cliente sin cuenta: nombre (o razón social), apellido opcional, celular y ' +
+    'correo. Si el cliente se registra después con ese correo, su cuenta se vincula a esta ficha',
+  request: {
+    body: { content: { 'application/json': { schema: esquemaAltaClientePorPersonal } } },
+  },
+  responses: {
+    201: {
+      description: 'El cliente creado',
+      content: { 'application/json': { schema: z.object({ data: esquemaClienteConResumen }) } },
+    },
+    400: { description: 'Falta un dato o es inválido; el detalle indica el campo' },
+    401: { description: 'Sin sesión' },
+    403: { description: 'La sesión no es del personal' },
+    409: { description: 'Ya hay un cliente con ese correo' },
   },
 });
 
@@ -160,6 +184,13 @@ rutasClientes.get(
   autorizar(...ROLES_PERSONAL),
   validar({ query: esquemaFiltrosClientes }),
   asincrono(listar),
+);
+rutasClientes.post(
+  '/',
+  autenticar,
+  autorizar(...ROLES_PERSONAL),
+  validar({ body: esquemaAltaClientePorPersonal }),
+  asincrono(crear),
 );
 rutasClientes.get(
   '/:id',

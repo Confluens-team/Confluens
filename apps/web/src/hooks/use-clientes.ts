@@ -1,4 +1,5 @@
 import type {
+  AltaClientePorPersonal,
   AsignarEtiqueta,
   ClienteConResumen,
   FiltrosClientes,
@@ -86,6 +87,27 @@ export function useAsignarEtiqueta() {
       void queryClient.invalidateQueries({ queryKey: ['clientes'] });
       void queryClient.invalidateQueries({ queryKey: ['presupuestos'] });
       void queryClient.invalidateQueries({ queryKey: ['eventos'] });
+    },
+  });
+}
+
+/**
+ * Alta de un cliente desde Clientes (sin cuenta). Se ve en el listado y entre los resultados del
+ * buscador de la consulta manual, que cuelgan de ['clientes'].
+ */
+export function useCrearCliente() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (datos: AltaClientePorPersonal) => {
+      const respuesta = await apiFetch<RespuestaExito<ClienteConResumen>>('/clientes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(datos),
+      });
+      return respuesta.data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['clientes'] });
     },
   });
 }

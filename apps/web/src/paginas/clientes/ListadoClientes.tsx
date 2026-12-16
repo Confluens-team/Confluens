@@ -1,7 +1,8 @@
-import { Mail, Phone, Search } from 'lucide-react';
+import { Mail, Phone, Plus, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { Cargando } from '@/components/PantallaDeCarga';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useClientes } from '@/hooks/use-clientes';
 import { useEtiquetas } from '@/hooks/use-etiquetas';
@@ -9,6 +10,7 @@ import { formatearFecha, nombreCompleto } from '@/lib/formato';
 
 import { EditorEtiqueta, ID_LISTA_ETIQUETAS } from './EditorEtiqueta';
 import { FichaCliente } from './FichaCliente';
+import { NuevoCliente } from './NuevoCliente';
 
 // Clientes del panel (HU-16): la ficha comercial, si tiene cuenta en el canal público, cuántos
 // eventos y solicitudes lleva y su etiqueta interna, en orden alfabético por apellido y nombre.
@@ -18,6 +20,8 @@ export function ListadoClientes({ reinicio }: { reinicio?: string }) {
   const [texto, setTexto] = useState('');
   const [busqueda, setBusqueda] = useState('');
   const [abierto, setAbierto] = useState<number | null>(null);
+  const [creando, setCreando] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
 
   // Tocar la pestaña activa (o el logo) estando adentro de un detalle vuelve al listado: el panel manda
   // una señal nueva en cada navegación y acá se cierra lo que estaba abierto. Se compara en el render
@@ -53,16 +57,45 @@ export function ListadoClientes({ reinicio }: { reinicio?: string }) {
 
   return (
     <div className="space-y-4">
-      <div className="relative max-w-sm">
-        <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          placeholder="Buscar por nombre, email, teléfono o etiqueta"
-          aria-label="Buscar clientes"
-          value={texto}
-          onChange={(e) => setTexto(e.target.value)}
-          className="h-10 bg-card pl-9"
-        />
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative w-full max-w-sm">
+          <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            placeholder="Buscar por nombre, email, teléfono o etiqueta"
+            aria-label="Buscar clientes"
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+            className="h-10 bg-card pl-9"
+          />
+        </div>
+        <Button
+          className="ml-auto"
+          onClick={() => {
+            setAviso(null);
+            setCreando(true);
+          }}
+        >
+          <Plus /> Nuevo cliente
+        </Button>
       </div>
+
+      {aviso && (
+        <p
+          role="status"
+          className="rounded-md bg-emerald-100 px-3 py-2 text-sm text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100"
+        >
+          {aviso}
+        </p>
+      )}
+      {creando && (
+        <NuevoCliente
+          onCancelar={() => setCreando(false)}
+          onCreado={(cliente) => {
+            setCreando(false);
+            setAviso(`Se creó el cliente ${nombreCompleto(cliente)}.`);
+          }}
+        />
+      )}
 
       {clientes.isLoading && <Cargando texto="Cargando clientes…" />}
       {clientes.isError && (

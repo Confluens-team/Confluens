@@ -14,6 +14,8 @@ vi.mock('./clientes.repositorio.js', () => ({
   existeCliente: vi.fn(),
   existeEtiqueta: vi.fn(),
   asignarEtiqueta: vi.fn(),
+  existeClienteConCorreo: vi.fn(),
+  crearCliente: vi.fn(),
   existeOtroClienteConCorreo: vi.fn(),
   modificarDatos: vi.fn(),
   eliminarCuentaDePractica: vi.fn(),
@@ -27,6 +29,8 @@ const {
   existeCliente,
   existeEtiqueta,
   asignarEtiqueta,
+  existeClienteConCorreo,
+  crearCliente,
   existeOtroClienteConCorreo,
   modificarDatos,
   eliminarCuentaDePractica,
@@ -38,6 +42,8 @@ const contarEventosPorEstadoMock = vi.mocked(contarEventosPorEstado);
 const existeClienteMock = vi.mocked(existeCliente);
 const existeEtiquetaMock = vi.mocked(existeEtiqueta);
 const asignarEtiquetaMock = vi.mocked(asignarEtiqueta);
+const existeClienteConCorreoMock = vi.mocked(existeClienteConCorreo);
+const crearClienteMock = vi.mocked(crearCliente);
 const existeOtroClienteConCorreoMock = vi.mocked(existeOtroClienteConCorreo);
 const modificarDatosMock = vi.mocked(modificarDatos);
 const eliminarCuentaDePracticaMock = vi.mocked(eliminarCuentaDePractica);
@@ -526,6 +532,107 @@ describe('PATCH /api/clientes/:id/etiqueta', () => {
     expect(respuesta.status).toBe(403);
     expect(respuesta.body.error.code).toBe('FORBIDDEN');
     expect(asignarEtiquetaMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /api/clientes', () => {
+  const app = crearApp();
+
+  const fila = (cambios: Record<string, unknown> = {}) => ({
+    id: 5,
+    nombre: 'Ana',
+    apellido: 'Pérez',
+    telefono: '+5493516123456',
+    correo: 'ana@empresa.com',
+    celularVerificadoEn: null,
+    activo: true,
+    usuarioId: null,
+    etiquetaId: null,
+    etiqueta: null,
+    creadoEn: FECHA,
+    actualizadoEn: FECHA,
+    _count: { eventos: 0, solicitudes: 0 },
+    ...cambios,
+  });
+
+  const cuerpo = {
+    nombre: 'Ana',
+    apellido: 'Pérez',
+    telefono: '351 6123456',
+    correo: '  Ana@Empresa.COM ',
+  };
+  const crear = (datos: object, rol: Parameters<typeof cookieDe>[0] = 'GERENTE_GENERAL') =>
+    request(app)
+      .post('/api/clientes')
+      .set('Cookie', [cookieDe(rol)])
+      .send(datos);
+
+  beforeEach(() => {
+    existeClienteConCorreoMock.mockReset();
+    crearClienteMock.mockReset();
+    existeClienteConCorreoMock.mockResolvedValue(false);
+    crearClienteMock.mockResolvedValue(fila() as never);
+  });
+
+  it('crea el cliente sin cuenta, con el celular en E.164 y el correo en minúsculas, y responde 201', async () => {
+    const respuesta = await crear(cuerpo);
+
+    expect(respuesta.status).toBe(201);
+    expect(existeClienteConCorreoMock).toHaveBeenCalledWith('ana@empresa.com');
+    expect(crearClienteMock).toHaveBeenCalledWith({
+      nombre: 'Ana',
+      apellido: 'Pérez',
+      telefono: '+5493516123456',
+      correo: 'ana@empresa.com',
+    });
+    expect(respuesta.body.data).toMatchObject({
+      id: 5,
+      usuarioId: null,
+      cantidadEventos: 0,
+      cantidadSolicitudes: 0,
+    });
+    expect(respuesta.body.data).not.toHaveProperty('_count');
+  });
+
+  it('el apellido es opcional: una razón social se crea sin él', async () => {
+    const respuesta = await crear({ ...cuerpo, nombre: 'Acme SRL', apellido: '' });
+
+    expect(respuesta.status).toBe(201);
+    expect(crearClienteMock).toHaveBeenCalledWith(
+      expect.objectContaining({ nombre: 'Acme SRL', apellido: undefined }),
+    );
+  });
+
+  it('un correo que ya tiene otro cliente responde 409 CONFLICT y no crea nada', async () => {
+    existeClienteConCorreoMock.mockResolvedValue(true);
+
+    const respuesta = await crear(cuerpo);
+
+    expect(respuesta.status).toBe(409);
+    expect(respuesta.body.error.code).toBe('CONFLICT');
+    expect(crearClienteMock).not.toHaveBeenCalled();
+  });
+
+  it('con un dato inválido responde 400 VALIDATION_ERROR indicando el campo y no crea nada', async () => {
+    const respuesta = await crear({
+      ...cuerpo,
+      nombre: '',
+      telefono: '123',
+      correo: 'no-es-correo',
+    });
+
+    expect(respuesta.status).toBe(400);
+    expect(respuesta.body.error.code).toBe('VALIDATION_ERROR');
+    expect(respuesta.body.error.details.map((d: { campo: string }) => d.campo)).toEqual(
+      expect.arrayContaining(['nombre', 'telefono', 'correo']),
+    );
+    expect(crearClienteMock).not.toHaveBeenCalled();
+  });
+
+  it('sin sesión responde 401 y con sesión de cliente 403', async () => {
+    expect((await request(app).post('/api/clientes').send(cuerpo)).status).toBe(401);
+    expect((await crear(cuerpo, 'CLIENTE')).status).toBe(403);
+    expect(crearClienteMock).not.toHaveBeenCalled();
   });
 });
 

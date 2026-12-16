@@ -29,7 +29,7 @@ type Campos = {
   correo: string;
 };
 
-function Campo({
+export function Campo({
   id,
   etiqueta,
   error,
