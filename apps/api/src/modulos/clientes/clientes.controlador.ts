@@ -1,4 +1,5 @@
 import type {
+  AltaClientePorPersonal,
   AsignarEtiqueta,
   ClienteConResumen,
   FiltrosClientes,
@@ -11,6 +12,7 @@ import type { Request, Response } from 'express';
 
 import {
   asignarEtiquetaACliente,
+  crearClienteDelPersonal,
   eliminarCuentaDePractica,
   listarClientes,
   modificarCliente,
@@ -54,6 +56,15 @@ export async function asignarEtiqueta(req: Request, res: Response): Promise<void
     data: cliente as unknown as ClienteConResumen,
   };
   res.status(200).json(cuerpo);
+}
+
+// req.body ya validado por validar({ body: esquemaAltaClientePorPersonal }) en clientes.rutas.ts.
+export async function crear(req: Request, res: Response): Promise<void> {
+  const cliente = await crearClienteDelPersonal(req.body as AltaClientePorPersonal);
+  const cuerpo: RespuestaExito<ClienteConResumen> = {
+    data: cliente as unknown as ClienteConResumen,
+  };
+  res.status(201).json(cuerpo);
 }
 
 // req.params y req.body ya validados por validar() en clientes.rutas.ts.

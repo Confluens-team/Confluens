@@ -1,4 +1,8 @@
-import type { FiltrosHistorialCliente, ModificarCliente } from '@confluens/shared';
+import type {
+  AltaClientePorPersonal,
+  FiltrosHistorialCliente,
+  ModificarCliente,
+} from '@confluens/shared';
 
 import { registrarAuditoria } from '../../lib/auditoria.js';
 import { prisma } from '../../lib/prisma.js';
@@ -120,6 +124,36 @@ export async function existeOtroClienteConCorreo(correo: string, excluirId: numb
   );
 }
 
+// Alta de un cliente desde Clientes: el mismo control de correo repetido que HU-17, sin excluir a nadie.
+export async function existeClienteConCorreo(correo: string) {
+  return (
+    (await prisma.cliente.count({ where: { correo: { equals: correo, mode: 'insensitive' } } })) > 0
+  );
+}
+
+// Alta de un cliente por el personal: nace sin cuenta (dominio.md, «Alta de clientes por el
+// personal»). Devuelve el mismo shape que el listado, para que la web lo muestre en su lugar.
+export async function crearCliente(datos: AltaClientePorPersonal) {
+  return prisma.$transaction(async (tx) => {
+    const cliente = await tx.cliente.create({
+      data: {
+        nombre: datos.nombre,
+        apellido: datos.apellido ?? null,
+        telefono: datos.telefono,
+        correo: datos.correo,
+      },
+      include: CON_RESUMEN,
+    });
+    await registrarAuditoria(tx, {
+      entidad: 'Cliente',
+      entidadId: cliente.id,
+      anterior: null,
+      nuevo: cliente,
+    });
+    return cliente;
+  });
+}
+
 // HU-17: actualiza solo los datos de contacto. Los eventos, presupuestos y pagos cuelgan del id de
 // la ficha, así que el historial no se toca. Devuelve el mismo shape que el listado.
 export async function modificarDatos(clienteId: number, datos: ModificarCliente) {
@@ -193,6 +227,8 @@ export type ClientesRepositorio = {
   existeCliente: typeof existeCliente;
   existeEtiqueta: typeof existeEtiqueta;
   asignarEtiqueta: typeof asignarEtiqueta;
+  existeClienteConCorreo: typeof existeClienteConCorreo;
+  crearCliente: typeof crearCliente;
   existeOtroClienteConCorreo: typeof existeOtroClienteConCorreo;
   modificarDatos: typeof modificarDatos;
   eliminarCuentaDePractica: typeof eliminarCuentaDePractica;
