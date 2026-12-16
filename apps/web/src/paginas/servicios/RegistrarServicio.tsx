@@ -307,6 +307,9 @@ function FormularioServicio({
 // backlog).
 export function RegistrarServicio() {
   const { data: servicios, isLoading, isError } = useServicios(true);
+  // Por defecto se ven también los dados de baja; destildar la casilla los oculta (filtro de la web).
+  const [verDadosDeBaja, setVerDadosDeBaja] = useState(true);
+  const visibles = verDadosDeBaja ? servicios : servicios?.filter((s) => s.activo);
   const [abierto, setAbierto] = useState(false);
   const [enEdicion, setEnEdicion] = useState<Servicio | null>(null);
   const cambiarEstado = useCambiarEstadoServicio();
@@ -359,7 +362,17 @@ export function RegistrarServicio() {
       </VentanaFormulario>
 
       <div className="space-y-2">
-        <h2 className="text-lg font-medium">Catálogo actual</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-medium">Catálogo actual</h2>
+          <div className="flex min-h-9 items-center gap-2">
+            <Checkbox
+              id="servicios-ver-dados-de-baja"
+              checked={verDadosDeBaja}
+              onCheckedChange={(marcado) => setVerDadosDeBaja(marcado === true)}
+            />
+            <Label htmlFor="servicios-ver-dados-de-baja">Visualizar Dados de Baja</Label>
+          </div>
+        </div>
         {isLoading && <Cargando texto="Cargando…" />}
         {isError && <p className="text-sm text-destructive">No se pudo cargar el catálogo.</p>}
         {cambiarEstado.isError && (
@@ -372,8 +385,11 @@ export function RegistrarServicio() {
         {servicios && servicios.length === 0 && (
           <p className="text-sm text-muted-foreground">Todavía no hay servicios registrados.</p>
         )}
+        {servicios && servicios.length > 0 && visibles?.length === 0 && (
+          <p className="text-sm text-muted-foreground">Todos los servicios están dados de baja.</p>
+        )}
         <ul className="divide-y rounded-lg border">
-          {servicios?.map((servicio) => (
+          {visibles?.map((servicio) => (
             <li
               key={servicio.id}
               className={cn(
