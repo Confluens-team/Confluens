@@ -1,4 +1,5 @@
 import type {
+  AltaClientePorPersonal,
   AsignarEtiqueta,
   FiltrosClientes,
   FiltrosHistorialCliente,
@@ -112,6 +113,23 @@ export async function asignarEtiquetaACliente(
     throw ErrorApi.noEncontrado('No existe la etiqueta');
   }
   return conResumen(await repo.asignarEtiqueta(clienteId, etiquetaId));
+}
+
+/**
+ * Alta de un cliente desde la pestaña Clientes (dominio.md, «Alta de clientes por el personal»):
+ * nace sin cuenta, con el celular en E.164 y el correo en minúsculas (lo normaliza el esquema). Si
+ * ya hay un cliente con ese correo, sin distinguir mayúsculas, no se crea otro: 409.
+ */
+export async function crearClienteDelPersonal(
+  datos: AltaClientePorPersonal,
+  repo: ClientesRepositorio = clientesRepositorioReal,
+) {
+  if (await repo.existeClienteConCorreo(datos.correo)) {
+    throw ErrorApi.conflicto(
+      `Ya hay un cliente con el correo ${datos.correo}: buscalo en el listado en vez de cargarlo de nuevo`,
+    );
+  }
+  return conResumen(await repo.crearCliente(datos));
 }
 
 /**

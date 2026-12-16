@@ -242,7 +242,9 @@ o lo da de alta el personal al **cargar a mano una consulta** que llegó por tel
 persona (Consultas → «Nueva consulta»). En ese formulario el personal primero busca al cliente
 (nombre, apellido, correo, teléfono o etiqueta) y lo elige; si no está, carga uno nuevo con nombre
 (o razón social), apellido opcional, celular y correo. Decisión de Franco, 09/11/2026, que
-reemplaza a la del 04/10/2026 («el personal no crea clientes»).
+reemplaza a la del 04/10/2026 («el personal no crea clientes»). También puede darlo de alta solo,
+sin consulta, desde Clientes → «Nuevo cliente» (pedido del PO, 16/12/2026): mismos datos y mismas
+reglas que los de abajo, salvo que ahí no se crea ninguna consulta.
 - El cliente nuevo nace **sin cuenta**, con el celular en E.164 y el correo en minúsculas, igual
   que en el registro.
 - Si ya hay un cliente con ese correo, sin distinguir mayúsculas, no se crea otro: hay que buscarlo
