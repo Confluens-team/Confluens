@@ -241,6 +241,7 @@ describe('decidirPrecios (Franco, 10/12/2026)', () => {
       buscarParaRecalcular: vi.fn().mockResolvedValue(presupuesto),
       obtenerTramosIncremento: vi.fn().mockResolvedValue(TRAMOS),
       crearEnTransaccion: vi.fn((fn: (tx: unknown) => unknown) => fn('tx')),
+      bloquearEvento: vi.fn().mockResolvedValue({ estado: 'EnConsulta' }),
       reemplazarLineas: vi.fn(),
       actualizarPresupuesto: vi.fn(),
       // obtenerConsulta, al final: lo que devuelve no es lo que se prueba acá.
