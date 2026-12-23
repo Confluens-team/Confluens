@@ -36,3 +36,15 @@ export function calcularBaseDeCobro(presupuesto: PresupuestoDeBase): Prisma.Deci
 export function alcanza(pagado: Prisma.Decimal, base: Prisma.Decimal, porcentaje: number): boolean {
   return pagado.times(CIEN).greaterThanOrEqualTo(base.times(porcentaje));
 }
+
+/**
+ * HU-52: lo pagado de más que queda apartado. No baja cuando el total vuelve a subir, así lo que se
+ * agregue después se paga completo; solo lo reduce la anulación de un pago.
+ */
+export function calcularExcedente(
+  pagado: Prisma.Decimal,
+  apartado: Prisma.Decimal | null | undefined,
+  base: Prisma.Decimal,
+): Prisma.Decimal {
+  return Prisma.Decimal.max(apartado ?? 0, pagado.minus(base), 0);
+}

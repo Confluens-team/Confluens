@@ -10,6 +10,7 @@ import { Prisma } from '../../generated/prisma/client.js';
 import {
   alcanza,
   calcularBaseDeCobro,
+  calcularExcedente,
   PORCENTAJE_TOTAL,
   type PresupuestoDeBase,
 } from '../../lib/base-de-cobro.js';
@@ -38,25 +39,29 @@ function armarSaldo(
   pagado: Prisma.Decimal,
   incluyeIva: boolean,
   senaRegistrada: boolean,
+  apartado: Prisma.Decimal | null | undefined,
 ) {
+  // HU-52: el excedente no cuenta para la seña ni para el saldo, que así nunca queda negativo.
+  const excedente = calcularExcedente(pagado, apartado, base);
+  const aplicado = pagado.minus(excedente);
   return {
     baseDeCobro: base.toFixed(2),
     incluyeIva,
     pagado: pagado.toFixed(2),
-    // Puede ser negativo: es el saldo a favor del cliente (decisión del PO, 16/10/2026).
-    saldo: base.minus(pagado).toFixed(2),
+    excedente: excedente.toFixed(2),
+    saldo: base.minus(aplicado).toFixed(2),
     // Único valor de presentación del conjunto, así que acá sí se pasa a number.
     porcentajeAbonado: base.isZero()
       ? 0
-      : Number(pagado.times(CIEN).dividedBy(base).toDecimalPlaces(2)),
+      : Number(aplicado.times(CIEN).dividedBy(base).toDecimalPlaces(2)),
     // Para arriba al centavo: con IVA el 20% casi nunca es exacto y nadie entrega medio centavo.
     montoSena: base
       .times(PORCENTAJE_SENA)
       .dividedBy(CIEN)
       .toDecimalPlaces(2, Prisma.Decimal.ROUND_UP)
       .toFixed(2),
-    senaAlcanzada: senaRegistrada || (!base.isZero() && alcanza(pagado, base, PORCENTAJE_SENA)),
-    cubreSena: !base.isZero() && alcanza(pagado, base, PORCENTAJE_SENA),
+    senaAlcanzada: senaRegistrada || (!base.isZero() && alcanza(aplicado, base, PORCENTAJE_SENA)),
+    cubreSena: !base.isZero() && alcanza(aplicado, base, PORCENTAJE_SENA),
   };
 }
 
@@ -122,16 +127,20 @@ export async function registrarPago(
       // momento de escribir, no uno leído antes.
       const pagadoAntes = (await repo.sumarPagos(eventoId, tx)) ?? new Prisma.Decimal(0);
       const pagado = new Prisma.Decimal(pagadoAntes).plus(monto);
+      // HU-52: lo apartado como excedente no paga nada de lo nuevo.
+      const excedente = calcularExcedente(new Prisma.Decimal(pagadoAntes), evento.excedente, base);
+      const aplicado = pagado.minus(excedente);
 
       // Decisión del PO: no se acepta plata de más. No existe el saldo a favor en el sistema.
-      if (pagado.greaterThan(base)) {
+      if (aplicado.greaterThan(base)) {
+        const saldo = base.minus(aplicado.minus(monto));
         throw ErrorApi.reglaNegocio(
-          `El importe supera el total a pagar: quedan $${base.minus(pagadoAntes).toFixed(2)} de saldo`,
+          `El importe supera el total a pagar: quedan $${saldo.toFixed(2)} de saldo`,
         );
       }
 
       const reservaElSalon =
-        evento.estado === 'EnConsulta' && alcanza(pagado, base, PORCENTAJE_SENA);
+        evento.estado === 'EnConsulta' && alcanza(aplicado, base, PORCENTAJE_SENA);
 
       // Sin franja horaria cargada no hay con qué evaluar RN-12, así que no se puede reservar. Se
       // rechaza el pago en vez de aceptarlo sin reservar (el cliente pagó y el salón quedaría
@@ -217,7 +226,7 @@ export async function registrarPago(
         );
         estadoEvento = reservado.estado;
       }
-      if (alcanza(pagado, base, PORCENTAJE_TOTAL)) {
+      if (alcanza(aplicado, base, PORCENTAJE_TOTAL)) {
         const cobrado = await repo.marcarCobrado(eventoId, tx);
         estadoEvento = cobrado.estado;
       }
@@ -229,6 +238,7 @@ export async function registrarPago(
           pagado,
           presupuesto.requiereFactura,
           evento.senaRegistradaEn !== null || reservaElSalon,
+          excedente,
         ),
         estadoEvento,
         reservoElSalon: reservaElSalon,
@@ -333,6 +343,7 @@ export async function obtenerCuenta(
       pagado,
       presupuesto?.requiereFactura ?? false,
       evento.senaRegistradaEn !== null,
+      evento.excedente,
     ),
   };
 }
@@ -382,8 +393,14 @@ export async function anularPago(
 
     const pagado = new Prisma.Decimal((await repo.sumarPagos(eventoId, tx)) ?? 0);
 
+    // HU-52: anular saca plata primero del excedente, para poder pasarla a otro evento.
+    const apartado = evento.excedente?.greaterThan(0)
+      ? await repo.reducirExcedente(eventoId, pago.monto, tx)
+      : evento.excedente;
+    const aplicado = pagado.minus(calcularExcedente(pagado, apartado, base));
+
     let estadoEvento = evento.estado;
-    if (estadoEvento === 'Cobrado' && !alcanza(pagado, base, PORCENTAJE_TOTAL)) {
+    if (estadoEvento === 'Cobrado' && !alcanza(aplicado, base, PORCENTAJE_TOTAL)) {
       estadoEvento = (await repo.volverAReservado(eventoId, tx)).estado;
     }
 
@@ -394,6 +411,7 @@ export async function anularPago(
         pagado,
         presupuesto?.requiereFactura ?? false,
         evento.senaRegistradaEn !== null,
+        apartado,
       ),
       estadoEvento,
     };

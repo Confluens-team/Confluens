@@ -40,7 +40,12 @@ import {
 import { Prisma } from '../../generated/prisma/client.js';
 import { armadoDe } from '../../lib/armado.js';
 import { avisoDeChoques, textoDelDia } from '../../lib/aviso-de-choques.js';
-import { alcanza, calcularBaseDeCobro, PORCENTAJE_TOTAL } from '../../lib/base-de-cobro.js';
+import {
+  alcanza,
+  calcularBaseDeCobro,
+  calcularExcedente,
+  PORCENTAJE_TOTAL,
+} from '../../lib/base-de-cobro.js';
 import { correspondenciaDeDias } from '../../lib/correspondencia-de-dias.js';
 import { type Correo, enviarCorreo } from '../../lib/correo.js';
 import { ErrorApi } from '../../lib/errores.js';
@@ -1341,10 +1346,14 @@ export async function modificarPresupuesto(
       // Dentro de la transacción, como en los pagos: el acumulado con el que se decide el estado
       // tiene que ser el del momento de escribir.
       let estadoEvento: Prisma.EventoUpdateInput['estado'];
+      let excedente: Prisma.Decimal | undefined;
       if (confirmado) {
         const pagado = (await repo.sumarPagos(presupuesto.eventoId, tx)) ?? new Prisma.Decimal(0);
         const base = calcularBaseDeCobro({ ...presupuesto, total: new Prisma.Decimal(total) });
-        estadoEvento = alcanza(new Prisma.Decimal(pagado), base, PORCENTAJE_TOTAL)
+        const apartado = new Prisma.Decimal(presupuesto.evento.excedente ?? 0);
+        const nuevo = calcularExcedente(new Prisma.Decimal(pagado), apartado, base);
+        if (nuevo.greaterThan(apartado)) excedente = nuevo;
+        estadoEvento = alcanza(new Prisma.Decimal(pagado).minus(nuevo), base, PORCENTAJE_TOTAL)
           ? 'Cobrado'
           : 'Reservado';
       }
@@ -1364,6 +1373,7 @@ export async function modificarPresupuesto(
           horaFinEstimada: datos.horaFinEstimada,
           ...horario,
           ...(estadoEvento && { estado: estadoEvento }),
+          ...(excedente && { excedente }),
         },
         tx,
       );
@@ -1523,9 +1533,10 @@ async function guardarEventoReservadoPorDias(
       // tiene que ser el del momento de escribir.
       const pagado = (await repo.sumarPagos(eventoId, tx)) ?? new Prisma.Decimal(0);
       const base = calcularBaseDeCobro({ ...presupuesto, total: new Prisma.Decimal(total) });
-      const estadoEvento = alcanza(new Prisma.Decimal(pagado), base, PORCENTAJE_TOTAL)
-        ? 'Cobrado'
-        : 'Reservado';
+      const apartado = new Prisma.Decimal(presupuesto.evento.excedente ?? 0);
+      const excedente = calcularExcedente(new Prisma.Decimal(pagado), apartado, base);
+      const aplicado = new Prisma.Decimal(pagado).minus(excedente);
+      const estadoEvento = alcanza(aplicado, base, PORCENTAJE_TOTAL) ? 'Cobrado' : 'Reservado';
 
       await repo.reemplazarDiasYLineas(
         id,
@@ -1551,6 +1562,7 @@ async function guardarEventoReservadoPorDias(
           horaInicioEstimada: pedido.horaInicioEstimada,
           horaFinEstimada: pedido.horaFinEstimada,
           estado: estadoEvento,
+          ...(excedente.greaterThan(apartado) && { excedente }),
         },
         tx,
       );

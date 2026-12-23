@@ -441,12 +441,12 @@ el saldo se rechaza: un pago nunca genera saldo a favor.
 debajo de lo pagado (quitar un servicio, bajar la cantidad de personas, quitar un salón), el sistema
 **pide confirmación** antes de guardar. La diferencia queda como **excedente**: un evento `Cobrado`
 sigue `Cobrado` y su cuenta muestra «Excedente» con un signo de aviso. **Lo que se agregue después se
-paga completo**, sin descontarse del excedente.
+paga completo**, sin descontarse del excedente. El excedente se guarda en `Evento.excedente`: no baja
+cuando el total vuelve a subir y solo lo reduce la anulación de un pago, por el monto anulado.
 
 El sistema no devuelve ni compensa nada por su cuenta. Es un caso muy poco frecuente que la empresa
 arregla de forma personalizada, por lo general pasándolo como servicios de un evento futuro del mismo
-cliente (ver «Pasar un pago a otro evento»). Decisión del 23/12/2026. **Pendiente (HU-52):** el cobro
-completo de lo agregado después. Hasta entonces se descuenta del excedente.
+cliente (ver «Pasar un pago a otro evento»). Decisión del 23/12/2026.
 
 **Pasar un pago a otro evento.** Caso poco frecuente: el cliente pagó un servicio que no usó y se
 lo pasa a otro evento **suyo**. Se hace a mano: se **anula** el pago en el evento original (HU-35

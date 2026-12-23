@@ -264,6 +264,9 @@ model Evento {
   // Instante en que el acumulado de pagos cruzó el 20% de la base de cobro y el salón quedó
   // reservado (HU-13). Lo escribe el módulo de pagos, no una acción manual.
   senaRegistradaEn          DateTime?
+  // HU-52: lo pagado de más que quedó apartado cuando el total bajó. No cuenta como pago de lo que se
+  // agregue después; baja si se anula un pago. Informativo: el sistema no cobra ni devuelve plata.
+  excedente                 Decimal           @default(0) @db.Decimal(12, 2)
   modalidadSalonRestaurante Boolean           @default(false) // opción interna, no visible al cliente
   // Los salones que ocupa el evento, cada uno con su distribución: varios a la vez, en el mismo
   // horario (ADR 0011). Un evento Reservado o Cobrado tiene al menos uno (constraint trigger

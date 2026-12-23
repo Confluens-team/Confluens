@@ -40,6 +40,7 @@ const NOMBRES_DE_CAMPO: Record<string, string> = {
   clienteId: 'Cliente',
   contrasena: 'Contraseña',
   correo: 'Correo',
+  excedente: 'Excedente',
   cuentaDePractica: 'Cuenta de práctica', // TEMPORAL (presentación de la tesis)
   descripcion: 'Descripción',
   email: 'Correo',

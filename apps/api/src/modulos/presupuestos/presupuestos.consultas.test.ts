@@ -112,6 +112,7 @@ function consulta(datos: Record<string, unknown> = {}, evento: Record<string, un
       estado: 'EnConsulta',
       senaVenceEn: null,
       senaRegistradaEn: null,
+      excedente: new Prisma.Decimal(0),
       tipo: 'Corporativo' as 'Social' | 'Corporativo',
       tipoSocial: null,
       tipoSocialDetalle: null as string | null,
@@ -1008,7 +1009,20 @@ describe('PATCH /api/presupuestos/:id sobre un evento confirmado (RN-09)', () =>
     });
   });
 
-  it('si lo pagado cubre el total nuevo, el evento pasa a Cobrado aunque el saldo quede negativo', async () => {
+  it('si el total queda por debajo de lo pagado, aparta la diferencia como excedente (HU-52)', async () => {
+    sumarPagosMock.mockResolvedValue(D('300000'));
+
+    await request(app).patch('/api/presupuestos/31').set('Cookie', [cookieRE]).send(bodyBase);
+
+    const { total } = datosDelPresupuesto() as { total: string };
+    const base = D(total).times('1.21').toDecimalPlaces(2);
+    const { excedente } = datosDelEvento() as { excedente: Prisma.Decimal };
+    expect([D('300000').minus(base).toFixed(2), D('300000').minus(total).toFixed(2)]).toContain(
+      excedente.toFixed(2),
+    );
+  });
+
+  it('si lo pagado cubre el total nuevo, el evento pasa a Cobrado', async () => {
     sumarPagosMock.mockResolvedValue(D('300000'));
 
     const respuesta = await request(app)

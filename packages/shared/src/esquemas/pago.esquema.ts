@@ -93,9 +93,8 @@ export type CrearPago = z.infer<typeof esquemaCrearPago>;
  * (sin IVA, RN-05) si no lo tiene. Es la resolución de S-08 para RN-01: el 20% de la seña se
  * calcula sobre esta base, no sobre el total del presupuesto.
  *
- * `saldo` puede ser negativo: si un presupuesto confirmado baja su total por debajo de lo pagado,
- * la diferencia es un saldo a favor del cliente que se resuelve a mano (decisión del PO,
- * 16/10/2026, HU-21).
+ * `excedente` (HU-52) es lo pagado de más cuando el total bajó: no cuenta para el saldo, la seña ni
+ * el porcentaje, así lo que se agregue después se paga completo. `pagado` es todo lo que entró.
  *
  * `montoSena` es el 20% de la base redondeado al centavo hacia arriba: nadie entrega fracciones de
  * centavo, y redondear para abajo daría por cubierta una seña que la API todavía no considera
@@ -106,6 +105,7 @@ export const esquemaSaldoEvento = z.object({
   baseDeCobro: esquemaImporte,
   incluyeIva: z.boolean(),
   pagado: esquemaImporte,
+  excedente: esquemaImporte,
   // Como esquemaImporte, pero con signo: es el único importe del sistema que puede ser negativo.
   saldo: z.string().regex(/^-?\d{1,10}(\.\d{1,2})?$/, 'Importe inválido'),
   porcentajeAbonado: z.number(),

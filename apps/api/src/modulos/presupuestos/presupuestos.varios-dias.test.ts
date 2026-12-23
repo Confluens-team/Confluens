@@ -1313,4 +1313,19 @@ describe('modificarPresupuesto de un evento ya reservado, día por día (HU-50, 
     ).catch(() => undefined);
     expect(pagado.actualizarEvento.mock.calls[0]![1]).toMatchObject({ estado: 'Cobrado' });
   });
+
+  it('si el total queda por debajo de lo pagado, aparta la diferencia como excedente (HU-52)', async () => {
+    const r = repoReservado(['2040-04-30'], '250000');
+    await modificarPresupuesto(
+      77,
+      { dias: [dia('2040-04-30'), dia('2040-05-01')] } as never,
+      comoRepo(r),
+    ).catch(() => undefined);
+
+    const cambios = r.actualizarEvento.mock.calls[0]![1] as {
+      excedente: { toFixed: (d: number) => string };
+    };
+    expect(cambios).toMatchObject({ estado: 'Cobrado' });
+    expect(cambios.excedente.toFixed(2)).toBe('50000.00');
+  });
 });

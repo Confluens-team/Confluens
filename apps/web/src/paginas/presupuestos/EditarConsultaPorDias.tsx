@@ -776,13 +776,12 @@ export function EditarConsultaPorDias({
     if (!valido) return;
     // HU-52: bajar el total por debajo de lo pagado deja un excedente; se confirma antes de guardar.
     const base = consulta.requiereFactura ? importes.total : importes.subtotal;
-    const baseGuardada = consulta.requiereFactura ? totalGuardado : Number(guardado.total);
     const excedente = Number(cuenta.data?.saldo.pagado ?? 0) - base;
     if (
-      base < baseGuardada &&
-      excedente >= 0.01 &&
+      confirmado &&
+      excedente - Number(cuenta.data?.saldo.excedente ?? 0) >= 0.01 &&
       !window.confirm(
-        `El total queda por debajo de lo pagado, con un excedente de ${formatearPesos(excedente)}. ¿Guardar los cambios?`,
+        `El total queda por debajo de lo pagado, con un excedente de ${formatearPesos(excedente)}. Lo que agregues después se paga completo. ¿Guardar los cambios?`,
       )
     ) {
       return;

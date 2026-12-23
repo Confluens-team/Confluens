@@ -1,4 +1,4 @@
-import type { Prisma } from '../../generated/prisma/client.js';
+import { Prisma } from '../../generated/prisma/client.js';
 import { enTransaccion, registrarAuditoria } from '../../lib/auditoria.js';
 import { prisma } from '../../lib/prisma.js';
 
@@ -241,6 +241,22 @@ export async function volverAReservado(eventoId: number, tx: Prisma.TransactionC
   return actualizarEvento(eventoId, { estado: 'Reservado' }, tx);
 }
 
+// HU-52: una anulación descuenta del excedente apartado, sin dejarlo negativo. Devuelve el que queda.
+export async function reducirExcedente(
+  eventoId: number,
+  monto: Prisma.Decimal,
+  tx: Prisma.TransactionClient = prisma,
+) {
+  return enTransaccion(tx, async (t) => {
+    // Bloquea el evento: dos anulaciones a la vez no pueden partir del mismo excedente.
+    await t.$queryRaw`SELECT id FROM "Evento" WHERE id = ${eventoId} FOR UPDATE`;
+    const { excedente } = await t.evento.findUniqueOrThrow({ where: { id: eventoId } });
+    const queda = Prisma.Decimal.max(excedente.minus(monto), 0);
+    await actualizarEvento(eventoId, { excedente: queda }, t);
+    return queda;
+  });
+}
+
 // HU-13 C6: los eventos que siguen EnConsulta y pisan la franja que este evento acaba de tomar.
 // No se cancelan ni se tocan (dominio.md:30, Cancelado es siempre manual): se informan para que el
 // Responsable de Eventos los gestione. Es una consulta, no un campo nuevo (sprint-02.md:116).
@@ -302,6 +318,7 @@ export type PagosRepositorio = {
   confirmarPresupuestoYReservar: typeof confirmarPresupuestoYReservar;
   marcarCobrado: typeof marcarCobrado;
   volverAReservado: typeof volverAReservado;
+  reducirExcedente: typeof reducirExcedente;
   buscarConsultasSuperpuestas: typeof buscarConsultasSuperpuestas;
   crearEnTransaccion: typeof crearEnTransaccion;
 };
