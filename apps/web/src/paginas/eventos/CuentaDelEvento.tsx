@@ -1,5 +1,5 @@
 import { type EventoDetallado, PORCENTAJE_SENA } from '@confluens/shared';
-import { Ban, CalendarDays } from 'lucide-react';
+import { CircleAlert, Ban, CalendarDays } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
@@ -103,6 +103,10 @@ export function CuentaDelEvento({ evento }: { evento: EventoDetallado }) {
               <p className="mt-2 border-t border-crema/30 pt-2 font-semibold tabular-nums">
                 <span className="text-red-300">Excedente:</span>{' '}
                 {formateadorMoneda.format(Math.abs(saldoPendiente))}
+                <CircleAlert
+                  aria-hidden
+                  className="ml-2 inline size-5 fill-red-600 align-text-bottom text-white"
+                />
               </p>
             )}
           </div>
