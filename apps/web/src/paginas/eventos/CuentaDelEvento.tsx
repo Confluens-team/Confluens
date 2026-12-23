@@ -101,7 +101,7 @@ export function CuentaDelEvento({ evento }: { evento: EventoDetallado }) {
                   evento del cliente, y para eso hay que verlo. */}
             {saldoAFavor && (
               <p className="mt-2 border-t border-crema/30 pt-2 font-semibold tabular-nums">
-                Pagado de más: {formateadorMoneda.format(Math.abs(saldoPendiente))} (entraron{' '}
+                Excedente: {formateadorMoneda.format(Math.abs(saldoPendiente))} (entraron{' '}
                 {formateadorMoneda.format(Number(saldo.pagado))})
               </p>
             )}
