@@ -97,6 +97,14 @@ export function CuentaDelEvento({ evento }: { evento: EventoDetallado }) {
             <p className="text-xs opacity-90">
               Total cobrado por completo ({saldo.incluyeIva ? 'con IVA' : 'sin IVA'})
             </p>
+            {/* El total puede bajar después de cobrado: el excedente se traslada a mano a otro
+                  evento del cliente, y para eso hay que verlo. */}
+            {saldoAFavor && (
+              <p className="mt-2 border-t border-crema/30 pt-2 font-semibold tabular-nums">
+                Pagado de más: {formateadorMoneda.format(Math.abs(saldoPendiente))} (entraron{' '}
+                {formateadorMoneda.format(Number(saldo.pagado))})
+              </p>
+            )}
           </div>
         ) : cancelado ? (
           // RN-06: lo abonado no se reintegra. La cuenta queda para consulta, sin cobro ni saldo
