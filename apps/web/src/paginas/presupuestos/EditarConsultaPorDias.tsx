@@ -49,6 +49,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAgendarEvento, useEvento } from '@/hooks/use-eventos';
+import { usePagosDeEvento } from '@/hooks/use-pagos';
 import {
   useChoquesDeConsulta,
   useDarDeBajaConsulta,
@@ -374,6 +375,7 @@ export function EditarConsultaPorDias({
   const [agregar, setAgregar] = useState('');
   const [otro, setOtro] = useState(OTRO_VACIO);
   const [confirmandoPrecios, setConfirmandoPrecios] = useState(false);
+  const cuenta = usePagosDeEvento(consulta.evento.id);
   // Un evento confirmado o cobrado se muestra con los datos fijos: «Editar» los desbloquea.
   const [desbloqueado, setDesbloqueado] = useState(false);
   // Contra esto se compara para saber si hay algo sin guardar.
@@ -772,6 +774,19 @@ export function EditarConsultaPorDias({
   function guardar(evento: React.FormEvent) {
     evento.preventDefault();
     if (!valido) return;
+    // HU-52: bajar el total por debajo de lo pagado deja un excedente; se confirma antes de guardar.
+    const base = consulta.requiereFactura ? importes.total : importes.subtotal;
+    const baseGuardada = consulta.requiereFactura ? totalGuardado : Number(guardado.total);
+    const excedente = Number(cuenta.data?.saldo.pagado ?? 0) - base;
+    if (
+      base < baseGuardada &&
+      excedente >= 0.01 &&
+      !window.confirm(
+        `El total queda por debajo de lo pagado, con un excedente de ${formatearPesos(excedente)}. ¿Guardar los cambios?`,
+      )
+    ) {
+      return;
+    }
     if (cambiosPorFecha.length > 0) {
       setConfirmandoPrecios(true);
       return;
@@ -1867,7 +1882,7 @@ export function EditarConsultaPorDias({
                   : 'Revisá los datos del evento.'}
               </p>
             )}
-            <Button type="submit" disabled={!valido || modificar.isPending}>
+            <Button type="submit" disabled={!valido || modificar.isPending || cuenta.isLoading}>
               {modificar.isPending ? 'Guardando…' : 'Guardar cambios'}
             </Button>
           </div>
