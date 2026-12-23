@@ -271,7 +271,8 @@ tabla 8.2 del `Seguimiento del Proyecto` v0.8).
 - **Pase a `main` (pendiente):** traer `main` a `develop` (le faltan los merges #155 y #158), probar las
   migraciones (las 5 del sprint y las 4 de después del cierre, ver abajo) en una rama de Neon creada desde
   producción, y abrir el PR de `develop` a `main`. Hoy `develop` le lleva a `main` 101 commits.
-- **Sin construir:** HU-23 y HU-52. El proyecto terminó sin definir `S-05`.
+- **Sin construir:** HU-23 y HU-52. El proyecto terminó sin definir `S-05`. HU-52 se resolvió después, el
+  23/12/2026, con otro alcance (`dominio.md`, «Saldo»).
 - **A6** (probar el restablecimiento de contraseña con un correo ajeno): desbloqueada, sin probar.
 - **Seguimiento del Proyecto (v0.8, 09/12/2026):** el Sprint Backlog (8.2) lista las 7 historias construidas, 38 SP;
   HU-56 (HU-23 de este archivo) figura solo en el resultado (8.4), como no completada. La retrospectiva y la

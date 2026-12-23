@@ -17,7 +17,7 @@ Total: 52 historias · 239 + 6 story points\* · 6 historias sin estimar (HU-48 
 > celular (PR #163, ADR 0015) y consulta manual del personal (PR #168). HU-18 y HU-43 no tienen
 > criterios escritos; revisadas contra el código, HU-18 está cubierta por el cambio de salón de un
 > evento confirmado, y HU-43 quedó cubierta con el PR #165. **Sin construir:** HU-23 (bloqueada por
-> `S-05`) y HU-52. Detalle en `sprint-06.md`, «Cierre del sprint».
+> `S-05`). HU-52 se resolvió el 23/12/2026 (ver `dominio.md`, «Saldo»). Detalle en `sprint-06.md`, «Cierre del sprint».
 
 > **Se elimina HU-22** (Generar el reporte de servicios contratados; PO, 30/11/2026): quedó obsoleta.
 > No se construye. El código HU-22 no se reasigna.
@@ -93,7 +93,7 @@ RG-03. Gestionar los presupuestos.  ·  13 historias  ·  47 pts + HU-49 y HU-51
 | HU-43 | Emitir el presupuesto confirmado | RD-03.7 | 3 | a definir | Responsable de Eventos |
 | HU-49 | Armar un presupuesto estimado y confirmar la consulta en el canal público | — | a estimar | a definir | Cliente |
 | HU-51 | Agregar servicios propios a un evento | — | a estimar | a definir | Responsable de Eventos |
-| HU-52 | Registrar lo pagado de más como no reintegrable | — | a estimar | a definir | Responsable de Eventos |
+| HU-52 | Mostrar el excedente de un evento cobrado | — | a estimar | resuelta el 23/12/2026 | Responsable de Eventos |
 | HU-53 | Calcular todo presupuesto nuevo con IVA | — | a estimar | 4 | Sistema |
 | HU-54 | Recalcular el presupuesto automáticamente | RD-03.9 | 5 | 5 | Sistema |
 | HU-55 | Cobrar la seña de un presupuesto vencido | RD-03.10 | 5 | 5 | Responsable de Finanzas |
@@ -104,10 +104,9 @@ observación, suma al total y sale en el PDF del presupuesto y en la comanda. No
 catálogo. Se construye sobre los adicionales escritos a mano y reemplaza a la caja de texto única
 del evento social.
 
-**HU-52.** Si un cambio baja el total por debajo de lo pagado, un cartel lo avisa y pide
-confirmarlo. Confirmado, el saldo queda en $0 y lo pagado de más se registra como «no
-reintegrable», informativo en la cuenta del evento; lo que se agregue después se paga completo.
-Reemplaza el saldo a favor. Cambia el modelo.
+**HU-52.** Resuelta el 23/12/2026 con otro alcance que el original («registrar lo pagado de más como
+no reintegrable»): si el total de un evento cobrado baja por debajo de lo pagado, su cuenta muestra el
+excedente con un aviso. No cambia el modelo. El excedente se arregla a mano (`dominio.md`, «Saldo»).
 
 **HU-53.** Se saca la casilla Con o Sin factura: todo presupuesto nuevo requiere factura y su base
 de cobro es el total con IVA (RN-01). Los existentes conservan su marca. Todos los medios de pago
@@ -470,7 +469,7 @@ provisoria del PO del 06/10/2026.
 | sin sprint | HU-18 · HU-43 · HU-49 · HU-52 | 11 + HU-49 y HU-52 |
 
 \*\* HU-23 no se construyó (`S-05`). HU-18, HU-43 y HU-49 están cubiertas por lo construido, pero quedaron fuera
-del compromiso de los sprints; HU-52 no se construyó.
+del compromiso de los sprints; HU-52 se resolvió después del cierre (23/12/2026).
 
 Los puntos son los del backlog general (con HU-46 y HU-47 marcadas \*, ver nota de EPIC-10). Cada Sprint Planning re-estima según el alcance real: el Sprint 1 se cerró en 8 historias y 31 puntos tras re-estimar HU-27, HU-32, HU-01 y HU-09 a la baja (ver el documento de Sprint 1, que usa numeración local HU-01 a HU-08 para este subconjunto).
 
@@ -549,6 +548,6 @@ Las dos numeraciones de historias conviven. **El Seguimiento del Proyecto y la D
 | HU-56 | Enviar notificación de vencimiento de pago | EPIC-07 | RD-07.1 | HU-23 | 8 | 8 | 6, no completada (`S-05`) |
 | ~~HU-36~~ | ~~Generar y emitir un recibo como comprobante válido de pago~~ | EPIC-06 | RD-06.3 | — | — | — | Eliminada (PO, 06/11/2026) |
 
-- **Sin código del Seguimiento:** HU-18 (reasignar un evento a otro salón; cubierta por el cambio de salón del evento confirmado), HU-43 (emitir el presupuesto confirmado), HU-49 (armar el presupuesto en el canal público), HU-52 (lo pagado de más como no reintegrable, no incluida en el proyecto) y HU-53 (todo presupuesto con IVA). La Definición las lista como historias candidatas del Epic 3 sin numerarlas. HU-22 (reporte de servicios contratados) se eliminó el 30/11/2026.
+- **Sin código del Seguimiento:** HU-18 (reasignar un evento a otro salón; cubierta por el cambio de salón del evento confirmado), HU-43 (emitir el presupuesto confirmado), HU-49 (armar el presupuesto en el canal público), HU-52 (excedente de un evento cobrado, resuelta después del cierre) y HU-53 (todo presupuesto con IVA). La Definición las lista como historias candidatas del Epic 3 sin numerarlas. HU-22 (reporte de servicios contratados) se eliminó el 30/11/2026.
 - **Prioridad:** la Definición marca todas las historias como *Must have*, salvo «Ver el estado de conexión del personal» (Seguimiento HU-48), que es *Should have*. La prioridad de cada Epic (Alta, Media o Baja) es la de la tabla de Epics del Seguimiento.
 - **RD de la comanda:** el Seguimiento HU-29 (Generar y emitir comanda) figura en el Epic 5 con el RD-11.2 en la Definición, que en el Plan de Proyecto es el reporte de servicio contratado.
