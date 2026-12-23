@@ -168,7 +168,7 @@ Criterios propuestos:
   propuesto decía «no puede superar», que contradice `dominio.md`; vale `dominio.md`.)
 - Un cambio que mueve el total del presupuesto sigue las reglas de HU-12 (vigencia, saldo a favor si
   baja por debajo de lo pagado). **Cambia con HU-52 del backlog** (reunión 05/11/2026): por debajo
-  de lo pagado, cartel de confirmación, saldo en $0 y lo pagado de más como no reintegrable. Reemplazado
+  de lo pagado, cartel de confirmación, saldo en $0 y lo pagado de más como no reintegrable. Ajustado
   el 23/12/2026: se muestra como excedente (`dominio.md`, «Saldo»).
 - Al recalcular un presupuesto, la fecha de emisión pasa a ser la del recálculo y la vigencia vuelve
   a contar 10 días desde ahí, como en toda modificación (RN-08; Franco, 03/11/2026). Vale también

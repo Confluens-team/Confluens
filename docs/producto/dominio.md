@@ -438,16 +438,15 @@ el saldo se rechaza: un pago nunca genera saldo a favor.
   anterior o posterior a hoy. Solo tiene que ser una fecha real.
 
 **Saldo.** Base de cobro menos la suma de los pagos registrados. Si un cambio baja el total por
-debajo de lo pagado (quitar un servicio, bajar la cantidad de personas, quitar un salón), el cambio se
-guarda y la diferencia queda como **excedente**: un evento `Cobrado` sigue `Cobrado` y su cuenta
-muestra «Excedente» con un signo de aviso. El excedente se calcula con el total y los pagos vigentes:
-lo que se agregue después se descuenta de él, y desaparece cuando el total iguala o supera lo pagado.
+debajo de lo pagado (quitar un servicio, bajar la cantidad de personas, quitar un salón), el sistema
+**pide confirmación** antes de guardar. La diferencia queda como **excedente**: un evento `Cobrado`
+sigue `Cobrado` y su cuenta muestra «Excedente» con un signo de aviso. **Lo que se agregue después se
+paga completo**, sin descontarse del excedente.
 
 El sistema no devuelve ni compensa nada por su cuenta. Es un caso muy poco frecuente que la empresa
 arregla de forma personalizada, por lo general pasándolo como servicios de un evento futuro del mismo
-cliente (ver «Pasar un pago a otro evento»). Decisión del 23/12/2026: cierra la HU-52 del backlog y
-reemplaza a la regla de la reunión del 05/11/2026 (excedente no reintegrable, registrado aparte y con
-confirmación previa). La cláusula g) sobre la reserva de un evento cancelado no cambia.
+cliente (ver «Pasar un pago a otro evento»). Decisión del 23/12/2026. **Pendiente (HU-52):** el cobro
+completo de lo agregado después. Hasta entonces se descuenta del excedente.
 
 **Pasar un pago a otro evento.** Caso poco frecuente: el cliente pagó un servicio que no usó y se
 lo pasa a otro evento **suyo**. Se hace a mano: se **anula** el pago en el evento original (HU-35
