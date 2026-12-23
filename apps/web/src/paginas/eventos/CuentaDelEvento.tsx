@@ -101,8 +101,7 @@ export function CuentaDelEvento({ evento }: { evento: EventoDetallado }) {
                   evento del cliente, y para eso hay que verlo. */}
             {saldoAFavor && (
               <p className="mt-2 border-t border-crema/30 pt-2 font-semibold tabular-nums">
-                <span className="text-red-300">Excedente:</span>{' '}
-                {formateadorMoneda.format(Math.abs(saldoPendiente))}
+                Excedente: {formateadorMoneda.format(Math.abs(saldoPendiente))}
                 <CircleAlert
                   aria-hidden
                   className="ml-2 inline size-5 fill-red-600 align-text-bottom text-white"
