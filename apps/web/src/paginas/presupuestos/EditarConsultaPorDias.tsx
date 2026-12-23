@@ -49,7 +49,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAgendarEvento, useEvento } from '@/hooks/use-eventos';
-import { usePagosDeEvento } from '@/hooks/use-pagos';
 import {
   useChoquesDeConsulta,
   useDarDeBajaConsulta,
@@ -375,7 +374,6 @@ export function EditarConsultaPorDias({
   const [agregar, setAgregar] = useState('');
   const [otro, setOtro] = useState(OTRO_VACIO);
   const [confirmandoPrecios, setConfirmandoPrecios] = useState(false);
-  const cuenta = usePagosDeEvento(consulta.evento.id);
   // Un evento confirmado o cobrado se muestra con los datos fijos: «Editar» los desbloquea.
   const [desbloqueado, setDesbloqueado] = useState(false);
   // Contra esto se compara para saber si hay algo sin guardar.
@@ -774,18 +772,6 @@ export function EditarConsultaPorDias({
   function guardar(evento: React.FormEvent) {
     evento.preventDefault();
     if (!valido) return;
-    // HU-52: bajar el total por debajo de lo pagado deja un excedente; se confirma antes de guardar.
-    const base = consulta.requiereFactura ? importes.total : importes.subtotal;
-    const excedente = Number(cuenta.data?.saldo.pagado ?? 0) - base;
-    if (
-      confirmado &&
-      excedente - Number(cuenta.data?.saldo.excedente ?? 0) >= 0.01 &&
-      !window.confirm(
-        `El total queda por debajo de lo pagado, con un excedente de ${formatearPesos(excedente)}. Lo que agregues después se paga completo. ¿Guardar los cambios?`,
-      )
-    ) {
-      return;
-    }
     if (cambiosPorFecha.length > 0) {
       setConfirmandoPrecios(true);
       return;
@@ -796,7 +782,7 @@ export function EditarConsultaPorDias({
   // Se mandan los precios que se ven: lo que se guarda es exactamente lo que está en pantalla. Con
   // `preciosAnteriores` (11/12/2026), las líneas que recalculó el cambio de fecha vuelven a su precio
   // guardado.
-  function enviar(preciosAnteriores = false) {
+  function enviar(preciosAnteriores = false, excedenteConfirmado?: string) {
     setConfirmandoPrecios(false);
     setGuardada(null);
     const conPreciosNuevos = !preciosAnteriores && cambiosPorFecha.length > 0;
@@ -873,11 +859,22 @@ export function EditarConsultaPorDias({
         salones: [],
         servicios: [],
         adicionales: [],
+        excedenteConfirmado,
         tipo,
         tipoSocial: tipo === 'Social' && tipoSocial ? tipoSocial : null,
         tipoSocialDetalle: tipo === 'Social' && tipoSocial === 'Otro' ? detalleOtro.trim() : null,
       },
       {
+        onError: (error) => {
+          // HU-52: la API calcula el excedente y no guarda hasta que se confirme ese importe.
+          if (!(error instanceof ErrorApiCliente)) return;
+          const importe = error.details?.find((d) => d.campo === 'excedenteConfirmado')?.mensaje;
+          if (!importe) return;
+          modificar.reset();
+          if (window.confirm(`${error.message} ¿Guardar los cambios?`)) {
+            enviar(preciosAnteriores, importe);
+          }
+        },
         onSuccess: (resultado) => {
           // El formulario sigue abierto y pasa a comparar contra lo recién guardado, con las claves
           // de las líneas nuevas.
@@ -1881,7 +1878,7 @@ export function EditarConsultaPorDias({
                   : 'Revisá los datos del evento.'}
               </p>
             )}
-            <Button type="submit" disabled={!valido || modificar.isPending || cuenta.isLoading}>
+            <Button type="submit" disabled={!valido || modificar.isPending}>
               {modificar.isPending ? 'Guardando…' : 'Guardar cambios'}
             </Button>
           </div>

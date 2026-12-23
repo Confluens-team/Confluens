@@ -25,6 +25,8 @@ import {
 import * as pagosRepositorioReal from './pagos.repositorio.js';
 import type { PagosRepositorio } from './pagos.repositorio.js';
 
+const MENSAJE_CAMBIO =
+  'El evento cambió mientras se registraba el pago. Revisá la cuenta y volvé a intentar';
 const CIEN = new Prisma.Decimal(100);
 
 /**
@@ -123,12 +125,26 @@ export async function registrarPago(
 
   try {
     return await repo.crearEnTransaccion(async (tx) => {
+      // Lo leído arriba puede haber cambiado mientras tanto: se vuelve a mirar con el evento bloqueado.
+      const actual = await repo.bloquearEvento(eventoId, tx);
+      const vigente = presupuestoVigente(actual.presupuestos);
+      if (
+        actual.estado !== evento.estado ||
+        !vigente ||
+        !calcularBaseDeCobro(vigente).equals(base)
+      ) {
+        throw ErrorApi.conflicto(MENSAJE_CAMBIO);
+      }
       // Dentro de la transacción: el acumulado con el que se decide reservar tiene que ser el del
       // momento de escribir, no uno leído antes.
       const pagadoAntes = (await repo.sumarPagos(eventoId, tx)) ?? new Prisma.Decimal(0);
       const pagado = new Prisma.Decimal(pagadoAntes).plus(monto);
       // HU-52: lo apartado como excedente no paga nada de lo nuevo.
-      const excedente = calcularExcedente(new Prisma.Decimal(pagadoAntes), evento.excedente, base);
+      const excedente = calcularExcedente(
+        new Prisma.Decimal(pagadoAntes),
+        await repo.sumarExcedente(eventoId, tx),
+        base,
+      );
       const aplicado = pagado.minus(excedente);
 
       // Decisión del PO: no se acepta plata de más. No existe el saldo a favor en el sistema.
@@ -218,7 +234,7 @@ export async function registrarPago(
         tx,
       );
 
-      let estadoEvento = evento.estado;
+      let estadoEvento = actual.estado;
       if (reservaElSalon) {
         const reservado = await repo.confirmarPresupuestoYReservar(
           { eventoId, presupuestoId: presupuesto.id },
@@ -343,7 +359,10 @@ export async function obtenerCuenta(
       pagado,
       presupuesto?.requiereFactura ?? false,
       evento.senaRegistradaEn !== null,
-      evento.excedente,
+      // HU-52: el de los pagos vigentes.
+      pagos
+        .filter((pago) => pago.anuladoEn === null)
+        .reduce((suma, pago) => suma.plus(pago.excedente), new Prisma.Decimal(0)),
     ),
   };
 }
@@ -382,10 +401,11 @@ export async function anularPago(
   }
   if (pago.anuladoEn) throw ErrorApi.conflicto(MENSAJE_YA_ANULADO);
 
-  const presupuesto = presupuestoVigente(evento.presupuestos);
-  const base = presupuesto ? calcularBaseDeCobro(presupuesto) : new Prisma.Decimal(0);
-
   return repo.crearEnTransaccion(async (tx) => {
+    const actual = await repo.bloquearEvento(eventoId, tx);
+    const presupuesto = presupuestoVigente(actual.presupuestos);
+    const base = presupuesto ? calcularBaseDeCobro(presupuesto) : new Prisma.Decimal(0);
+
     // Dos anulaciones simultáneas pasan las dos el chequeo de arriba; solo una encuentra el pago
     // vigente al escribir.
     const anulados = await repo.anular({ pagoId, usuarioId }, tx);
@@ -393,13 +413,11 @@ export async function anularPago(
 
     const pagado = new Prisma.Decimal((await repo.sumarPagos(eventoId, tx)) ?? 0);
 
-    // HU-52: anular saca plata primero del excedente, para poder pasarla a otro evento.
-    const apartado = evento.excedente?.greaterThan(0)
-      ? await repo.reducirExcedente(eventoId, pago.monto, tx)
-      : evento.excedente;
+    // HU-52: con el pago anulado se va su parte del excedente, y la de ningún otro.
+    const apartado = await repo.sumarExcedente(eventoId, tx);
     const aplicado = pagado.minus(calcularExcedente(pagado, apartado, base));
 
-    let estadoEvento = evento.estado;
+    let estadoEvento = actual.estado;
     if (estadoEvento === 'Cobrado' && !alcanza(aplicado, base, PORCENTAJE_TOTAL)) {
       estadoEvento = (await repo.volverAReservado(eventoId, tx)).estado;
     }

@@ -48,3 +48,22 @@ export function calcularExcedente(
 ): Prisma.Decimal {
   return Prisma.Decimal.max(apartado ?? 0, pagado.minus(base), 0);
 }
+
+/**
+ * HU-52: en qué pagos queda un excedente nuevo. `pagos` viene del más reciente al más viejo: lo
+ * último que entró es lo que sobra. Ningún pago aparta más que su monto.
+ */
+export function repartirExcedente<P extends { monto: Prisma.Decimal; excedente: Prisma.Decimal }>(
+  pagos: P[],
+  monto: Prisma.Decimal,
+): { pago: P; excedente: Prisma.Decimal }[] {
+  const cambios: { pago: P; excedente: Prisma.Decimal }[] = [];
+  let resta = monto;
+  for (const pago of pagos) {
+    const parte = Prisma.Decimal.min(resta, pago.monto.minus(pago.excedente));
+    if (parte.lessThanOrEqualTo(0)) continue;
+    cambios.push({ pago, excedente: pago.excedente.plus(parte) });
+    resta = resta.minus(parte);
+  }
+  return cambios;
+}

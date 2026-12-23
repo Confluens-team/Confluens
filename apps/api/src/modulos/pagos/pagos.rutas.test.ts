@@ -198,7 +198,6 @@ function eventoFixtureBase() {
     estado: 'EnConsulta' as EstadoEventoFixture,
     senaVenceEn: null as Date | null,
     senaRegistradaEn: null as Date | null,
-    excedente: new Prisma.Decimal(0),
     tipo: 'Corporativo' as 'Social' | 'Corporativo',
     tipoSocial: null,
     tipoSocialDetalle: null as string | null,

@@ -112,7 +112,6 @@ function consulta(datos: Record<string, unknown> = {}, evento: Record<string, un
       estado: 'EnConsulta',
       senaVenceEn: null,
       senaRegistradaEn: null,
-      excedente: new Prisma.Decimal(0),
       tipo: 'Corporativo' as 'Social' | 'Corporativo',
       tipoSocial: null,
       tipoSocialDetalle: null as string | null,

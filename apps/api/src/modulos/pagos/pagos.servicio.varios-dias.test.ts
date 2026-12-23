@@ -26,7 +26,6 @@ function evento(dias: ReturnType<typeof dia>[]) {
     id: 20,
     estado: 'EnConsulta',
     senaRegistradaEn: null,
-    excedente: new Prisma.Decimal(0),
     fecha: dias[0]!.fecha,
     fechaFin: dias[dias.length - 1]!.fecha,
     // El resumen: el inicio del primer día y el fin del último.

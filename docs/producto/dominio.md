@@ -441,8 +441,9 @@ el saldo se rechaza: un pago nunca genera saldo a favor.
 debajo de lo pagado (quitar un servicio, bajar la cantidad de personas, quitar un salón), el sistema
 **pide confirmación** antes de guardar. La diferencia queda como **excedente**: un evento `Cobrado`
 sigue `Cobrado` y su cuenta muestra «Excedente» con un signo de aviso. **Lo que se agregue después se
-paga completo**, sin descontarse del excedente. El excedente se guarda en `Evento.excedente`: no baja
-cuando el total vuelve a subir y solo lo reduce la anulación de un pago, por el monto anulado.
+paga completo**, sin descontarse del excedente. El excedente se guarda **en cada pago** (`Pago.excedente`), empezando por el más reciente: no baja
+cuando el total vuelve a subir, y anular un pago saca solo la parte de ese pago. La confirmación la
+controla la API, y el evento se bloquea mientras se escribe, así dos personas a la vez no se pisan.
 
 El sistema no devuelve ni compensa nada por su cuenta. Es un caso muy poco frecuente que la empresa
 arregla de forma personalizada, por lo general pasándolo como servicios de un evento futuro del mismo

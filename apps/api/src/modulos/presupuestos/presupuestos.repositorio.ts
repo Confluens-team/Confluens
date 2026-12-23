@@ -1,3 +1,4 @@
+import { bloquearEvento, sumarExcedente, apartarExcedente } from '../../lib/excedente-de-evento.js';
 import type {
   FiltrosPresupuestos,
   ModalidadServicio,
@@ -894,6 +895,7 @@ export async function obtenerTramosIncremento(
 // servicio y el salón del catálogo, la fecha del evento (la referencia de RN-13 es el último día) y
 // las marcas del aviso de precios (Franco, 10/12/2026).
 const seleccionParaRecalcular = {
+  eventoId: true,
   id: true,
   estado: true,
   total: true,
@@ -1084,7 +1086,12 @@ export async function presupuestoAlEnviarElPdf(
   };
 }
 
+export { bloquearEvento, sumarExcedente, apartarExcedente };
+
 export type PresupuestosRepositorio = {
+  bloquearEvento: typeof bloquearEvento;
+  sumarExcedente: typeof sumarExcedente;
+  apartarExcedente: typeof apartarExcedente;
   buscarClientePorCorreo: typeof buscarClientePorCorreo;
   buscarClientePorUsuarioId: typeof buscarClientePorUsuarioId;
   buscarClientePorCorreoSinMayusculas: typeof buscarClientePorCorreoSinMayusculas;

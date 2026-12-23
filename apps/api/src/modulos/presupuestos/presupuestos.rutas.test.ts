@@ -128,7 +128,6 @@ const eventoFixture = {
   estado: 'EnConsulta' as const,
   senaVenceEn: null,
   senaRegistradaEn: null,
-  excedente: new Prisma.Decimal(0),
   tipo: 'Corporativo' as 'Social' | 'Corporativo',
   tipoSocial: null,
   tipoSocialDetalle: null as string | null,

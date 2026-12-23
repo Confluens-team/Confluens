@@ -105,7 +105,7 @@ catálogo. Se construye sobre los adicionales escritos a mano y reemplaza a la c
 del evento social.
 
 **HU-52.** Si un cambio baja el total por debajo de lo pagado, se pide confirmación, la diferencia
-queda apartada como excedente (`Evento.excedente`) y la cuenta del evento la muestra. Lo que se agregue
+queda apartada como excedente (`Pago.excedente`) y la cuenta del evento la muestra. Lo que se agregue
 después se paga completo. El excedente se arregla a mano (`dominio.md`, «Saldo»).
 
 **HU-53.** Se saca la casilla Con o Sin factura: todo presupuesto nuevo requiere factura y su base
