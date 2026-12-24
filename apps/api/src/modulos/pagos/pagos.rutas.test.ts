@@ -24,6 +24,8 @@ vi.mock('./pagos.repositorio.js', () => ({
   confirmarPresupuestoYReservar: vi.fn(),
   marcarCobrado: vi.fn(),
   volverAReservado: vi.fn(),
+  bloquearEvento: vi.fn(),
+  sumarExcedente: vi.fn(),
   buscarConsultasSuperpuestas: vi.fn(),
   // No hay transacción real en el test: se ejecuta el callback tal cual. Las escrituras de adentro
   // ya están mockeadas y no usan el `tx` que recibirían de una transacción real.
@@ -49,6 +51,8 @@ const {
   confirmarPresupuestoYReservar,
   marcarCobrado,
   volverAReservado,
+  bloquearEvento,
+  sumarExcedente,
   buscarConsultasSuperpuestas,
 } = await import('./pagos.repositorio.js');
 
@@ -70,6 +74,8 @@ const marcarCobradoMock = vi.mocked(marcarCobrado);
 const buscarPagoMock = vi.mocked(buscarPago);
 const anularMock = vi.mocked(anular);
 const volverAReservadoMock = vi.mocked(volverAReservado);
+const bloquearEventoMock = vi.mocked(bloquearEvento);
+const sumarExcedenteMock = vi.mocked(sumarExcedente);
 const buscarConsultasSuperpuestasMock = vi.mocked(buscarConsultasSuperpuestas);
 
 const app = crearApp();
@@ -246,6 +252,7 @@ function pagoFixture(monto: string) {
     observacion: null,
     creadoEn: new Date(),
     medioPago: medioPagoFixture,
+    excedente: new Prisma.Decimal(0),
     anuladoEn: null as Date | null,
     anuladoPorId: null as number | null,
     anuladoPor: null as { id: number; email: string } | null,
@@ -281,6 +288,10 @@ beforeEach(() => {
   buscarPagoMock.mockReset();
   anularMock.mockReset();
   volverAReservadoMock.mockReset();
+  bloquearEventoMock.mockReset();
+  sumarExcedenteMock.mockReset();
+  // Con el evento bloqueado se lee lo mismo que antes, salvo que un test diga otra cosa.
+  bloquearEventoMock.mockImplementation(async (eventoId) => (await buscarDetalladoMock(eventoId))!);
 
   buscarDetalladoMock.mockResolvedValue(eventoFixture());
   buscarSolapamientoMock.mockResolvedValue(null);
@@ -924,7 +935,7 @@ describe('GET /api/eventos/:id/pagos — estado de cuenta (HU-21)', () => {
     });
   });
 
-  it('si el total bajó por debajo de lo pagado, el saldo es negativo: saldo a favor del cliente', async () => {
+  it('si el total bajó por debajo de lo pagado, muestra el excedente y el saldo queda en cero (HU-52)', async () => {
     buscarDetalladoMock.mockResolvedValue(
       eventoFixture({
         estado: 'Reservado',
@@ -939,7 +950,11 @@ describe('GET /api/eventos/:id/pagos — estado de cuenta (HU-21)', () => {
 
     const respuesta = await consultarCuenta();
 
-    expect(respuesta.body.data.saldo.saldo).toBe('-7800.00');
+    expect(respuesta.body.data.saldo).toMatchObject({
+      pagado: '150000.00',
+      excedente: '7800.00',
+      saldo: '0.00',
+    });
   });
 
   it('un evento Cobrado queda con saldo cero y marca el pago de la seña y el que completó el total', async () => {
@@ -1830,5 +1845,68 @@ describe('PATCH /api/medios-pago/:id/estado (HU-39 del backlog)', () => {
     expect(respuesta.status).toBe(404);
     expect(respuesta.body.error.code).toBe('NOT_FOUND');
     expect(cambiarEstadoMedioPagoMock).not.toHaveBeenCalled();
+  });
+});
+
+// HU-52: lo apartado como excedente no paga nada de lo que se agregue después.
+describe('pagos con excedente apartado (HU-52)', () => {
+  const reservado = () =>
+    eventoFixture({
+      estado: 'Reservado',
+      senaRegistradaEn: new Date(),
+      presupuestos: [presupuestoFixture({ estado: 'Confirmado' })],
+    });
+
+  beforeEach(() => {
+    // Base 142200: entraron 100000, de los que 60000 quedaron apartados.
+    buscarDetalladoMock.mockResolvedValue(reservado());
+    sumarPagosMock.mockResolvedValue(new Prisma.Decimal('100000'));
+    sumarExcedenteMock.mockResolvedValue(new Prisma.Decimal('60000'));
+  });
+
+  it('cobra completo lo nuevo: el saldo no descuenta el excedente', async () => {
+    const respuesta = await registrarPago('102200');
+
+    expect(respuesta.status).toBe(201);
+    expect(respuesta.body.data.saldo).toMatchObject({ saldo: '0.00', excedente: '60000.00' });
+    expect(marcarCobradoMock).toHaveBeenCalled();
+  });
+
+  it('responde 422 si el importe supera lo que falta sin contar el excedente', async () => {
+    const respuesta = await registrarPago('102201');
+
+    expect(respuesta.status).toBe(422);
+    expect(respuesta.body.error.message).toContain('102200.00');
+  });
+
+  it('responde 409 y no registra si el total cambió mientras tanto', async () => {
+    bloquearEventoMock.mockResolvedValue({
+      estado: 'Reservado',
+      presupuestos: [
+        { ...presupuestoFixture({ estado: 'Confirmado' }), total: new Prisma.Decimal('99999') },
+      ],
+    });
+
+    const respuesta = await registrarPago('1000');
+
+    expect(respuesta.status).toBe(409);
+    expect(crearMock).not.toHaveBeenCalled();
+  });
+
+  it('anular un pago que no aportó al excedente lo deja como está', async () => {
+    buscarPagoMock.mockResolvedValue(pagoFixture('40000'));
+    anularMock.mockResolvedValue(1);
+    // Lo que queda vigente tras la anulación: 60000 pagados, todos apartados.
+    sumarPagosMock.mockResolvedValue(new Prisma.Decimal('60000'));
+
+    const respuesta = await request(app)
+      .post('/api/eventos/20/pagos/100/anular')
+      .set('Cookie', [cookieResponsableEventos]);
+
+    expect(respuesta.status).toBe(200);
+    expect(respuesta.body.data.saldo).toMatchObject({
+      excedente: '60000.00',
+      saldo: '142200.00',
+    });
   });
 });

@@ -1,5 +1,5 @@
 import { type EventoDetallado, PORCENTAJE_SENA } from '@confluens/shared';
-import { Ban, CalendarDays } from 'lucide-react';
+import { CircleAlert, Ban, CalendarDays } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
@@ -15,6 +15,19 @@ import { rutaDelDiaEnLaAgenda } from './dia-en-la-agenda';
 // Los pagos sí llevan centavos: a diferencia de formatearPesos (que redondea a pesos enteros para
 // la landing), acá el importe es plata que entró y tiene que cuadrar hasta el último centavo.
 const formateadorMoneda = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' });
+
+// HU-52: se arregla a mano, por lo general en otro evento del cliente; para eso hay que verlo.
+function Excedente({ importe, className }: { importe: number; className: string }) {
+  return (
+    <p className={cn('mt-2 border-t pt-2 font-semibold tabular-nums', className)}>
+      Excedente: {formateadorMoneda.format(importe)}
+      <CircleAlert
+        aria-hidden
+        className="ml-2 inline size-5 fill-red-600 align-text-bottom text-white"
+      />
+    </p>
+  );
+}
 
 /**
  * HU-14: el estado de cuenta del evento (criterio 2), a la derecha de la pestaña Pagos: el saldo,
@@ -43,21 +56,19 @@ export function CuentaDelEvento({ evento }: { evento: EventoDetallado }) {
 
   const { pagos, saldo } = cuenta.data;
   const base = Number(saldo.baseDeCobro);
+  // HU-52: lo pagado de más se muestra aparte y no cuenta como abonado.
+  const excedente = Number(saldo.excedente);
+  const abonado = Number((Number(saldo.pagado) - excedente).toFixed(2));
   // HU-21: el importe de la seña y si ya se alcanzó los calcula la API con Decimal (el 20% de la
   // base, redondeado para arriba al centavo). Acá solo se resta para mostrar cuánto falta.
   const montoSena = Number(saldo.montoSena);
   // Redondeado al centavo: la resta de dos number puede dejar 184058.00000000003.
-  const faltaParaLaSena = saldo.senaAlcanzada
-    ? 0
-    : Number((montoSena - Number(saldo.pagado)).toFixed(2));
+  const faltaParaLaSena = saldo.senaAlcanzada ? 0 : Number((montoSena - abonado).toFixed(2));
   const porcentajeAbonado = Math.min(100, Math.max(0, Number(saldo.porcentajeAbonado)));
   const saldoPendiente = Number(saldo.saldo);
   const enConsulta = evento.estado === 'EnConsulta';
   const cobrado = evento.estado === 'Cobrado';
   const cancelado = evento.estado === 'Cancelado';
-  // Decisión del PO (16/10/2026): si el total bajó por debajo de lo pagado, la diferencia es un
-  // saldo a favor del cliente, no un saldo pendiente con signo menos.
-  const saldoAFavor = saldoPendiente < 0;
   // HU-35: una anulación puede dejar lo pagado por debajo de la seña. El evento sigue Reservado (no
   // vuelve a consulta), pero se avisa. Solo si hay un pago anulado: que el total haya subido después
   // de reservar no vuelve a pedir la seña (RN-09).
@@ -97,6 +108,7 @@ export function CuentaDelEvento({ evento }: { evento: EventoDetallado }) {
             <p className="text-xs opacity-90">
               Total cobrado por completo ({saldo.incluyeIva ? 'con IVA' : 'sin IVA'})
             </p>
+            {excedente > 0 && <Excedente importe={excedente} className="border-crema/30" />}
           </div>
         ) : cancelado ? (
           // RN-06: lo abonado no se reintegra. La cuenta queda para consulta, sin cobro ni saldo
@@ -114,15 +126,14 @@ export function CuentaDelEvento({ evento }: { evento: EventoDetallado }) {
           </div>
         ) : (
           <div>
-            <p
-              className={cn('text-2xl font-semibold tabular-nums', saldoAFavor && 'text-amber-800')}
-            >
-              {formateadorMoneda.format(Math.abs(saldoPendiente))}
+            <p className="text-2xl font-semibold tabular-nums">
+              {formateadorMoneda.format(saldoPendiente)}
             </p>
             <p className="text-xs text-muted-foreground">
-              {saldoAFavor ? 'Saldo a favor del cliente' : 'Saldo pendiente'} · base de cobro{' '}
-              {formateadorMoneda.format(base)} ({saldo.incluyeIva ? 'con IVA' : 'sin IVA'})
+              Saldo pendiente · base de cobro {formateadorMoneda.format(base)} (
+              {saldo.incluyeIva ? 'con IVA' : 'sin IVA'})
             </p>
+            {excedente > 0 && <Excedente importe={excedente} className="border-border" />}
           </div>
         )}
 
@@ -152,7 +163,7 @@ export function CuentaDelEvento({ evento }: { evento: EventoDetallado }) {
           </div>
           <div className="flex justify-between gap-2 text-xs">
             <span className="text-muted-foreground">
-              {porcentajeAbonado}% abonado · {formateadorMoneda.format(Number(saldo.pagado))}
+              {porcentajeAbonado}% abonado · {formateadorMoneda.format(abonado)}
             </span>
             {/* HU-21: la seña se ve en cualquier estado, con su importe y si ya se alcanzó. Si una
                   anulación la dejó sin cubrir (HU-35), no se la muestra como cubierta: el aviso de
@@ -185,9 +196,7 @@ export function CuentaDelEvento({ evento }: { evento: EventoDetallado }) {
             ? faltaParaLaSena > 0
               ? `Faltan ${formateadorMoneda.format(faltaParaLaSena)} para la seña y reservar el salón.`
               : 'La seña ya está cubierta.'
-            : saldoAFavor
-              ? 'Lo pagado supera el total: hay que resolver la diferencia con el cliente.'
-              : 'La seña ya se cobró y el salón está reservado.'}
+            : 'La seña ya se cobró y el salón está reservado.'}
         </p>
 
         {/* HU-35: sin transición a consulta, el evento sigue confirmado aunque lo pagado ya no

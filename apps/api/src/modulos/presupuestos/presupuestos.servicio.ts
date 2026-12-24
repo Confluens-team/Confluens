@@ -40,7 +40,12 @@ import {
 import { Prisma } from '../../generated/prisma/client.js';
 import { armadoDe } from '../../lib/armado.js';
 import { avisoDeChoques, textoDelDia } from '../../lib/aviso-de-choques.js';
-import { alcanza, calcularBaseDeCobro, PORCENTAJE_TOTAL } from '../../lib/base-de-cobro.js';
+import {
+  alcanza,
+  calcularBaseDeCobro,
+  calcularExcedente,
+  PORCENTAJE_TOTAL,
+} from '../../lib/base-de-cobro.js';
 import { correspondenciaDeDias } from '../../lib/correspondencia-de-dias.js';
 import { type Correo, enviarCorreo } from '../../lib/correo.js';
 import { ErrorApi } from '../../lib/errores.js';
@@ -945,6 +950,51 @@ function esConfirmadoVigente(presupuesto: PresupuestoDetalladoRepo): boolean {
   );
 }
 
+// Lo leído antes de abrir la transacción puede haber cambiado: un pago pudo reservar el evento.
+async function bloquearSinCambios(
+  presupuesto: { eventoId: number; evento: { estado: string } },
+  repo: PresupuestosRepositorio,
+  tx: Prisma.TransactionClient,
+) {
+  const actual = await repo.bloquearEvento(presupuesto.eventoId, tx);
+  if (actual.estado !== presupuesto.evento.estado) {
+    throw ErrorApi.conflicto(
+      'El evento cambió mientras lo editabas. Volvé a abrirlo y revisá los datos',
+    );
+  }
+}
+
+/**
+ * El estado de un evento ya confirmado contra su total nuevo. **HU-52:** si el total queda por debajo
+ * de lo pagado, la diferencia se aparta como excedente, pero solo si el pedido confirma ese mismo
+ * importe: si no, `409` con el importe para mostrarlo.
+ */
+async function estadoSegunLoPagado(
+  datos: { eventoId: number; base: Prisma.Decimal; confirmado: string | undefined },
+  repo: PresupuestosRepositorio,
+  tx: Prisma.TransactionClient,
+) {
+  const { eventoId, base, confirmado } = datos;
+  const pagado = new Prisma.Decimal((await repo.sumarPagos(eventoId, tx)) ?? 0);
+  const apartado = new Prisma.Decimal((await repo.sumarExcedente(eventoId, tx)) ?? 0);
+  const excedente = calcularExcedente(pagado, apartado, base);
+  if (excedente.greaterThan(apartado)) {
+    const importe = excedente.toFixed(2);
+    if (!confirmado || !excedente.equals(confirmado)) {
+      throw ErrorApi.conflicto(
+        `El total queda por debajo de lo pagado, con un excedente de ${formatearPesos(excedente)}. ` +
+          'Lo que agregues después se paga completo y no se descuenta de este excedente.',
+        [{ campo: 'excedenteConfirmado', mensaje: importe }],
+      );
+    }
+    await repo.apartarExcedente(eventoId, excedente.minus(apartado), tx);
+  }
+  return alcanza(pagado.minus(excedente), base, PORCENTAJE_TOTAL) ? 'Cobrado' : 'Reservado';
+}
+
+const formatearPesos = (importe: Prisma.Decimal) =>
+  new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(importe.toNumber());
+
 /**
  * Un evento confirmado, o una consulta ya agendada, tiene horario (inicio y fin). Si cambia la fecha,
  * el horario se corre los mismos días y conserva las horas. Que la franja nueva esté libre lo controla la restricción
@@ -1341,12 +1391,14 @@ export async function modificarPresupuesto(
       // Dentro de la transacción, como en los pagos: el acumulado con el que se decide el estado
       // tiene que ser el del momento de escribir.
       let estadoEvento: Prisma.EventoUpdateInput['estado'];
+      await bloquearSinCambios(presupuesto, repo, tx);
       if (confirmado) {
-        const pagado = (await repo.sumarPagos(presupuesto.eventoId, tx)) ?? new Prisma.Decimal(0);
         const base = calcularBaseDeCobro({ ...presupuesto, total: new Prisma.Decimal(total) });
-        estadoEvento = alcanza(new Prisma.Decimal(pagado), base, PORCENTAJE_TOTAL)
-          ? 'Cobrado'
-          : 'Reservado';
+        estadoEvento = await estadoSegunLoPagado(
+          { eventoId: presupuesto.eventoId, base, confirmado: pedido.excedenteConfirmado },
+          repo,
+          tx,
+        );
       }
 
       // Los salones que se dejan salen antes de mover el evento: si no, el trigger los lleva a la
@@ -1521,11 +1573,13 @@ async function guardarEventoReservadoPorDias(
     await repo.crearEnTransaccion(async (tx) => {
       // Dentro de la transacción, como en los pagos: el acumulado con el que se decide el estado
       // tiene que ser el del momento de escribir.
-      const pagado = (await repo.sumarPagos(eventoId, tx)) ?? new Prisma.Decimal(0);
+      await bloquearSinCambios(presupuesto, repo, tx);
       const base = calcularBaseDeCobro({ ...presupuesto, total: new Prisma.Decimal(total) });
-      const estadoEvento = alcanza(new Prisma.Decimal(pagado), base, PORCENTAJE_TOTAL)
-        ? 'Cobrado'
-        : 'Reservado';
+      const estadoEvento = await estadoSegunLoPagado(
+        { eventoId, base, confirmado: pedido.excedenteConfirmado },
+        repo,
+        tx,
+      );
 
       await repo.reemplazarDiasYLineas(
         id,
@@ -1665,6 +1719,7 @@ async function modificarPorDias(
   }
 
   await repo.crearEnTransaccion(async (tx) => {
+    await bloquearSinCambios(presupuesto, repo, tx);
     // Primero los días y las líneas (las líneas de un día que se saca tienen que irse antes que él),
     // después los salones de cada día y por último los datos del evento y del presupuesto.
     const diaIds = await repo.reemplazarDiasYLineas(
@@ -2384,6 +2439,10 @@ export async function decidirPrecios(
   }
   const recalculo = recalculoDe(presupuesto, await repo.obtenerTramosIncremento());
   await repo.crearEnTransaccion(async (tx) => {
+    const actual = await repo.bloquearEvento(presupuesto.eventoId, tx);
+    if (actual.estado !== 'EnConsulta') {
+      throw ErrorApi.conflicto('El evento cambió: con la seña los precios ya no cambian');
+    }
     if (decision.accion === 'mantener' || !recalculo.cambia) {
       await repo.actualizarPresupuesto(
         id,

@@ -437,21 +437,17 @@ el saldo se rechaza: un pago nunca genera saldo a favor.
 - **La fecha del pago no tiene límite** (PO, 07/11/2026): se puede cargar un pago de cualquier día,
   anterior o posterior a hoy. Solo tiene que ser una fecha real.
 
-**Saldo.** Base de cobro menos la suma de los pagos registrados, **nunca negativo**. Si un cambio
-baja el total por debajo de lo pagado (quitar un servicio, bajar la cantidad de personas, quitar un
-salón; por ejemplo, el cliente quita un servicio que ya pagó), el sistema muestra antes un
-**cartel** que avisa la situación y pregunta si se sigue con el cambio o se cancela. Si se confirma:
-- el saldo queda en **$0**;
-- lo pagado de más se registra aparte como **no reintegrable**: se muestra en la cuenta del evento a
-  modo informativo y no se descuenta de nada;
-- lo que se agregue después se suma desde $0 y el cliente lo paga completo.
+**Saldo.** Base de cobro menos la suma de los pagos registrados. Si un cambio baja el total por
+debajo de lo pagado (quitar un servicio, bajar la cantidad de personas, quitar un salón), el sistema
+**pide confirmación** antes de guardar. La diferencia queda como **excedente**: un evento `Cobrado`
+sigue `Cobrado` y su cuenta muestra «Excedente» con un signo de aviso. **Lo que se agregue después se
+paga completo**, sin descontarse del excedente. El excedente se guarda **en cada pago** (`Pago.excedente`), empezando por el más reciente: no baja
+cuando el total vuelve a subir, y anular un pago saca solo la parte de ese pago. La confirmación la
+controla la API, y el evento se bloquea mientras se escribe, así dos personas a la vez no se pisan.
 
-Lo pagado de más **no se devuelve ni queda como crédito**: si el cliente pagó de más es porque lo
-pidió, y concuerda con la cláusula g) de las condiciones de contratación («el monto de la reserva no
-será reintegrado»). El sistema no compensa nada por su cuenta; trasladar un pago a otro evento del
-mismo cliente lo hace el personal a mano (ver «Pasar un pago a otro evento»). Reemplaza el saldo a
-favor del cliente que había decidido el PO el 16/10/2026. **Reunión 05/11/2026 → HU-52** (cambia el
-modelo). Hasta entonces el saldo puede quedar negativo y se muestra como saldo a favor.
+El sistema no devuelve ni compensa nada por su cuenta. Es un caso muy poco frecuente que la empresa
+arregla de forma personalizada, por lo general pasándolo como servicios de un evento futuro del mismo
+cliente (ver «Pasar un pago a otro evento»). Decisión del 23/12/2026.
 
 **Pasar un pago a otro evento.** Caso poco frecuente: el cliente pagó un servicio que no usó y se
 lo pasa a otro evento **suyo**. Se hace a mano: se **anula** el pago en el evento original (HU-35

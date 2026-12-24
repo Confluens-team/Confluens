@@ -14,9 +14,9 @@ propios). Antes, la entrevista con el Responsable de Eventos del 24/09/2026. **A
 del Sprint 6 (04/12/2026)**, con lo que está en `develop` al 12/12/2026 (PR #178): el Sprint 5 está en `main`
 desde el 19/11/2026 y el 6 espera su pase. Si otro documento contradice a `producto/dominio.md`, vale
 `dominio.md`. Las reglas decididas que el código todavía no cumple llevan la marca «Reunión
-05/11/2026 → HU-xx» (hoy solo HU-52).
+05/11/2026 → HU-xx» (hoy ninguna).
 
-**El proyecto no tiene sprint en curso:** el Sprint 6 fue el último. Lo que queda (HU-23, HU-52 y los
+**El proyecto no tiene sprint en curso:** el Sprint 6 fue el último. Lo que queda (HU-23 y los
 documentos de entrega, ya entregados) está en `producto/sprint-06.md`, «Cierre del sprint».
 
 ## Protocolo de carga

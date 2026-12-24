@@ -23,6 +23,9 @@ vi.mock('./presupuestos.repositorio.js', () => ({
   actualizarPresupuesto: vi.fn(),
   reemplazarLineas: vi.fn(),
   sumarPagos: vi.fn(),
+  bloquearEvento: vi.fn(),
+  sumarExcedente: vi.fn(),
+  apartarExcedente: vi.fn(),
   buscarDistribucionPorNombre: vi.fn(),
 }));
 
@@ -36,6 +39,8 @@ const actualizarEventoMock = vi.mocked(repo.actualizarEvento);
 const actualizarPresupuestoMock = vi.mocked(repo.actualizarPresupuesto);
 const reemplazarLineasMock = vi.mocked(repo.reemplazarLineas);
 const sumarPagosMock = vi.mocked(repo.sumarPagos);
+const bloquearEventoMock = vi.mocked(repo.bloquearEvento);
+const apartarExcedenteMock = vi.mocked(repo.apartarExcedente);
 const buscarDistribucionPorNombreMock = vi.mocked(repo.buscarDistribucionPorNombre);
 
 const app = crearApp();
@@ -221,6 +226,11 @@ beforeEach(() => {
   buscarSalonesPorIdsMock.mockResolvedValue([salonParana]);
   buscarSalonesPorIdsMock.mockResolvedValue([salonParana]);
   buscarServiciosPorIdsMock.mockResolvedValue([coffee, pantallas]);
+  // El evento bloqueado tiene el mismo estado que el que se leyó.
+  bloquearEventoMock.mockImplementation(async () => {
+    const leido = await buscarPresupuestoDetalladoMock.mock.results.at(-1)!.value;
+    return { estado: leido!.evento.estado, presupuestos: [] };
+  });
 });
 
 describe('GET /api/presupuestos/:id (HU-12)', () => {
@@ -1008,13 +1018,50 @@ describe('PATCH /api/presupuestos/:id sobre un evento confirmado (RN-09)', () =>
     });
   });
 
-  it('si lo pagado cubre el total nuevo, el evento pasa a Cobrado aunque el saldo quede negativo', async () => {
+  // La primera respuesta trae el importe que hay que confirmar.
+  const guardarConfirmando = async () => {
+    const aviso = await request(app)
+      .patch('/api/presupuestos/31')
+      .set('Cookie', [cookieRE])
+      .send(bodyBase);
+    const excedenteConfirmado = aviso.body.error.details[0].mensaje as string;
+    const respuesta = await request(app)
+      .patch('/api/presupuestos/31')
+      .set('Cookie', [cookieRE])
+      .send({ ...bodyBase, excedenteConfirmado });
+    return { aviso, respuesta, excedenteConfirmado };
+  };
+
+  it('si el total queda por debajo de lo pagado, pide confirmar el excedente y no guarda (HU-52)', async () => {
     sumarPagosMock.mockResolvedValue(D('300000'));
 
     const respuesta = await request(app)
       .patch('/api/presupuestos/31')
       .set('Cookie', [cookieRE])
       .send(bodyBase);
+
+    expect(respuesta.status).toBe(409);
+    expect(respuesta.body.error.details[0].campo).toBe('excedenteConfirmado');
+    expect(apartarExcedenteMock).not.toHaveBeenCalled();
+    expect(actualizarEventoMock).not.toHaveBeenCalled();
+    expect(reemplazarLineasMock).not.toHaveBeenCalled();
+  });
+
+  it('confirmado el importe, aparta la diferencia como excedente (HU-52)', async () => {
+    sumarPagosMock.mockResolvedValue(D('300000'));
+
+    const { respuesta, excedenteConfirmado } = await guardarConfirmando();
+
+    expect(respuesta.status).toBe(200);
+    const { total } = datosDelPresupuesto() as { total: string };
+    expect(excedenteConfirmado).toBe(D('300000').minus(total).toFixed(2));
+    expect(apartarExcedenteMock.mock.calls[0]![1].toFixed(2)).toBe(excedenteConfirmado);
+  });
+
+  it('si lo pagado cubre el total nuevo, el evento pasa a Cobrado', async () => {
+    sumarPagosMock.mockResolvedValue(D('300000'));
+
+    const { respuesta } = await guardarConfirmando();
 
     expect(respuesta.status).toBe(200);
     expect(datosDelEvento().estado).toBe('Cobrado');
