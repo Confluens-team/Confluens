@@ -12,10 +12,12 @@ import {
   horaDelEvento,
   hoyEnZonaEventos,
   porcentajesDelServicio,
-  porcentajesHastaEvento,
+  porcentajesGenerales,
   minutosDeHora,
   proyectarPrecioPorMeses,
   type TramoDeIncremento,
+  type AumentoGeneral,
+  aumentosEntre,
   type ChoquesDeConsulta,
   type ClienteDeConsulta,
   type ConsultaDetallada,
@@ -128,18 +130,18 @@ function exigirModalidadAdmitida(
 
 /**
  * RN-13: los precios del catálogo se proyectan a la fecha del evento con el porcentaje mensual,
- * compuesto, una vez por cada mes entre el actual y el del evento. Los tercerizados no se proyectan
+ * compuesto, una vez por cada aumento que entra entre hoy y la fecha del evento. Los tercerizados no se proyectan
  * (RN-10) y uno a cotizar sigue sin precio. La cuenta es la de @confluens/shared, la misma que
  * muestran el cotizador y el editor.
  */
-// RN-13 con tramos (HU-34): el porcentaje general de cada mes que hay entre hoy y la fecha de
+// RN-13 con tramos (HU-34): los aumentos que entran entre hoy y la fecha de
 // referencia del presupuesto (la del último día, HU-50). Vacía: no se proyecta.
 interface Proyeccion {
-  porcentajes: string[];
+  aumentos: AumentoGeneral[];
 }
 
 function proyeccionCon(tramos: readonly TramoDeIncremento[], fechaEvento: string): Proyeccion {
-  return { porcentajes: porcentajesHastaEvento(tramos, hoyEnZonaEventos(), fechaEvento) };
+  return { aumentos: aumentosEntre(tramos, hoyEnZonaEventos(), fechaEvento) };
 }
 
 async function proyeccionHasta(
@@ -149,13 +151,13 @@ async function proyeccionHasta(
   return proyeccionCon(await repo.obtenerTramosIncremento(), fechaEvento);
 }
 
-// El salón (y un servicio sin porcentaje propio) se proyecta con el porcentaje general de cada mes.
+// El salón (y un servicio sin porcentaje propio) se proyecta con el porcentaje general.
 function precioProyectado(precio: Prisma.Decimal, proyeccion: Proyeccion): string {
-  return proyectarPrecioPorMeses(precio.toFixed(2), proyeccion.porcentajes);
+  return proyectarPrecioPorMeses(precio.toFixed(2), porcentajesGenerales(proyeccion.aumentos));
 }
 
 // El precio de un servicio del catálogo a la fecha del evento. Un tercerizado no se proyecta
-// (RN-10); uno con porcentaje propio usa el suyo en cada mes, en lugar del general (HU-34).
+// (RN-10); uno con porcentaje propio usa el suyo una vez por mes, en lugar del general (HU-34).
 function precioVigenteDeServicio(
   servicio: {
     precio: Prisma.Decimal | null;
@@ -167,7 +169,7 @@ function precioVigenteDeServicio(
   if (servicio.precio === null || servicio.tercerizado) return servicio.precio;
   return proyectarPrecioPorMeses(
     servicio.precio.toFixed(2),
-    porcentajesDelServicio(proyeccion.porcentajes, servicio.porcentajeIncremento?.toFixed(2)),
+    porcentajesDelServicio(proyeccion.aumentos, servicio.porcentajeIncremento?.toFixed(2)),
   );
 }
 
@@ -2279,7 +2281,7 @@ const admiteRecalculo = (presupuesto: { estado: string; evento: { estado: string
 
 /**
  * Franco, 10/12/2026 (reemplaza al recálculo automático de HU-54): al cambiar el precio de un servicio
- * o de un salón, los tramos o el porcentaje propio, o con el aumento del día 1, los presupuestos ya
+ * o de un salón, los tramos o el porcentaje propio, o con el aumento mensual, los presupuestos ya
  * no se recalculan solos. Se marcan los `Estimado` de eventos `EnConsulta` cuyos precios cambiarían,
  * para que el Responsable de Eventos los recalcule o mantenga los anteriores según el cliente. Los
  * `Confirmado` (con seña) y los `Expirado` no se tocan.

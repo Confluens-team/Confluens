@@ -25,9 +25,10 @@ import {
   PORCENTAJE_IVA,
   PORCENTAJE_SENA,
   aplicarModalidad,
+  aumentosEntre,
   hoyEnZonaEventos,
   porcentajesDelServicio,
-  porcentajesHastaEvento,
+  porcentajesGenerales,
   proyectarPrecioPorMeses,
   type ModalidadServicio,
 } from '@confluens/shared';
@@ -755,8 +756,8 @@ async function main() {
       };
 
       for (const caso of CASOS) {
-        // RN-13 con tramos (HU-34): el porcentaje de cada mes hasta la fecha del evento.
-        const porcentajes = porcentajesHastaEvento(tramos, hoy, caso.fecha);
+        // RN-13 con tramos (HU-34): los aumentos hasta la fecha del evento.
+        const aumentos = aumentosEntre(tramos, hoy, caso.fecha);
         const emision =
           typeof caso.presupuesto.emision === 'string'
             ? instante(caso.presupuesto.emision, '10:00')
@@ -773,7 +774,7 @@ async function main() {
             const s = salon(nombre);
             const base =
               caso.jornada === 'completa' ? s.precioJornadaCompleta : s.precioMediaJornada;
-            const precio = proyectarPrecioPorMeses(base.toString(), porcentajes);
+            const precio = proyectarPrecioPorMeses(base.toString(), porcentajesGenerales(aumentos));
             lineas.push({
               salonId: s.id,
               descripcion: `Salón ${s.nombre} (${caso.jornada === 'completa' ? 'jornada completa' : 'media jornada'})`,
@@ -788,7 +789,7 @@ async function main() {
             const modalidad = linea.modalidad ?? 'Normal';
             const precioBase = proyectarPrecioPorMeses(
               s.precio.toString(),
-              porcentajesDelServicio(porcentajes, s.porcentajeIncremento?.toFixed(2)),
+              porcentajesDelServicio(aumentos, s.porcentajeIncremento?.toFixed(2)),
             );
             const unitario = aplicarModalidad(precioBase, modalidad);
             lineas.push({
