@@ -147,7 +147,9 @@ describe('eventos.repositorio: cancelar', () => {
   };
   // Cancela el personal: la auditoría toma el usuario de la sesión (HU-25 del backlog).
   const cancelarComo = (usuarioId: number) =>
-    conActor({ usuarioId, rol: 'RESPONSABLE_EVENTOS' }, () => cancelar(20, tx as never));
+    conActor({ usuarioId, rol: 'RESPONSABLE_EVENTOS' }, () =>
+      cancelar(20, 'Reservado', tx as never),
+    );
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -183,6 +185,17 @@ describe('eventos.repositorio: cancelar', () => {
     expect(queryRaw.mock.invocationCallOrder[0]!).toBeLessThan(
       presupuestoUpdateMany.mock.invocationCallOrder[0]!,
     );
+  });
+
+  // HU-52: un pago pudo cobrar el evento mientras la cancelación esperaba el bloqueo.
+  it('no cancela nada si el evento ya no está en el estado que se leyó', async () => {
+    eventoFindUniqueOrThrow.mockResolvedValue({ id: 20, estado: 'Cobrado' });
+
+    expect(await cancelarComo(1)).toBeNull();
+
+    expect(presupuestoUpdateMany).not.toHaveBeenCalled();
+    expect(eventoUpdate).not.toHaveBeenCalled();
+    expect(auditLogCreateMany).not.toHaveBeenCalled();
   });
 
   it('audita el estado del evento y el de cada presupuesto cancelado', async () => {
