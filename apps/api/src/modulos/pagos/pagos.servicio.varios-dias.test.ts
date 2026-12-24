@@ -44,6 +44,9 @@ function repoDeMentira(eventoDelRepo: ReturnType<typeof evento>, choques: Choque
     buscarDetallado: vi.fn(() => Promise.resolve(eventoDelRepo)),
     buscarMedioPagoActivo: vi.fn(() => Promise.resolve({ id: 1 })),
     sumarPagos: vi.fn(() => Promise.resolve(null)),
+    // El evento bloqueado está igual que el que se leyó.
+    bloquearEvento: vi.fn(() => Promise.resolve(eventoDelRepo)),
+    sumarExcedente: vi.fn(() => Promise.resolve(null)),
     buscarSolapamiento: vi.fn(),
     buscarChoquesPorDia: vi.fn(() => Promise.resolve(choques)),
     buscarConsultasSuperpuestas: vi.fn(() => Promise.resolve([])),

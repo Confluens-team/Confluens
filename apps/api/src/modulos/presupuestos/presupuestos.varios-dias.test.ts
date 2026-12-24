@@ -41,6 +41,9 @@ const iso = (fecha: Date) => fecha.toISOString().slice(0, 10);
 
 function repoDeMentira(porcentaje = '0') {
   return {
+    bloquearEvento: vi.fn(() => Promise.resolve({ estado: 'EnConsulta' })),
+    sumarExcedente: vi.fn(() => Promise.resolve(null)),
+    apartarExcedente: vi.fn((_id: number, _monto: unknown, _tx?: unknown) => Promise.resolve()),
     buscarClientePorCorreo: vi.fn(() => Promise.resolve({ id: 10 })),
     buscarClientePorUsuarioId: vi.fn(() =>
       Promise.resolve({ id: 10, nombre: 'Ana', correo: 'ana@example.com', telefono: '351' }),
@@ -340,6 +343,9 @@ describe('modificarPresupuesto con varios días (HU-50)', () => {
     const repo = {
       ...repoDeMentira(),
       buscarPresupuestoDetallado: vi.fn(() => Promise.resolve(presupuesto)),
+      bloquearEvento: vi.fn(() =>
+        Promise.resolve({ estado: (presupuesto as { evento: { estado: string } }).evento.estado }),
+      ),
       reemplazarDiasYLineas: vi.fn((_id: number, dias: { fecha: Date }[], _lineas?: unknown[]) =>
         Promise.resolve(new Map(dias.map((d, i) => [iso(d.fecha), 700 + i]))),
       ),
@@ -1108,6 +1114,7 @@ describe('modificarPresupuesto de un evento ya reservado, día por día (HU-50, 
     return {
       ...repoDeMentira(),
       buscarPresupuestoDetallado: vi.fn(() => Promise.resolve(presupuesto)),
+      bloquearEvento: vi.fn(() => Promise.resolve({ estado: presupuesto.evento.estado })),
       buscarChoquesPorDia: vi.fn(() => Promise.resolve(choques)),
       buscarDistribucionPorNombre: vi.fn(() => Promise.resolve(null)),
       sumarPagos: vi.fn(() => Promise.resolve(new Prisma.Decimal(pagado))),
@@ -1312,5 +1319,31 @@ describe('modificarPresupuesto de un evento ya reservado, día por día (HU-50, 
       comoRepo(pagado),
     ).catch(() => undefined);
     expect(pagado.actualizarEvento.mock.calls[0]![1]).toMatchObject({ estado: 'Cobrado' });
+  });
+
+  it('si el total queda por debajo de lo pagado, aparta la diferencia como excedente (HU-52)', async () => {
+    const r = repoReservado(['2040-04-30'], '250000');
+    await modificarPresupuesto(
+      77,
+      { dias: [dia('2040-04-30'), dia('2040-05-01')], excedenteConfirmado: '50000.00' } as never,
+      comoRepo(r),
+    ).catch(() => undefined);
+
+    expect(r.actualizarEvento.mock.calls[0]![1]).toMatchObject({ estado: 'Cobrado' });
+    expect(r.apartarExcedente.mock.calls[0]![1]!.toString()).toBe('50000');
+  });
+
+  it('sin confirmar ese importe no guarda nada y lo informa (HU-52)', async () => {
+    const r = repoReservado(['2040-04-30'], '250000');
+
+    await expect(
+      modificarPresupuesto(
+        77,
+        { dias: [dia('2040-04-30'), dia('2040-05-01')], excedenteConfirmado: '1.00' } as never,
+        comoRepo(r),
+      ),
+    ).rejects.toMatchObject({ status: 409 });
+    expect(r.apartarExcedente).not.toHaveBeenCalled();
+    expect(r.reemplazarDiasYLineas).not.toHaveBeenCalled();
   });
 });
