@@ -21,6 +21,10 @@ vi.mock('../presupuestos/presupuestos.servicio.js', async (original) => ({
   ...(await original<typeof ServicioPresupuestos>()),
   marcarPreciosDesactualizados: vi.fn(),
 }));
+// El aumento del tarifario se prueba en incremento-mensual.trabajo.test.ts.
+vi.mock('../../trabajos/incremento-mensual.trabajo.js', () => ({
+  aplicarIncrementoMensual: vi.fn(),
+}));
 
 const repo = await import('./configuracion-precios.repositorio.js');
 const obtenerTramosMock = vi.mocked(repo.obtenerTramos);
@@ -29,6 +33,8 @@ const alGeneralMock = vi.mocked(repo.pasarServiciosAlGeneral);
 const ultimaMock = vi.mocked(repo.ultimaActualizacion);
 const { marcarPreciosDesactualizados } = await import('../presupuestos/presupuestos.servicio.js');
 const recalcularMock = vi.mocked(marcarPreciosDesactualizados);
+const { aplicarIncrementoMensual } = await import('../../trabajos/incremento-mensual.trabajo.js');
+const aplicarMock = vi.mocked(aplicarIncrementoMensual);
 
 const app = crearApp();
 
@@ -53,6 +59,7 @@ const dosTramos = [
 beforeEach(() => {
   vi.clearAllMocks();
   alGeneralMock.mockResolvedValue(0);
+  aplicarMock.mockResolvedValue([]);
 });
 
 describe('GET /api/configuracion-precios (RN-13, HU-34)', () => {
@@ -130,6 +137,18 @@ describe('PUT /api/configuracion-precios (RN-10, HU-34)', () => {
     expect(respuesta.body.data.tramos).toHaveLength(2);
   });
 
+  it('revisa el aumento de hoy al guardar; si falla, los tramos quedan guardados', async () => {
+    aplicarMock.mockRejectedValue(new Error('sin base'));
+    const registro = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const respuesta = await guardar({ tramos: dosTramos });
+
+    expect(respuesta.status).toBe(200);
+    expect(aplicarMock).toHaveBeenCalledOnce();
+    expect(registro).toHaveBeenCalled();
+    registro.mockRestore();
+  });
+
   it('pasa al general los servicios elegidos, en la misma transacción', async () => {
     await guardar({ tramos: dosTramos, serviciosAlGeneral: [3, 7] });
 
@@ -151,6 +170,7 @@ describe('PUT /api/configuracion-precios (RN-10, HU-34)', () => {
     expect(respuesta.status).toBe(400);
     expect(reemplazarMock).not.toHaveBeenCalled();
     expect(recalcularMock).not.toHaveBeenCalled();
+    expect(aplicarMock).not.toHaveBeenCalled();
   });
 
   it('el cliente no lo puede cambiar', async () => {

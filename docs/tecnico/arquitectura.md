@@ -67,9 +67,10 @@ aunque se active en el Sprint 2.
 - **Expiración de presupuestos** (RN-08, `trabajos/vigencia.trabajo.ts`): pasa a `Expirado` los
   `Estimado` con `venceEn` vencido. Corre al levantar la API y después cada hora. No cancela
   eventos ni borra nada.
-- **Incremento mensual de precios** (RN-10): el día 1 de cada mes sube los servicios propios con su
-  porcentaje propio o con el general del tramo vigente, y los salones con el general, y registra un
-  `IncrementoAplicado`. Si la API estuvo apagada ese día, lo aplica al levantar, mes por mes. No
+- **Incremento mensual de precios** (RN-10): el día que empieza cada tramo, y ese mismo día de cada
+  mes, sube los servicios propios con su porcentaje propio o con el del tramo, y los salones con el
+  del tramo, y registra un `IncrementoAplicado`. Corre al levantar la API, cada hora y al guardar los
+  tramos; si la API estuvo apagada ese día, lo aplica al levantar, uno por uno. No
   toca tercerizados ni presupuestos `Confirmado`. Queda en la auditoría a nombre del Sistema.
 
 **No existe** una tarea de cancelación automática por falta de seña (se eliminó en la entrevista

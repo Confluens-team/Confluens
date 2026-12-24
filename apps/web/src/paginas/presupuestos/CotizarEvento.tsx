@@ -551,7 +551,7 @@ export function CotizarEvento({
   // HU-34: cada mes con el porcentaje de su tramo; un servicio con el suyo propio si tiene.
   const tramos = configuracion.data?.tramos ?? [];
   const proyector = proyectorDePrecios(tramos);
-  const meses = fechaDeReferencia ? proyector.meses(fechaDeReferencia) : 0;
+  const hayAumento = fechaDeReferencia ? proyector.proyecta(fechaDeReferencia) : false;
   const proyectar = (precio: string) =>
     fechaDeReferencia ? proyector.general(precio, fechaDeReferencia) : precio;
   const precioDeSalonEn = (salon: SalonConDistribuciones, jornadaDelDia: TipoJornada) =>
@@ -1798,7 +1798,7 @@ export function CotizarEvento({
                     </div>
                   </dl>
                   <p className="mt-1 text-right text-xs text-muted-foreground">
-                    {meses > 0 && tramos.some((t) => Number(t.porcentaje) > 0)
+                    {hayAumento
                       ? `Precios proyectados a la fecha del evento (${textoDelIncremento(tramos)})`
                       : `Precios de ${mesVigente}`}
                   </p>

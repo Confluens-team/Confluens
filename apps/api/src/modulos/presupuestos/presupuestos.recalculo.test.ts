@@ -18,6 +18,15 @@ import {
 
 const D = (valor: string) => new Prisma.Decimal(valor);
 
+// Un aumento por mes, con esos porcentajes.
+const proyeccion = (porcentajes: string[]) => ({
+  aumentos: porcentajes.map((porcentaje, i) => ({
+    fecha: `2027-${String(i + 1).padStart(2, '0')}-01`,
+    porcentaje,
+    primeroDelMes: true,
+  })),
+});
+
 const parana = {
   id: 5,
   nombre: 'Paraná',
@@ -87,7 +96,7 @@ const lineasGuardadas = [
 ] as LineaParaRecalcular[];
 
 describe('recalcularLineas (HU-54)', () => {
-  const { lineas, total } = recalcularLineas(lineasGuardadas, { porcentajes: ['10'] });
+  const { lineas, total } = recalcularLineas(lineasGuardadas, proyeccion(['10']));
 
   it('el salón toma el precio de su jornada, proyectado con el porcentaje nuevo (RN-13)', () => {
     expect(lineas[0]).toMatchObject({
@@ -166,7 +175,7 @@ describe('marcarPreciosDesactualizados (Franco, 10/12/2026)', () => {
   });
 
   it('desmarca el que ya coincide con el catálogo', async () => {
-    const alDia = recalcularLineas(presupuestoViejo().lineas as never, { porcentajes: [] }).lineas;
+    const alDia = recalcularLineas(presupuestoViejo().lineas as never, proyeccion([])).lineas;
     const repo = repoCon([
       presupuestoViejo({
         lineas: alDia.map((l, i) => ({ ...presupuestoViejo().lineas[i], ...l })),
@@ -183,7 +192,7 @@ describe('marcarPreciosDesactualizados (Franco, 10/12/2026)', () => {
 
   it('no vuelve a marcar el recálculo que el Responsable de Eventos ya descartó', async () => {
     const descartado = firmaDeLineas(
-      recalcularLineas(presupuestoViejo().lineas as never, { porcentajes: [] }).lineas,
+      recalcularLineas(presupuestoViejo().lineas as never, proyeccion([])).lineas,
     );
     const repo = repoCon([presupuestoViejo({ recalculoDescartado: descartado })]);
 
@@ -211,7 +220,7 @@ describe('marcarPreciosDesactualizados (Franco, 10/12/2026)', () => {
   });
 });
 
-describe('el aumento del día 1 no deja precios viejos (RN-10, RN-13)', () => {
+describe('el aumento mensual no deja precios viejos (RN-10, RN-13)', () => {
   it('subir el precio de lista un mes y proyectar uno menos da lo mismo, al centavo', () => {
     const precio = '1234.57';
     const porcentajes = ['3.5', '2.25', '4'];
@@ -226,10 +235,11 @@ describe('el aumento del día 1 no deja precios viejos (RN-10, RN-13)', () => {
         subtotal: D('0'),
       }) as LineaParaRecalcular;
 
-    const antes = recalcularLineas([coffee(precio)], { porcentajes });
-    const despues = recalcularLineas([coffee(proyectarPrecioPorMeses(precio, ['3.5']))], {
-      porcentajes: porcentajes.slice(1),
-    });
+    const antes = recalcularLineas([coffee(precio)], proyeccion(porcentajes));
+    const despues = recalcularLineas(
+      [coffee(proyectarPrecioPorMeses(precio, ['3.5']))],
+      proyeccion(porcentajes.slice(1)),
+    );
     expect(firmaDeLineas(despues.lineas)).toBe(firmaDeLineas(antes.lineas));
   });
 });
@@ -286,7 +296,7 @@ describe('decidirPrecios (Franco, 10/12/2026)', () => {
     expect(datos).toEqual({
       preciosDesactualizadosEn: null,
       recalculoDescartado: firmaDeLineas(
-        recalcularLineas(presupuestoViejo().lineas as never, { porcentajes: [] }).lineas,
+        recalcularLineas(presupuestoViejo().lineas as never, proyeccion([])).lineas,
       ),
     });
   });
@@ -326,22 +336,23 @@ describe('recalcularLineas con tramos y porcentaje propio (HU-34)', () => {
     }) as LineaParaRecalcular;
 
   it('el salón y un servicio sin porcentaje propio usan el general de cada mes', () => {
-    const { lineas } = recalcularLineas([lineasGuardadas[0]!, lunch(null)], {
-      porcentajes: ['10', '5'],
-    });
+    const { lineas } = recalcularLineas(
+      [lineasGuardadas[0]!, lunch(null)],
+      proyeccion(['10', '5']),
+    );
     // 100000 × 1,10 × 1,05 y 1000 × 1,10 × 1,05.
     expect(lineas[0]).toMatchObject({ precioUnitario: '115500.00' });
     expect(lineas[1]).toMatchObject({ precioBase: '1155.00', subtotal: '2310.00' });
   });
 
   it('un servicio con porcentaje propio usa el suyo en cada mes, no el general', () => {
-    const { lineas } = recalcularLineas([lunch(D('2'))], { porcentajes: ['10', '5'] });
+    const { lineas } = recalcularLineas([lunch(D('2'))], proyeccion(['10', '5']));
     // 1000 × 1,02 × 1,02.
     expect(lineas[0]).toMatchObject({ precioBase: '1040.40', subtotal: '2080.80' });
   });
 
   it('sin meses por delante no se proyecta, tenga o no porcentaje propio', () => {
-    const { lineas } = recalcularLineas([lunch(D('2'))], { porcentajes: [] });
+    const { lineas } = recalcularLineas([lunch(D('2'))], proyeccion([]));
     expect(lineas[0]).toMatchObject({ precioBase: '1000.00' });
   });
 });

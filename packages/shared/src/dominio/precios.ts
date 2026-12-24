@@ -36,18 +36,8 @@ export function aplicarModalidad(
   );
 }
 
-// Meses calendario entre el mes de `hoy` y el del evento, los dos como YYYY-MM-DD. El incremento se
-// aplica el primer día de cada mes (S-10), así que un evento en el mes en curso, o en uno pasado,
-// no se proyecta.
-export function mesesHastaEvento(hoy: string, fechaEvento: string): number {
-  const [anioHoy = 0, mesHoy = 0] = hoy.split('-').map(Number);
-  const [anioEvento = 0, mesEvento = 0] = fechaEvento.split('-').map(Number);
-  return Math.max(0, (anioEvento - anioHoy) * 12 + (mesEvento - mesHoy));
-}
-
 // RN-13 con un porcentaje por mes (HU-34): el precio se proyecta mes a mes, compuesto, con el
-// porcentaje de cada mes. Se redondea al centavo una vez por mes, como si el aumento se hubiera
-// aplicado al tarifario cada día 1.
+// porcentaje de cada aumento. Se redondea al centavo en cada uno, igual que al subir el tarifario.
 export function proyectarPrecioPorMeses(
   precio: number | string,
   porcentajes: readonly (number | string)[],
@@ -85,31 +75,66 @@ export function porcentajeDelDia(tramos: readonly TramoDeIncremento[], fecha: st
   return tramo?.porcentaje ?? '0';
 }
 
-// RN-13 con tramos (HU-34): el porcentaje de cada mes que hay entre el mes de `hoy` y el del evento.
-// El aumento se aplica el día 1 de cada mes (S-10) con el tramo vigente ese día: un evento en el
-// mes en curso, o en uno pasado, no se proyecta (lista vacía).
-export function porcentajesHastaEvento(
-  tramos: readonly TramoDeIncremento[],
-  hoy: string,
-  fechaEvento: string,
-): string[] {
-  const [anio = 0, mes = 0] = hoy.split('-').map(Number);
-  return Array.from({ length: mesesHastaEvento(hoy, fechaEvento) }, (_, i) => {
-    const indice = anio * 12 + (mes - 1) + i + 1;
-    const primerDia = `${Math.floor(indice / 12)}-${String((indice % 12) + 1).padStart(2, '0')}-01`;
-    return porcentajeDelDia(tramos, primerDia);
-  });
+// Un aumento del tarifario: el día que entra y el porcentaje general de su tramo.
+export interface AumentoGeneral {
+  fecha: string;
+  porcentaje: string;
+  // El primer aumento de su mes calendario. Si un tramo empieza a mitad de mes, ese mes puede tener
+  // dos; un servicio con porcentaje propio sube solo con el primero, una vez por mes.
+  primeroDelMes: boolean;
 }
 
-// Los porcentajes con que se proyecta un servicio: los generales, o su porcentaje propio en cada
-// uno de esos meses si tiene (HU-34: el propio reemplaza al general, no se suman).
+// La misma fecha `meses` después. Si ese mes no tiene el día, el último: 31/01 → 28/02 → 31/03 (se
+// cuenta siempre desde el inicio del tramo, así no se corre).
+function sumarMeses(fecha: string, meses: number): string {
+  const [anio = 0, mes = 0, dia = 0] = fecha.split('-').map(Number);
+  const indice = anio * 12 + (mes - 1) + meses;
+  const anioNuevo = Math.floor(indice / 12);
+  const mesNuevo = (indice % 12) + 1;
+  const ultimoDia = new Date(Date.UTC(anioNuevo, mesNuevo, 0)).getUTCDate();
+  const dosCifras = (numero: number) => String(numero).padStart(2, '0');
+  return `${anioNuevo}-${dosCifras(mesNuevo)}-${dosCifras(Math.min(dia, ultimoDia))}`;
+}
+
+// RN-10 / RN-13 con tramos (S-10): los aumentos que entran después de `despuesDe` y hasta `hasta`
+// inclusive, en orden. Cada tramo sube los precios el día que empieza y ese mismo día de cada mes,
+// mientras dura. La usan la proyección a la fecha del evento y el trabajo que sube el tarifario: así
+// los dos cuentan los mismos aumentos.
+export function aumentosEntre(
+  tramos: readonly TramoDeIncremento[],
+  despuesDe: string,
+  hasta: string,
+): AumentoGeneral[] {
+  const fechas = tramos.flatMap((tramo) => {
+    const fin = tramo.hasta !== null && tramo.hasta < hasta ? tramo.hasta : hasta;
+    const delTramo: { fecha: string; porcentaje: string }[] = [];
+    for (let i = 0, fecha = tramo.desde; fecha <= fin; fecha = sumarMeses(tramo.desde, ++i)) {
+      delTramo.push({ fecha, porcentaje: tramo.porcentaje });
+    }
+    return delTramo;
+  });
+  fechas.sort((a, b) => a.fecha.localeCompare(b.fecha));
+  return fechas
+    .map((aumento, i) => ({
+      ...aumento,
+      primeroDelMes: fechas[i - 1]?.fecha.slice(0, 7) !== aumento.fecha.slice(0, 7),
+    }))
+    .filter(({ fecha }) => fecha > despuesDe);
+}
+
+// Los porcentajes con que se proyecta el salón, o un servicio sin porcentaje propio.
+export const porcentajesGenerales = (aumentos: readonly AumentoGeneral[]): string[] =>
+  aumentos.map(({ porcentaje }) => porcentaje);
+
+// Los porcentajes con que se proyecta un servicio: los generales, o el propio una vez por mes si
+// tiene (HU-34: el propio reemplaza al general, no se suman).
 export function porcentajesDelServicio(
-  generales: readonly string[],
+  aumentos: readonly AumentoGeneral[],
   porcentajePropio: string | null | undefined,
 ): string[] {
   return porcentajePropio === null || porcentajePropio === undefined
-    ? [...generales]
-    : generales.map(() => porcentajePropio);
+    ? porcentajesGenerales(aumentos)
+    : aumentos.filter(({ primeroDelMes }) => primeroDelMes).map(() => porcentajePropio);
 }
 
 const FORMATO_FECHA_EVENTO = new Intl.DateTimeFormat('en-CA', {
