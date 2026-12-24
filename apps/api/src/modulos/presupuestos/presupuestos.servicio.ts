@@ -1862,6 +1862,8 @@ export async function darDeBajaPresupuesto(
   exigirConsultaEnCurso(presupuesto, 'dar de baja');
 
   await repo.crearEnTransaccion(async (tx) => {
+    // Primero el evento, igual que los pagos. Si mientras tanto una seña lo reservó, no se da de baja.
+    await bloquearSinCambios(presupuesto, repo, tx);
     await repo.actualizarPresupuesto(id, { estado: 'Cancelado' }, tx);
     await repo.actualizarEvento(presupuesto.eventoId, { estado: 'Cancelado' }, tx);
   });

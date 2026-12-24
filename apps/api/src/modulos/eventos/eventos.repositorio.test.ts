@@ -138,7 +138,9 @@ describe('eventos.repositorio: cancelar', () => {
   const eventoUpdate = vi.fn();
   const eventoFindUniqueOrThrow = vi.fn();
   const auditLogCreateMany = vi.fn();
+  const queryRaw = vi.fn();
   const tx = {
+    $queryRaw: queryRaw,
     presupuesto: { updateMany: presupuestoUpdateMany, findMany: presupuestoFindMany },
     evento: { update: eventoUpdate, findUniqueOrThrow: eventoFindUniqueOrThrow },
     auditLog: { createMany: auditLogCreateMany },
@@ -170,7 +172,17 @@ describe('eventos.repositorio: cancelar', () => {
   it('no toca los pagos del evento', async () => {
     await cancelarComo(1);
 
-    expect(Object.keys(tx).sort()).toEqual(['auditLog', 'evento', 'presupuesto']);
+    expect(Object.keys(tx).sort()).toEqual(['$queryRaw', 'auditLog', 'evento', 'presupuesto']);
+  });
+
+  // HU-52: los pagos bloquean primero el evento. En el orden inverso las dos operaciones se traban.
+  it('bloquea el evento antes de tocar sus presupuestos', async () => {
+    await cancelarComo(1);
+
+    expect(queryRaw.mock.calls[0]![0].join('?')).toContain('FOR UPDATE');
+    expect(queryRaw.mock.invocationCallOrder[0]!).toBeLessThan(
+      presupuestoUpdateMany.mock.invocationCallOrder[0]!,
+    );
   });
 
   it('audita el estado del evento y el de cada presupuesto cancelado', async () => {

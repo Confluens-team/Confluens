@@ -95,6 +95,7 @@ export function nombreDeCampo(campo: string): string {
 }
 
 const CAMPOS_EN_PESOS = new Set([
+  'excedente',
   'monto',
   'precio',
   'precioBase',
