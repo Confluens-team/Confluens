@@ -1,10 +1,12 @@
 import {
   type ChoqueDeSalon,
+  type EstadoEvento,
   ESTADOS_QUE_OCUPAN_SALON,
   type FiltrosAgenda,
 } from '@confluens/shared';
 
 import { enTransaccion, registrarAuditoria, registrarAuditorias } from '../../lib/auditoria.js';
+import { bloquearEvento } from '../../lib/excedente-de-evento.js';
 import { prisma } from '../../lib/prisma.js';
 import { salonesDelEvento } from '../presupuestos/presupuestos.repositorio.js';
 import type { Prisma } from '../../generated/prisma/client.js';
@@ -319,9 +321,18 @@ export async function guardarObservacionesDelDia(
 }
 
 // Cancelar el evento también cancela su(s) presupuesto(s) activos: un evento Cancelado no puede
-// dejar un Presupuesto Estimado/Confirmado huérfano.
-export async function cancelar(id: number, tx: Prisma.TransactionClient = prisma) {
+// dejar un Presupuesto Estimado/Confirmado huérfano. Devuelve null, sin tocar nada, si el evento ya no
+// está en `estadoLeido`: un pago pudo reservarlo o cobrarlo mientras se esperaba el bloqueo.
+export async function cancelar(
+  id: number,
+  estadoLeido: EstadoEvento,
+  tx: Prisma.TransactionClient = prisma,
+) {
   return enTransaccion(tx, async (t) => {
+    // Primero el evento, igual que los pagos: en el orden inverso, cobrar la seña y cancelar a la vez
+    // se esperan entre sí y la base corta una de las dos (HU-52).
+    const actual = await bloquearEvento(id, t);
+    if (actual.estado !== estadoLeido) return null;
     const activos = { eventoId: id, estado: { in: ['Estimado' as const, 'Confirmado' as const] } };
     const presupuestos = await t.presupuesto.findMany({
       where: activos,

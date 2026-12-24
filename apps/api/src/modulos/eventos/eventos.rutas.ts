@@ -152,7 +152,10 @@ registroOpenApi.registerPath({
   responses: {
     200: { description: 'Evento cancelado', content: respuestaEvento },
     404: { description: 'No existe el evento' },
-    409: { description: 'El evento no admite cancelación (estado Cobrado o ya Cancelado)' },
+    409: {
+      description:
+        'El evento no admite cancelación (estado Cobrado o ya Cancelado), o cambió de estado mientras se cancelaba',
+    },
     401: { description: 'Sin sesión activa' },
     403: { description: 'La sesión no es del personal' },
   },

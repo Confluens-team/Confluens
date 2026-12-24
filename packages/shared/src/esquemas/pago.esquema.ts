@@ -106,8 +106,8 @@ export const esquemaSaldoEvento = z.object({
   incluyeIva: z.boolean(),
   pagado: esquemaImporte,
   excedente: esquemaImporte,
-  // Como esquemaImporte, pero con signo: es el único importe del sistema que puede ser negativo.
-  saldo: z.string().regex(/^-?\d{1,10}(\.\d{1,2})?$/, 'Importe inválido'),
+  // Nunca es negativo: lo pagado de más va en `excedente`.
+  saldo: esquemaImporte,
   porcentajeAbonado: z.number(),
   montoSena: esquemaImporte,
   senaAlcanzada: z.boolean(),

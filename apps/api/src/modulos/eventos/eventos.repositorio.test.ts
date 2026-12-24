@@ -138,14 +138,18 @@ describe('eventos.repositorio: cancelar', () => {
   const eventoUpdate = vi.fn();
   const eventoFindUniqueOrThrow = vi.fn();
   const auditLogCreateMany = vi.fn();
+  const queryRaw = vi.fn();
   const tx = {
+    $queryRaw: queryRaw,
     presupuesto: { updateMany: presupuestoUpdateMany, findMany: presupuestoFindMany },
     evento: { update: eventoUpdate, findUniqueOrThrow: eventoFindUniqueOrThrow },
     auditLog: { createMany: auditLogCreateMany },
   };
   // Cancela el personal: la auditoría toma el usuario de la sesión (HU-25 del backlog).
   const cancelarComo = (usuarioId: number) =>
-    conActor({ usuarioId, rol: 'RESPONSABLE_EVENTOS' }, () => cancelar(20, tx as never));
+    conActor({ usuarioId, rol: 'RESPONSABLE_EVENTOS' }, () =>
+      cancelar(20, 'Reservado', tx as never),
+    );
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -170,7 +174,28 @@ describe('eventos.repositorio: cancelar', () => {
   it('no toca los pagos del evento', async () => {
     await cancelarComo(1);
 
-    expect(Object.keys(tx).sort()).toEqual(['auditLog', 'evento', 'presupuesto']);
+    expect(Object.keys(tx).sort()).toEqual(['$queryRaw', 'auditLog', 'evento', 'presupuesto']);
+  });
+
+  // HU-52: los pagos bloquean primero el evento. En el orden inverso las dos operaciones se traban.
+  it('bloquea el evento antes de tocar sus presupuestos', async () => {
+    await cancelarComo(1);
+
+    expect(queryRaw.mock.calls[0]![0].join('?')).toContain('FOR UPDATE');
+    expect(queryRaw.mock.invocationCallOrder[0]!).toBeLessThan(
+      presupuestoUpdateMany.mock.invocationCallOrder[0]!,
+    );
+  });
+
+  // HU-52: un pago pudo cobrar el evento mientras la cancelación esperaba el bloqueo.
+  it('no cancela nada si el evento ya no está en el estado que se leyó', async () => {
+    eventoFindUniqueOrThrow.mockResolvedValue({ id: 20, estado: 'Cobrado' });
+
+    expect(await cancelarComo(1)).toBeNull();
+
+    expect(presupuestoUpdateMany).not.toHaveBeenCalled();
+    expect(eventoUpdate).not.toHaveBeenCalled();
+    expect(auditLogCreateMany).not.toHaveBeenCalled();
   });
 
   it('audita el estado del evento y el de cada presupuesto cancelado', async () => {

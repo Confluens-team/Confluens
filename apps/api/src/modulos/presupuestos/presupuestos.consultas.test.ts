@@ -1431,6 +1431,16 @@ describe('POST /api/presupuestos/:id/dar-de-baja (HU-22)', () => {
     expect(reemplazarSalonesDelEventoMock).not.toHaveBeenCalled();
   });
 
+  it('responde 409 y no toca nada si una seña reservó el evento mientras tanto (HU-52)', async () => {
+    bloquearEventoMock.mockResolvedValue({ estado: 'Reservado', presupuestos: [] });
+
+    const respuesta = await darDeBaja();
+
+    expect(respuesta.status).toBe(409);
+    expect(actualizarPresupuestoMock).not.toHaveBeenCalled();
+    expect(actualizarEventoMock).not.toHaveBeenCalled();
+  });
+
   it('responde 409 si el presupuesto está Confirmado: un evento reservado se cancela por HU-23', async () => {
     buscarPresupuestoDetalladoMock.mockResolvedValue(
       consulta({ estado: 'Confirmado' }, { estado: 'Reservado' }),
