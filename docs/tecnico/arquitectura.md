@@ -48,7 +48,7 @@ módulos (ver `AGENTS.md`).
 | Base de datos | PostgreSQL 16 (Neon en la nube, Docker en local) |
 | Tests | Vitest, Supertest, React Testing Library |
 | CI/CD | GitHub Actions |
-| Deploy | Vercel (web), Render (api), Neon (base) |
+| Deploy | Cloudflare Workers (web, ADR 0016), Render (api), Neon (base) |
 | Servicios externos | Resend (correo), Cloudinary (fotos de la landing), Bird Verify (verificación del celular), enlace `wa.me` (aviso por WhatsApp) |
 
 Las versiones se fijan sin `^` ni `~` en los `package.json`, para que los tres entornos de

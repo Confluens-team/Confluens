@@ -1,4 +1,4 @@
-# Blueprint de Render para la API (apps/api). La web va en Vercel (vercel.json) y la base en Neon.
+# Blueprint de Render para la API (apps/api). La web va en Cloudflare Workers (wrangler.jsonc) y la base en Neon.
 # Para aplicarlo: Render → New → Blueprint → elegir este repo. Render pide en el dashboard las
 # variables marcadas con `sync: false` (son secretos, no se commitean).
 services:
@@ -37,7 +37,7 @@ services:
       # Connection string de Neon SIN pooling: la usa el CLI de Prisma para las migraciones.
       - key: DIRECT_URL
         sync: false
-      # URL pública del front en Vercel, sin barra final. CORS la exige exacta porque la cookie
+      # URL pública de la web, sin barra final. CORS la exige exacta porque la cookie
       # de sesión viaja con credentials:true, que no admite origin comodín.
       - key: FRONTEND_URL
         sync: false

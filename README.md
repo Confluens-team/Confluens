@@ -21,9 +21,10 @@ npm run dev
 
 ## Despliegue
 
-Tres servicios, todos en capa gratuita: **Neon** (PostgreSQL), **Render** (API) y **Vercel** (web).
+Tres servicios, todos en capa gratuita: **Neon** (PostgreSQL), **Render** (API) y **Cloudflare
+Workers** (web).
 El `.env` de la raíz sigue apuntando a la base de Docker para desarrollar en local: las credenciales
-de la nube **no** se escriben ahí, se cargan en los paneles de Render y Vercel.
+de la nube **no** se escriben ahí, se cargan en los paneles de Render y Cloudflare.
 
 ### 1. Neon
 
@@ -63,27 +64,58 @@ DATABASE_URL="<la-pooled-de-neon>" npm run usuario:crear -w @confluens/api
 `render.yaml` ya define el servicio: build del monorepo, `prisma migrate deploy`, health check en
 `/api/salud` y `JWT_SECRET` generado por Render. En Render: **New → Blueprint** y elegir el repo.
 
-Solo pide tres variables a mano: `DATABASE_URL`, `DIRECT_URL` y `FRONTEND_URL` (la URL de Vercel del
-paso 3, sin barra final).
+Solo pide tres variables a mano: `DATABASE_URL`, `DIRECT_URL` y `FRONTEND_URL` (la URL pública
+de la web, sin barra final).
 
 > El plan free suspende el servicio tras 15 minutos de inactividad y el primer request después
 > tarda cerca de un minuto. Conviene despertar la API antes de una demostración.
 
-### 3. Vercel (web)
+### 3. Cloudflare Workers (web)
 
-`vercel.json` ya define el build y el rewrite a `index.html` que necesita react-router. Importar el
-repo en Vercel y agregar una sola variable:
+`wrangler.jsonc` define qué se publica y el rewrite a `index.html` que necesita react-router
+([ADR 0016](docs/tecnico/adr/0016-web-en-cloudflare-workers.md)). En Cloudflare: **Workers & Pages →
+Create → importar el repo**, con el nombre `confluens-web`, y cargar en **Settings → Build**:
 
-- `VITE_API_URL` = la URL del servicio de Render, **sin** `/api` al final.
+| Campo             | Valor                                                                   |
+| ----------------- | ----------------------------------------------------------------------- |
+| Production branch | `main`                                                                  |
+| Root directory    | la raíz del repo                                                        |
+| Build command     | `npm run build -w @confluens/shared && npm run build -w @confluens/web` |
+| Deploy command    | `npx wrangler@4.177.0 deploy`                                           |
+| Preview command   | `npx wrangler@4.177.0 preview`                                          |
 
-Vite incorpora las variables `VITE_*` en el bundle **durante el build**, así que hay que cargarla
-antes del primer deploy; si se cambia después, hay que volver a deployar.
+Y estas variables de build (**Build variables and secrets**):
 
-### Orden y dependencia circular
+- `VITE_API_URL` = la URL pública de la API, **sin** `/api` al final.
+- `NODE_VERSION` = `22`. Wrangler exige Node 22.19 o más y `.nvmrc` fija el 20: confirmar en el log
+  del primer build que use la 22.
 
-Render necesita la URL de Vercel y Vercel la de Render. Se resuelve en este orden: desplegar Vercel
-primero (la web queda sin API), cargar esa URL en `FRONTEND_URL` de Render, desplegar la API y
-recién entonces poner `VITE_API_URL` en Vercel y volver a deployar.
+Vite incorpora las variables `VITE_*` en el bundle **durante el build**, así que hay que cargarlas
+antes del primer deploy; si se cambian después, hay que volver a deployar.
+
+En la URL `workers.dev` y en las previews la web carga, pero no se conecta con la API: CORS solo
+admite el origen de `FRONTEND_URL`.
+
+### 4. Dominio
+
+El DNS de `losabuelos.com.ar` está en Cloudflare. Para que `www` apunte al Worker:
+
+1. Anotar los registros actuales de `www` y del dominio sin `www`: son la vuelta atrás.
+2. Borrar el registro de `www` (Cloudflare no conecta un dominio que ya tiene un CNAME) y agregar
+   `www.losabuelos.com.ar` en el Worker: **Settings → Domains & Routes → Add → Custom Domain**. Entre
+   los dos pasos el sitio no responde.
+3. Dejar el registro del dominio sin `www` con el proxy activado y crear una **Redirect Rule** de
+   `http*://losabuelos.com.ar/*` a `https://www.losabuelos.com.ar/${2}`, con código 301 y conservando
+   la query string.
+4. Activar **Always Use HTTPS** (**SSL/TLS → Edge Certificates**). Vercel redirigía solo de HTTP a
+   HTTPS; sin esto, el login falla al entrar por `http://`.
+
+No tocar los registros de `api` ni los de correo (MX, SPF y DKIM).
+
+### Variables cruzadas
+
+`FRONTEND_URL` (Render) y `VITE_API_URL` (Cloudflare) apuntan una a la otra. Con dominios propios se
+conocen de antemano: `https://www.losabuelos.com.ar` y `https://api.losabuelos.com.ar`.
 
 ## Documentación
 
