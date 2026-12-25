@@ -1,0 +1,15 @@
+// Despliegue de la web (apps/web) en Cloudflare Workers, solo archivos estáticos (ADR 0016).
+// El build, las variables y los comandos se cargan en el panel de Cloudflare: ver README.
+{
+  "name": "confluens-web",
+  "compatibility_date": "2026-12-24",
+  "assets": {
+    "directory": "./apps/web/dist",
+    // Cualquier ruta que no sea un archivo devuelve index.html: la resuelve react-router.
+    "not_found_handling": "single-page-application",
+  },
+  // El dominio propio no se declara acá: se conecta desde el panel. Con "routes", el primer
+  // despliegue intentaría tomar www.losabuelos.com.ar.
+  "workers_dev": true,
+  "preview_urls": true,
+}
