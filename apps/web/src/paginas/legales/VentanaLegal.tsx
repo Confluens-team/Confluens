@@ -7,7 +7,7 @@ import { TerminosCondiciones } from './TerminosCondiciones';
 export type DocumentoLegal = 'terminos' | 'privacidad';
 
 // Si cambia algo de fondo en alguno de los dos textos, actualizar la fecha.
-const ULTIMA_ACTUALIZACION = '9 de diciembre de 2026';
+const ULTIMA_ACTUALIZACION = '25 de diciembre de 2026';
 
 const TITULOS: Record<DocumentoLegal, string> = {
   terminos: 'Términos y condiciones',

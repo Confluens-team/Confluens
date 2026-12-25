@@ -13,11 +13,11 @@ import { SeccionLegal as Seccion } from './SeccionLegal';
 // Si cambia algo de fondo (proveedores, finalidades, canal de contacto), actualizar la fecha de
 // VentanaLegal.
 
-// Dónde corre cada proveedor (render.yaml, ADR 0006, 0009 y 0015).
+// Dónde corre cada proveedor (render.yaml, ADR 0006, 0009, 0015 y 0016).
 const PROVEEDORES = [
   { servicio: 'Servidor de la aplicación', proveedor: 'Render', pais: 'Estados Unidos' },
   { servicio: 'Base de datos', proveedor: 'Neon', pais: 'Brasil' },
-  { servicio: 'Sitio web', proveedor: 'Vercel', pais: 'Estados Unidos' },
+  { servicio: 'Sitio web', proveedor: 'Cloudflare', pais: 'Estados Unidos' },
   { servicio: 'Envío de correos', proveedor: 'Resend', pais: 'Estados Unidos' },
   {
     servicio: 'Código de verificación del celular (WhatsApp o SMS)',
