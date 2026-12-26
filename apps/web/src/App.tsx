@@ -217,7 +217,7 @@ function AccesoDelPersonal() {
   const navigate = useNavigate();
   useEtiquetasDeLaApp();
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="flex min-h-screen flex-col bg-background text-foreground">
       <div className="flex justify-start border-b bg-card p-2 text-xs">
         <button
           className="underline underline-offset-2"

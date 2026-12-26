@@ -3,12 +3,14 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 
+import { LogoConfluens } from '@/components/LogoConfluens';
 import { Button } from '@/components/ui/button';
 import { InputContrasena } from '@/components/InputContrasena';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ariaDeCampo, idDeError } from '@/lib/campo-accesible';
 import { ErrorApiCliente } from '@/lib/api';
+import { FOTOS } from '@/lib/fotos';
 import { useIniciarSesion } from '@/hooks/use-sesion';
 
 // No hay un componente <Form> genérico de shadcn en este proyecto: el registry de
@@ -32,68 +34,95 @@ export function IniciarSesion() {
   });
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background text-foreground">
-      <form
-        onSubmit={onSubmit}
-        className="flex w-full max-w-sm flex-col gap-4 rounded-lg border p-6"
-      >
-        <h1 className="text-xl font-semibold">Confluens</h1>
-
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="email">Email</Label>
-          <Input
-            id="email"
-            type="email"
-            autoComplete="username"
-            {...ariaDeCampo('email', errors.email?.message)}
-            {...register('email')}
-          />
-          {/* AC4 de la auditoría de accesibilidad: el error queda asociado al input y se anuncia. */}
-          {errors.email && (
-            <p id={idDeError('email')} role="alert" className="text-sm text-destructive">
-              {errors.email.message}
+    <main className="fondo-papel flex flex-1 items-center justify-center px-4 py-8 text-foreground sm:px-6">
+      {/* Misma composición que el acceso del cliente (AccesoCliente.tsx), más grande y con la marca
+          de Confluens, que es la del panel interno. */}
+      <div className="grid w-full max-w-md overflow-hidden rounded-2xl bg-papel shadow-2xl ring-1 ring-border md:max-w-5xl md:grid-cols-[1fr_1.15fr]">
+        <div className="relative hidden md:block">
+          <img src={FOTOS.mesaVinos} alt="" className="absolute inset-0 size-full object-cover" />
+          <div className="absolute inset-0 bg-gradient-to-t from-bordo-oscuro via-bordo-oscuro/50 to-transparent" />
+          <div className="absolute inset-x-0 bottom-0 p-8 text-crema lg:p-10">
+            <p className="text-xs font-semibold tracking-[0.3em] text-dorado-claro uppercase">
+              Panel interno
             </p>
-          )}
+            <p className="mt-3 font-display text-2xl leading-snug italic lg:text-3xl">
+              Consultas, salones y eventos en un solo lugar.
+            </p>
+          </div>
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="contrasena">Contraseña</Label>
-          <InputContrasena
-            id="contrasena"
-            autoComplete="current-password"
-            {...ariaDeCampo('contrasena', errors.contrasena?.message)}
-            {...register('contrasena')}
-          />
-          {errors.contrasena && (
-            <p id={idDeError('contrasena')} role="alert" className="text-sm text-destructive">
-              {errors.contrasena.message}
-            </p>
-          )}
-        </div>
-
-        {iniciarSesion.isError && (
-          // Mensaje genérico, igual que el backend (criterio 2 de HU-27): nunca se
-          // muestra si falló el email o la contraseña, aunque la API sí devuelva
-          // un mensaje propio — se prioriza que la UI no invente su propio texto
-          // que termine filtrando información distinta a la del backend.
-          <p className="text-sm text-destructive">
-            {iniciarSesion.error instanceof ErrorApiCliente
-              ? iniciarSesion.error.message
-              : 'No se pudo iniciar sesión'}
+        <div className="p-6 sm:p-10 lg:px-14 lg:py-16">
+          <LogoConfluens />
+          <h1 className="mt-8 text-2xl font-semibold text-bordo sm:text-3xl">Ingresá al panel</h1>
+          <p className="mt-2 text-sm text-muted-foreground sm:text-base">
+            Con tu email y tu contraseña del personal.
           </p>
-        )}
 
-        <Button type="submit" disabled={iniciarSesion.isPending}>
-          {iniciarSesion.isPending ? 'Ingresando…' : 'Ingresar'}
-        </Button>
-        <button
-          type="button"
-          onClick={() => navigate('/olvide-contrasena')}
-          className="text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground"
-        >
-          ¿Olvidaste tu contraseña?
-        </button>
-      </form>
+          <form onSubmit={onSubmit} className="mt-8 flex flex-col gap-5">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                type="email"
+                autoComplete="username"
+                className="h-12 px-3.5 md:text-base"
+                {...ariaDeCampo('email', errors.email?.message)}
+                {...register('email')}
+              />
+              {/* AC4 de la auditoría de accesibilidad: el error queda asociado al input y se anuncia. */}
+              {errors.email && (
+                <p id={idDeError('email')} role="alert" className="text-sm text-destructive">
+                  {errors.email.message}
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="contrasena">Contraseña</Label>
+              <InputContrasena
+                id="contrasena"
+                autoComplete="current-password"
+                className="h-12 pl-3.5 md:text-base"
+                {...ariaDeCampo('contrasena', errors.contrasena?.message)}
+                {...register('contrasena')}
+              />
+              {errors.contrasena && (
+                <p id={idDeError('contrasena')} role="alert" className="text-sm text-destructive">
+                  {errors.contrasena.message}
+                </p>
+              )}
+            </div>
+
+            {iniciarSesion.isError && (
+              // Mensaje genérico, igual que el backend (criterio 2 de HU-27): nunca se
+              // muestra si falló el email o la contraseña, aunque la API sí devuelva
+              // un mensaje propio — se prioriza que la UI no invente su propio texto
+              // que termine filtrando información distinta a la del backend.
+              <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                {iniciarSesion.error instanceof ErrorApiCliente
+                  ? iniciarSesion.error.message
+                  : 'No se pudo iniciar sesión'}
+              </p>
+            )}
+
+            <Button
+              type="submit"
+              size="lg"
+              className="mt-1 h-12 text-base"
+              disabled={iniciarSesion.isPending}
+            >
+              {iniciarSesion.isPending ? 'Ingresando…' : 'Ingresar'}
+            </Button>
+            <button
+              type="button"
+              onClick={() => navigate('/olvide-contrasena')}
+              className="self-center text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground"
+            >
+              ¿Olvidaste tu contraseña?
+            </button>
+          </form>
+        </div>
+      </div>
     </main>
   );
 }
