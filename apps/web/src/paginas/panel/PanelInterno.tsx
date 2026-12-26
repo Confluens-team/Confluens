@@ -63,7 +63,7 @@ const PESTANIAS: { valor: Pestania; texto: string; icono: typeof Inbox; bajada: 
     texto: 'Eventos',
     icono: List,
     bajada:
-      'Los eventos por mes, del próximo al más lejano (los pasados al final), con filtros por salón y por estado.',
+      'Los eventos están ordenados por mes, según cuál es el más próximo, con filtros por salón y por estado.',
   },
   {
     valor: 'consultas',
