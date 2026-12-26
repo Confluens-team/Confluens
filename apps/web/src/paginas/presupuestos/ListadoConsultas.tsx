@@ -318,9 +318,11 @@ export function ListadoConsultas({ reinicio }: { reinicio?: string }) {
       {lista.length > 0 && (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-            <p>
-              {lista.length} {lista.length === 1 ? 'consulta' : 'consultas'} · de la más reciente a
-              la más antigua
+            <p className="text-base text-foreground">
+              <span className="text-xl font-bold text-bordo">
+                {lista.length} {lista.length === 1 ? 'consulta' : 'consultas'}
+              </span>{' '}
+              · de la más reciente a la más antigua
             </p>
             <p className="flex items-center gap-3">
               {(['Corporativo', 'Social'] as const).map((tipo) => (
