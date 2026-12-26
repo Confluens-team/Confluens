@@ -49,7 +49,7 @@ export function ListadoConBajas({
               aria-expanded={verDadosDeBaja}
               aria-controls={`${id}-lista-bajas`}
               onClick={() => setVerDadosDeBaja((ver) => !ver)}
-              className="flex items-center gap-2 rounded-lg border px-3 py-1.5 whitespace-nowrap transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="flex items-center gap-2 rounded-lg bg-dorado px-3 py-1.5 whitespace-nowrap text-bordo-oscuro shadow-sm transition-colors outline-none hover:bg-dorado-claro focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               <ChevronDown
                 aria-hidden
@@ -59,9 +59,7 @@ export function ListadoConBajas({
                 aria-hidden
                 className={cn('hidden size-5 shrink-0 xl:block', verDadosDeBaja && 'rotate-180')}
               />
-              <span>
-                Dados de baja <span className="text-muted-foreground">({cantidadDeBajas})</span>
-              </span>
+              <span>Dados de baja ({cantidadDeBajas})</span>
             </button>
           </h2>
         </div>
