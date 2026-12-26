@@ -46,7 +46,7 @@ export function IniciarSesion() {
             className="size-56 rounded-2xl shadow-2xl ring-1 ring-dorado/60 lg:size-72"
           />
           <div className="font-display text-white italic">
-            <p className="text-4xl leading-none font-medium lg:text-5xl">¡Bienvenidos!</p>
+            <p className="text-4xl leading-none font-medium lg:text-5xl">Bienvenidos</p>
             <p className="mt-3 text-xl leading-tight lg:text-[1.75rem]">¡Éxitos el día de hoy!</p>
           </div>
         </div>
