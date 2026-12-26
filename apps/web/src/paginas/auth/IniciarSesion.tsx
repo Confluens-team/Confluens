@@ -10,7 +10,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ariaDeCampo, idDeError } from '@/lib/campo-accesible';
 import { ErrorApiCliente } from '@/lib/api';
-import { FOTOS } from '@/lib/fotos';
 import { useIniciarSesion } from '@/hooks/use-sesion';
 
 // No hay un componente <Form> genérico de shadcn en este proyecto: el registry de
@@ -35,18 +34,23 @@ export function IniciarSesion() {
 
   return (
     <main className="fondo-papel flex flex-1 items-center justify-center px-4 py-8 text-foreground sm:px-6">
-      {/* Misma composición que el acceso del cliente (AccesoCliente.tsx), más grande y con la marca
-          de Confluens, que es la del panel interno. */}
+      {/* Misma composición que el acceso del cliente (AccesoCliente.tsx), más grande, con el
+          logo de Los Abuelos en lugar de la foto y la marca de Confluens sobre el formulario. */}
       <div className="grid w-full max-w-md overflow-hidden rounded-2xl bg-papel shadow-2xl ring-1 ring-border md:max-w-5xl md:grid-cols-[1fr_1.15fr]">
-        <div className="relative hidden md:block">
-          <img src={FOTOS.mesaVinos} alt="" className="absolute inset-0 size-full object-cover" />
-          <div className="absolute inset-0 bg-gradient-to-t from-bordo-oscuro via-bordo-oscuro/50 to-transparent" />
-          <div className="absolute inset-x-0 bottom-0 p-8 text-crema lg:p-10">
-            <p className="text-xs font-semibold tracking-[0.3em] text-dorado-claro uppercase">
-              Panel interno
+        <div className="hidden flex-col items-center justify-center gap-10 bg-gradient-to-b from-bordo to-bordo-oscuro p-8 text-center text-crema md:flex lg:p-10">
+          <img
+            src="/los-abuelos-logo.png"
+            alt="Los Abuelos Servicios Gastronómicos"
+            width={300}
+            height={300}
+            className="size-44 rounded-2xl shadow-2xl ring-1 ring-dorado/60 lg:size-56"
+          />
+          <div>
+            <p className="font-display text-3xl leading-snug italic lg:text-4xl">
+              ¡Te damos la bienvenida!
             </p>
-            <p className="mt-3 font-display text-2xl leading-snug italic lg:text-3xl">
-              Consultas, salones y eventos en un solo lugar.
+            <p className="mt-3 text-sm leading-relaxed text-crema/80 lg:text-base">
+              Qué bueno tenerte en el equipo de Los Abuelos.
             </p>
           </div>
         </div>
