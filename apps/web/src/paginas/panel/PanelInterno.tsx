@@ -165,7 +165,7 @@ function ConfiguracionDeNegocio({ sesion }: { sesion: Sesion }) {
           </div>
         ))}
       </nav>
-      <div className="rounded-xl bg-card ring-1 ring-border">
+      <div className="min-w-0 rounded-xl bg-card ring-1 ring-border">
         {seccion === 'salones' && veSeccion(rol, 'salones') && <ConsultarSalones />}
         {seccion === 'servicios' && veSeccion(rol, 'servicios') && <RegistrarServicio />}
         {seccion === 'medios' && veSeccion(rol, 'medios') && <RegistrarMedioPago />}
