@@ -146,7 +146,7 @@ function ListaDeEventos({
               </div>
             </div>
           )}
-          <h3 className="mb-3 text-xs font-semibold tracking-[0.2em] text-dorado-texto uppercase first-letter:uppercase">
+          <h3 className="mb-3 text-base font-bold tracking-[0.15em] text-dorado-texto uppercase first-letter:uppercase">
             {mes}
           </h3>
           <ul className="divide-y overflow-hidden rounded-xl bg-card ring-1 ring-border">
