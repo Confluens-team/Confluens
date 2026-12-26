@@ -4,25 +4,27 @@ import { useState } from 'react';
 
 import { InputContrasena } from '@/components/InputContrasena';
 import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
-import { VentanaFormulario } from '@/components/VentanaFormulario';
 import { useCambiarMiContrasena, useVerificarMiContrasena } from '@/hooks/use-sesion';
 import { ErrorApiCliente } from '@/lib/api';
-import { ariaDeCampo, idDeError } from '@/lib/campo-accesible';
 
 const esquemaActual = esquemaCambiarMiContrasena.pick({ actual: true });
 const esquemaNueva = esquemaCambiarMiContrasena.pick({ nueva: true });
+
+const ID_MENSAJE = 'mi-contrasena-mensaje';
+const CLASE_FORMULARIO = 'flex w-full flex-wrap items-start gap-2 lg:ml-4 lg:w-auto';
 
 function mensajeDe(error: unknown, porDefecto: string) {
   return error instanceof ErrorApiCliente ? error.message : porDefecto;
 }
 
+// Campo sin etiqueta a la vista: el nombre va adentro (y en aria-label) para que quede a la misma
+// altura que el botón que lo abre. Los mensajes van debajo, en Mensaje.
 function Campo({
   id,
   etiqueta,
   autoComplete,
   valor,
-  error,
+  conError,
   enfocar,
   onCambiar,
 }: {
@@ -30,27 +32,35 @@ function Campo({
   etiqueta: string;
   autoComplete: string;
   valor: string;
-  error: string | undefined;
+  conError: boolean;
   enfocar?: boolean;
   onCambiar: (valor: string) => void;
 }) {
   return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id}>{etiqueta}</Label>
-      <InputContrasena
-        id={id}
-        autoComplete={autoComplete}
-        autoFocus={enfocar}
-        value={valor}
-        {...ariaDeCampo(id, error)}
-        onChange={(e) => onCambiar(e.target.value)}
-      />
-      {error && (
-        <p id={idDeError(id)} role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
-    </div>
+    <InputContrasena
+      id={id}
+      aria-label={etiqueta}
+      placeholder={etiqueta}
+      autoComplete={autoComplete}
+      autoFocus={enfocar}
+      value={valor}
+      aria-invalid={conError}
+      aria-describedby={ID_MENSAJE}
+      onChange={(e) => onCambiar(e.target.value)}
+    />
+  );
+}
+
+// Un solo renglón debajo de los campos: la indicación del paso o, si algo falló, el error.
+function Mensaje({ error, children }: { error: string | undefined; children: React.ReactNode }) {
+  return error ? (
+    <p id={ID_MENSAJE} role="alert" className="text-sm text-destructive">
+      {error}
+    </p>
+  ) : (
+    <p id={ID_MENSAJE} className="text-sm text-muted-foreground">
+      {children}
+    </p>
   );
 }
 
@@ -58,9 +68,11 @@ function Campo({
 function PasoActual({
   errorInicial,
   onVerificada,
+  onCancelar,
 }: {
   errorInicial: string | undefined;
   onVerificada: (actual: string) => void;
+  onCancelar: () => void;
 }) {
   const verificar = useVerificarMiContrasena();
   const [actual, setActual] = useState('');
@@ -78,18 +90,24 @@ function PasoActual({
   }
 
   return (
-    <form onSubmit={manejarEnvio} className="space-y-4" noValidate>
-      <Campo
-        id="mi-contrasena-actual"
-        etiqueta="Contraseña actual"
-        autoComplete="current-password"
-        valor={actual}
-        error={error}
-        enfocar
-        onCambiar={setActual}
-      />
+    <form onSubmit={manejarEnvio} className={CLASE_FORMULARIO} noValidate>
+      <div className="w-full space-y-2 sm:w-72">
+        <Campo
+          id="mi-contrasena-actual"
+          etiqueta="Contraseña actual"
+          autoComplete="current-password"
+          valor={actual}
+          conError={!!error}
+          enfocar
+          onCambiar={setActual}
+        />
+        <Mensaje error={error}>Ingresá tu contraseña actual para poder cambiarla.</Mensaje>
+      </div>
       <Button type="submit" disabled={verificar.isPending}>
         {verificar.isPending ? 'Comprobando…' : 'Continuar'}
+      </Button>
+      <Button type="button" variant="ghost" onClick={onCancelar}>
+        Cancelar
       </Button>
     </form>
   );
@@ -101,37 +119,40 @@ function PasoNueva({
   actual,
   onGuardada,
   onActualRechazada,
+  onCancelar,
 }: {
   actual: string;
   onGuardada: () => void;
   onActualRechazada: (mensaje: string) => void;
+  onCancelar: () => void;
 }) {
   const cambiar = useCambiarMiContrasena();
   const [nueva, setNueva] = useState('');
   const [repetida, setRepetida] = useState('');
-  const [errores, setErrores] = useState<{ nueva?: string; repetida?: string }>({});
+  const [error, setError] = useState<{ campo?: 'nueva' | 'repetida'; mensaje: string }>();
 
   function manejarEnvio(evento: React.FormEvent) {
     evento.preventDefault();
-    cambiar.reset();
     const resultado = esquemaNueva.safeParse({ nueva });
     if (!resultado.success) {
-      setErrores({ nueva: resultado.error.issues[0]!.message });
+      setError({ campo: 'nueva', mensaje: resultado.error.issues[0]!.message });
       return;
     }
     if (nueva !== repetida) {
-      setErrores({ repetida: 'Las dos contraseñas nuevas no coinciden' });
+      setError({ campo: 'repetida', mensaje: 'Las dos contraseñas nuevas no coinciden' });
       return;
     }
-    setErrores({});
+    setError(undefined);
     cambiar.mutate(
       { actual, nueva },
       {
         onSuccess: onGuardada,
-        // 422: la contraseña cambió desde otro lado entre los dos pasos. Se vuelve a pedir la actual.
         onError: (e) => {
+          // 422: la contraseña cambió desde otro lado entre los dos pasos. Se vuelve a pedir la actual.
           if (e instanceof ErrorApiCliente && e.code === 'BUSINESS_RULE_VIOLATION') {
             onActualRechazada(e.message);
+          } else {
+            setError({ mensaje: mensajeDe(e, 'No se pudo cambiar la contraseña.') });
           }
         },
       },
@@ -139,43 +160,48 @@ function PasoNueva({
   }
 
   return (
-    <form onSubmit={manejarEnvio} className="space-y-4" noValidate>
-      <Campo
-        id="mi-contrasena-nueva"
-        etiqueta="Contraseña nueva"
-        autoComplete="new-password"
-        valor={nueva}
-        error={errores.nueva}
-        enfocar
-        onCambiar={setNueva}
-      />
-      <Campo
-        id="mi-contrasena-repetida"
-        etiqueta="Repetí la contraseña nueva"
-        autoComplete="new-password"
-        valor={repetida}
-        error={errores.repetida}
-        onCambiar={setRepetida}
-      />
-      {cambiar.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {mensajeDe(cambiar.error, 'No se pudo cambiar la contraseña.')}
-        </p>
-      )}
+    <form onSubmit={manejarEnvio} className={CLASE_FORMULARIO} noValidate>
+      <div className="w-full space-y-2 sm:w-72">
+        <Campo
+          id="mi-contrasena-nueva"
+          etiqueta="Contraseña nueva"
+          autoComplete="new-password"
+          valor={nueva}
+          conError={error?.campo === 'nueva'}
+          enfocar
+          onCambiar={setNueva}
+        />
+        <Campo
+          id="mi-contrasena-repetida"
+          etiqueta="Repetí la contraseña nueva"
+          autoComplete="new-password"
+          valor={repetida}
+          conError={error?.campo === 'repetida'}
+          onCambiar={setRepetida}
+        />
+        <Mensaje error={error?.mensaje}>
+          Al menos 8 caracteres, y no una contraseña común. Se cierran tus sesiones abiertas en
+          otros dispositivos.
+        </Mensaje>
+      </div>
       <Button type="submit" disabled={cambiar.isPending}>
-        {cambiar.isPending ? 'Guardando…' : 'Cambiar contraseña'}
+        {cambiar.isPending ? 'Guardando…' : 'Guardar'}
+      </Button>
+      <Button type="button" variant="ghost" onClick={onCancelar}>
+        Cancelar
       </Button>
     </form>
   );
 }
 
 // HU-30 del backlog: cada usuario cambia su contraseña desde Mi cuenta, con la actual (PO,
-// 06/11/2026). Es opcional, así que queda como un botón chico que abre el formulario en una ventana
-// (PO, 07/11/2026). Al cambiarla se cierran las demás sesiones abiertas; esta sigue.
+// 06/11/2026). Es opcional, así que queda como un botón chico (PO, 07/11/2026) que abre el campo a su
+// derecha, sin ventana (Juani, 26/12/2026). Al cambiarla se cierran las demás sesiones abiertas; esta
+// sigue.
 export function BotonCambiarMiContrasena() {
   const [abierto, setAbierto] = useState(false);
   const [cambiada, setCambiada] = useState(false);
-  // La actual ya comprobada, solo en memoria y mientras la ventana está abierta. null: paso 1.
+  // La actual ya comprobada, solo en memoria y mientras el formulario está abierto. null: paso 1.
   const [actual, setActual] = useState<string | null>(null);
   const [rechazo, setRechazo] = useState<string>();
 
@@ -183,50 +209,43 @@ export function BotonCambiarMiContrasena() {
     setAbierto(abrir);
     setActual(null);
     setRechazo(undefined);
+    setCambiada(false);
   }
 
   return (
     <>
-      <Button
-        variant="outline"
-        onClick={() => {
-          setCambiada(false);
-          cambiarAbierto(true);
-        }}
-      >
+      <Button variant="outline" aria-expanded={abierto} onClick={() => cambiarAbierto(!abierto)}>
         <KeyRound /> Cambiar contraseña
       </Button>
       {cambiada && (
-        <p className="flex items-center gap-2 text-sm text-emerald-800">
+        <p
+          role="status"
+          className="flex min-h-8 items-center gap-2 text-sm text-emerald-800 dark:text-emerald-300"
+        >
           <CheckCircle2 className="size-4" /> Tu contraseña quedó cambiada.
         </p>
       )}
-      <VentanaFormulario
-        abierto={abierto}
-        onCambiarAbierto={cambiarAbierto}
-        titulo="Cambiar contraseña"
-        descripcion={
-          actual === null
-            ? 'Primero ingresá tu contraseña actual.'
-            : 'Al menos 8 caracteres, y no una contraseña común. Se cierran tus sesiones abiertas en otros dispositivos.'
-        }
-      >
-        {actual === null ? (
-          <PasoActual errorInicial={rechazo} onVerificada={setActual} />
+      {abierto &&
+        (actual === null ? (
+          <PasoActual
+            errorInicial={rechazo}
+            onVerificada={setActual}
+            onCancelar={() => cambiarAbierto(false)}
+          />
         ) : (
           <PasoNueva
             actual={actual}
             onGuardada={() => {
-              setCambiada(true);
               cambiarAbierto(false);
+              setCambiada(true);
             }}
             onActualRechazada={(mensaje) => {
               setRechazo(mensaje);
               setActual(null);
             }}
+            onCancelar={() => cambiarAbierto(false)}
           />
-        )}
-      </VentanaFormulario>
+        ))}
     </>
   );
 }
