@@ -45,9 +45,12 @@ export function IniciarSesion() {
             height={300}
             className="size-56 rounded-2xl shadow-2xl ring-1 ring-dorado/60 lg:size-72"
           />
-          <p className="font-display text-4xl leading-tight text-balance text-white italic lg:text-[2.75rem]">
-            ¡Éxitos el día de hoy!
-          </p>
+          <div className="font-display text-white italic">
+            <p className="text-5xl leading-none font-medium lg:text-7xl">¡Bienvenidos!</p>
+            <p className="mt-3 text-2xl leading-tight lg:mt-4 lg:text-4xl">
+              ¡Éxitos el día de hoy!
+            </p>
+          </div>
         </div>
 
         <div className="p-6 sm:p-10 lg:px-14 lg:py-16">
