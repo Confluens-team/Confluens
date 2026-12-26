@@ -112,6 +112,12 @@ El DNS de `losabuelos.com.ar` está en Cloudflare. Para que `www` apunte al Work
 
 No tocar los registros de `api` ni los de correo (MX, SPF y DKIM).
 
+Los pasos 3 y 4 no cortan `www`: conviene hacerlos antes que el 2. En el 3, crear primero la regla y
+después activar el proxy.
+
+Para volver a Vercel: quitar el Custom Domain del Worker y volver a crear el CNAME de `www` anotado en
+el paso 1, sin proxy. Sirve mientras exista el proyecto de Vercel.
+
 ### Variables cruzadas
 
 `FRONTEND_URL` (Render) y `VITE_API_URL` (Cloudflare) apuntan una a la otra. Con dominios propios se

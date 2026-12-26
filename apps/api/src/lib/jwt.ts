@@ -86,7 +86,7 @@ export function verificarTokenRestablecimiento(token: string, hashContrasena: st
 // y la renovación en cada request (middlewares/autenticar.ts) para que no se
 // desincronicen. La cookie dura lo mismo que el token del rol.
 //
-// Por qué `secure`/`sameSite` dependen de NODE_ENV: en producción, Vercel (web) y
+// Por qué `secure`/`sameSite` dependen de NODE_ENV: en producción, Cloudflare (web) y
 // Render (api) son dominios distintos, así que la cookie es cross-site y el
 // navegador exige `sameSite: 'none'` + `secure: true` (que a su vez exige HTTPS,
 // disponible en ambas plataformas). En desarrollo, Vite sirve la web por HTTP en
