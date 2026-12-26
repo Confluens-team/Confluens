@@ -29,6 +29,9 @@ npm-debug.log*
 # Vercel
 .vercel/
 
+# Cloudflare (Wrangler)
+.wrangler/
+
 # Obsidian (configuración local del vault en docs/)
 docs/.obsidian/workspace*.json
 
