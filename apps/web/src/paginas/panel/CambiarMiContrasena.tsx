@@ -1,5 +1,6 @@
 import { esquemaCambiarMiContrasena } from '@confluens/shared';
 import { CheckCircle2, KeyRound } from 'lucide-react';
+import { Collapsible } from 'radix-ui';
 import { useState } from 'react';
 
 import { InputContrasena } from '@/components/InputContrasena';
@@ -11,7 +12,7 @@ const esquemaActual = esquemaCambiarMiContrasena.pick({ actual: true });
 const esquemaNueva = esquemaCambiarMiContrasena.pick({ nueva: true });
 
 const ID_MENSAJE = 'mi-contrasena-mensaje';
-const CLASE_FORMULARIO = 'flex w-full flex-wrap items-start gap-2 lg:ml-4 lg:w-auto';
+const CLASE_FORMULARIO = 'flex flex-wrap items-start gap-2';
 
 function mensajeDe(error: unknown, porDefecto: string) {
   return error instanceof ErrorApiCliente ? error.message : porDefecto;
@@ -160,7 +161,11 @@ function PasoNueva({
   }
 
   return (
-    <form onSubmit={manejarEnvio} className={CLASE_FORMULARIO} noValidate>
+    <form
+      onSubmit={manejarEnvio}
+      className={`${CLASE_FORMULARIO} animate-in duration-300 ease-out fade-in-0 slide-in-from-left-8 motion-reduce:animate-none`}
+      noValidate
+    >
       <div className="w-full space-y-2 sm:w-72">
         <Campo
           id="mi-contrasena-nueva"
@@ -194,58 +199,83 @@ function PasoNueva({
   );
 }
 
-// HU-30 del backlog: cada usuario cambia su contraseña desde Mi cuenta, con la actual (PO,
-// 06/11/2026). Es opcional, así que queda como un botón chico (PO, 07/11/2026) que abre el campo a su
-// derecha, sin ventana (Juani, 26/12/2026). Al cambiarla se cierran las demás sesiones abiertas; esta
-// sigue.
-export function BotonCambiarMiContrasena() {
-  const [abierto, setAbierto] = useState(false);
-  const [cambiada, setCambiada] = useState(false);
-  // La actual ya comprobada, solo en memoria y mientras el formulario está abierto. null: paso 1.
+// Los dos pasos. La actual ya comprobada y lo tipeado viven acá, solo en memoria: al cerrarse el
+// despliegue el componente se desmonta y se pierden. actual null: paso 1.
+function Formulario({
+  onGuardada,
+  onCancelar,
+}: {
+  onGuardada: () => void;
+  onCancelar: () => void;
+}) {
   const [actual, setActual] = useState<string | null>(null);
   const [rechazo, setRechazo] = useState<string>();
 
-  function cambiarAbierto(abrir: boolean) {
-    setAbierto(abrir);
-    setActual(null);
-    setRechazo(undefined);
-    setCambiada(false);
-  }
+  return actual === null ? (
+    <PasoActual errorInicial={rechazo} onVerificada={setActual} onCancelar={onCancelar} />
+  ) : (
+    <PasoNueva
+      actual={actual}
+      onGuardada={onGuardada}
+      onActualRechazada={(mensaje) => {
+        setRechazo(mensaje);
+        setActual(null);
+      }}
+      onCancelar={onCancelar}
+    />
+  );
+}
+
+// HU-30 del backlog: cada usuario cambia su contraseña desde Mi cuenta, con la actual (PO,
+// 06/11/2026). Es opcional, así que queda como un botón chico (PO, 07/11/2026) que despliega el campo
+// a su derecha, sin ventana (Juani, 26/12/2026). Al cambiarla se cierran las demás sesiones abiertas;
+// esta sigue.
+export function BotonCambiarMiContrasena() {
+  const [abierto, setAbierto] = useState(false);
+  const [cambiada, setCambiada] = useState(false);
+  // Cada apertura arranca en el paso 1, aunque se reabra mientras todavía se está cerrando.
+  const [apertura, setApertura] = useState(0);
 
   return (
-    <>
-      <Button variant="outline" aria-expanded={abierto} onClick={() => cambiarAbierto(!abierto)}>
-        <KeyRound /> Cambiar contraseña
-      </Button>
-      {cambiada && (
+    // `contents`: el botón y el campo se acomodan en la fila de botones de Mi cuenta.
+    <Collapsible.Root
+      open={abierto}
+      onOpenChange={(abrir) => {
+        setAbierto(abrir);
+        setCambiada(false);
+        if (abrir) setApertura((n) => n + 1);
+      }}
+      className="contents"
+    >
+      <Collapsible.Trigger asChild>
+        <Button variant="outline">
+          <KeyRound /> Cambiar contraseña
+        </Button>
+      </Collapsible.Trigger>
+      {cambiada ? (
         <p
           role="status"
-          className="flex min-h-8 items-center gap-2 text-sm text-emerald-800 dark:text-emerald-300"
+          className="flex min-h-8 animate-in items-center gap-2 text-sm text-emerald-800 duration-300 fade-in-0 motion-reduce:animate-none dark:text-emerald-300"
         >
           <CheckCircle2 className="size-4" /> Tu contraseña quedó cambiada.
         </p>
+      ) : (
+        // El alto lo anima el contenedor, para que la tarjeta crezca de a poco, y el campo se desliza
+        // desde el botón. El margen negativo con relleno deja lugar al anillo de foco, que si no lo
+        // cortaría el overflow.
+        <Collapsible.Content className="group/campo -m-1 w-[calc(100%+0.5rem)] overflow-hidden p-1 duration-300 data-[state=closed]:animate-collapsible-up data-[state=closed]:fill-mode-forwards data-[state=open]:animate-collapsible-down motion-reduce:animate-none! lg:ml-3 lg:w-auto">
+          <div className="duration-300 ease-out group-data-[state=closed]/campo:animate-out group-data-[state=closed]/campo:fill-mode-forwards group-data-[state=closed]/campo:fade-out-0 group-data-[state=closed]/campo:slide-out-to-left-8 group-data-[state=open]/campo:animate-in group-data-[state=open]/campo:fade-in-0 group-data-[state=open]/campo:slide-in-from-left-8 motion-reduce:animate-none!">
+            <Formulario
+              key={apertura}
+              onGuardada={() => {
+                setAbierto(false);
+                setCambiada(true);
+              }}
+              onCancelar={() => setAbierto(false)}
+            />
+          </div>
+        </Collapsible.Content>
       )}
-      {abierto &&
-        (actual === null ? (
-          <PasoActual
-            errorInicial={rechazo}
-            onVerificada={setActual}
-            onCancelar={() => cambiarAbierto(false)}
-          />
-        ) : (
-          <PasoNueva
-            actual={actual}
-            onGuardada={() => {
-              cambiarAbierto(false);
-              setCambiada(true);
-            }}
-            onActualRechazada={(mensaje) => {
-              setRechazo(mensaje);
-              setActual(null);
-            }}
-            onCancelar={() => cambiarAbierto(false)}
-          />
-        ))}
-    </>
+    </Collapsible.Root>
   );
 }
