@@ -1,5 +1,5 @@
 import { esquemaCrearServicio, esquemaModificarServicio, type Servicio } from '@confluens/shared';
-import { ArchiveRestore, Ban, ChevronDown, ChevronLeft, Pencil, Plus } from 'lucide-react';
+import { ArchiveRestore, Ban, ChevronDown, ChevronLeft, Info, Pencil, Plus } from 'lucide-react';
 import { useState } from 'react';
 
 import { Cargando } from '@/components/PantallaDeCarga';
@@ -304,8 +304,8 @@ function FormularioServicio({
 
 // El catálogo de servicios. El alta y el incremento mensual se abren desde sus botones, en
 // una ventana sobre el listado. Los dados de baja van en su propia lista, a la derecha, para
-// reactivarlos (HU-35 del backlog): arranca cerrada, como una solapa
-// angosta, y se abre hacia la izquierda.
+// reactivarlos (HU-35 del backlog): arranca cerrada y se abre hacia la izquierda, con su título
+// siempre en el mismo lugar.
 export function RegistrarServicio() {
   const { data: servicios, isLoading, isError } = useServicios(true);
   const activos = servicios?.filter((s) => s.activo) ?? [];
@@ -453,47 +453,23 @@ export function RegistrarServicio() {
         </p>
       )}
       {servicios && (
-        <div className="flex flex-col gap-8 xl:flex-row">
-          <section aria-labelledby="servicios-catalogo-actual" className="min-w-0 flex-1 space-y-2">
+        <div className="space-y-3">
+          <p className="flex items-start gap-2.5 rounded-lg border border-dorado bg-dorado/15 px-4 py-3 text-sm font-medium">
+            <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-dorado" />
+            Un servicio dado de baja deja de ofrecerse; los presupuestos que ya lo tienen no
+            cambian.
+          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 id="servicios-catalogo-actual" className="text-lg font-medium">
               Catálogo actual
             </h2>
-            <p className="text-sm text-muted-foreground">
-              Un servicio dado de baja deja de ofrecerse; los presupuestos que ya lo tienen no
-              cambian.
-            </p>
-            {activos.length > 0 ? (
-              <ul className="divide-y rounded-lg border">{activos.map(filaDe)}</ul>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                {servicios.length === 0
-                  ? 'Todavía no hay servicios registrados.'
-                  : 'Todos los servicios están dados de baja.'}
-              </p>
-            )}
-          </section>
-          {/* En pantallas anchas es una solapa al costado que se abre hacia la izquierda y le cede el
-              ancho al catálogo cuando está cerrada; en las angostas va debajo, a lo ancho. */}
-          <section
-            aria-labelledby="servicios-dados-de-baja"
-            className={cn(
-              'xl:shrink-0 xl:overflow-hidden xl:transition-[width] xl:duration-300 motion-reduce:transition-none',
-              verDadosDeBaja ? 'xl:w-2/5' : 'xl:w-12',
-            )}
-          >
-            <h2
-              id="servicios-dados-de-baja"
-              className={cn('text-lg font-medium', !verDadosDeBaja && 'xl:h-full')}
-            >
+            <h2 id="servicios-dados-de-baja" className="text-lg font-medium">
               <button
                 type="button"
                 aria-expanded={verDadosDeBaja}
                 aria-controls="servicios-lista-dados-de-baja"
                 onClick={() => setVerDadosDeBaja((ver) => !ver)}
-                className={cn(
-                  'flex w-full items-center gap-3 rounded-lg border px-3 py-2 text-left whitespace-nowrap transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset',
-                  !verDadosDeBaja && 'xl:h-full xl:px-2 xl:py-3 xl:[writing-mode:vertical-rl]',
-                )}
+                className="flex items-center gap-2 rounded-lg border px-3 py-1.5 whitespace-nowrap transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 <ChevronDown
                   aria-hidden
@@ -509,19 +485,40 @@ export function RegistrarServicio() {
                 </span>
               </button>
             </h2>
-            {/* El ancho mínimo evita que los textos se reacomoden mientras se abre. */}
-            <div
-              id="servicios-lista-dados-de-baja"
-              hidden={!verDadosDeBaja}
-              className="mt-2 xl:min-w-88"
-            >
-              {dadosDeBaja.length > 0 ? (
-                <ul className="divide-y rounded-lg border">{dadosDeBaja.map(filaDe)}</ul>
+          </div>
+          {/* En pantallas anchas los dados de baja se abren al costado, de derecha a izquierda, y
+              cerrados le ceden todo el ancho al catálogo; en las angostas se abren arriba de él,
+              junto a su botón. */}
+          <div className="flex flex-col xl:flex-row">
+            <section aria-labelledby="servicios-catalogo-actual" className="min-w-0 flex-1">
+              {activos.length > 0 ? (
+                <ul className="divide-y rounded-lg border">{activos.map(filaDe)}</ul>
               ) : (
-                <p className="text-sm text-muted-foreground">No hay servicios dados de baja.</p>
+                <p className="text-sm text-muted-foreground">
+                  {servicios.length === 0
+                    ? 'Todavía no hay servicios registrados.'
+                    : 'Todos los servicios están dados de baja.'}
+                </p>
               )}
-            </div>
-          </section>
+            </section>
+            <section
+              id="servicios-lista-dados-de-baja"
+              aria-labelledby="servicios-dados-de-baja"
+              className={cn(
+                'max-xl:order-first xl:shrink-0 xl:overflow-hidden xl:transition-[width] xl:duration-300 motion-reduce:transition-none',
+                verDadosDeBaja ? 'xl:w-[42%]' : 'xl:w-0',
+              )}
+            >
+              {/* El ancho mínimo evita que los textos se reacomoden mientras se abre. */}
+              <div hidden={!verDadosDeBaja} className="max-xl:pb-6 xl:min-w-94 xl:pl-6">
+                {dadosDeBaja.length > 0 ? (
+                  <ul className="divide-y rounded-lg border">{dadosDeBaja.map(filaDe)}</ul>
+                ) : (
+                  <p className="text-sm text-muted-foreground">No hay servicios dados de baja.</p>
+                )}
+              </div>
+            </section>
+          </div>
         </div>
       )}
     </div>
