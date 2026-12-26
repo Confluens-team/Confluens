@@ -1,5 +1,5 @@
 import { esquemaCrearServicio, esquemaModificarServicio, type Servicio } from '@confluens/shared';
-import { ArchiveRestore, Ban, Pencil, Plus } from 'lucide-react';
+import { ArchiveRestore, Ban, ChevronDown, Pencil, Plus } from 'lucide-react';
 import { useState } from 'react';
 
 import { Cargando } from '@/components/PantallaDeCarga';
@@ -304,11 +304,12 @@ function FormularioServicio({
 
 // El catálogo de servicios. El alta y el incremento mensual se abren desde sus botones, en
 // una ventana sobre el listado. Los dados de baja van en su propia lista, a la derecha, para
-// reactivarlos (HU-35 del backlog).
+// reactivarlos (HU-35 del backlog): es desplegable y arranca cerrada.
 export function RegistrarServicio() {
   const { data: servicios, isLoading, isError } = useServicios(true);
   const activos = servicios?.filter((s) => s.activo) ?? [];
   const dadosDeBaja = servicios?.filter((s) => !s.activo) ?? [];
+  const [verDadosDeBaja, setVerDadosDeBaja] = useState(false);
   const [abierto, setAbierto] = useState(false);
   const [enEdicion, setEnEdicion] = useState<Servicio | null>(null);
   const cambiarEstado = useCambiarEstadoServicio();
@@ -468,13 +469,30 @@ export function RegistrarServicio() {
           </section>
           <section aria-labelledby="servicios-dados-de-baja" className="space-y-2">
             <h2 id="servicios-dados-de-baja" className="text-lg font-medium">
-              Dados de baja
+              <button
+                type="button"
+                aria-expanded={verDadosDeBaja}
+                aria-controls="servicios-lista-dados-de-baja"
+                onClick={() => setVerDadosDeBaja((ver) => !ver)}
+                className="flex w-full items-center justify-between gap-2 rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                <span>
+                  Dados de baja{' '}
+                  <span className="text-muted-foreground">({dadosDeBaja.length})</span>
+                </span>
+                <ChevronDown
+                  aria-hidden
+                  className={cn('size-5 transition-transform', verDadosDeBaja && 'rotate-180')}
+                />
+              </button>
             </h2>
-            {dadosDeBaja.length > 0 ? (
-              <ul className="divide-y rounded-lg border">{dadosDeBaja.map(filaDe)}</ul>
-            ) : (
-              <p className="text-sm text-muted-foreground">No hay servicios dados de baja.</p>
-            )}
+            <div id="servicios-lista-dados-de-baja" hidden={!verDadosDeBaja}>
+              {dadosDeBaja.length > 0 ? (
+                <ul className="divide-y rounded-lg border">{dadosDeBaja.map(filaDe)}</ul>
+              ) : (
+                <p className="text-sm text-muted-foreground">No hay servicios dados de baja.</p>
+              )}
+            </div>
           </section>
         </div>
       )}
