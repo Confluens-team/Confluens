@@ -53,7 +53,7 @@ export function crearApp(): Express {
   // middlewares de auth la leen desde req.cookies.
   app.use(cookieParser());
   // credentials:true es necesario para que el navegador mande/reciba la cookie de
-  // sesión en requests cross-origin (Vercel↔Render en producción); `origin` fijo
+  // sesión en requests cross-origin (Cloudflare↔Render en producción); `origin` fijo
   // (no `*`) porque un origin comodín es incompatible con credentials según la
   // spec de CORS.
   app.use(cors({ origin: FRONTEND_URL, credentials: true }));

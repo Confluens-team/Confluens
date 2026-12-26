@@ -4,7 +4,7 @@ import { ErrorApi } from '../lib/errores.js';
 
 /**
  * H5 de la auditoría de seguridad (OWASP A05). La sesión viaja en cookie y en producción tiene que
- * ser SameSite=none, porque la web (Vercel) y la API (Render) quedan en dominios distintos: el
+ * ser SameSite=none, porque la web (Cloudflare) y la API (Render) quedan en dominios distintos: el
  * navegador no aporta ninguna defensa CSRF por sí solo.
  *
  * Hasta acá la protección era implícita —CORS acotado a FRONTEND_URL más express.json(), que
