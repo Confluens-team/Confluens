@@ -4,7 +4,7 @@ import {
   type EstadoEvento,
   type EventoAgenda,
 } from '@confluens/shared';
-import { ArrowLeft, CalendarDays, Clock, Users } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Clock, History, Users } from 'lucide-react';
 import { Popover } from 'radix-ui';
 import { type ReactNode, useState } from 'react';
 
@@ -124,7 +124,7 @@ function ListaDeEventos({
 
   return (
     <div className="space-y-6">
-      {proximos.length === 0 && (momento === 'proximos' || pasados.length > 0) && (
+      {momento !== 'pasados' && proximos.length === 0 && (
         <p className="rounded-xl bg-card px-5 py-4 text-sm text-muted-foreground ring-1 ring-border">
           No hay eventos próximos con estos filtros.
         </p>
@@ -137,9 +137,14 @@ function ListaDeEventos({
       {grupos.map(({ clave, mes, delMes }, i) => (
         <section key={clave}>
           {i === primerPasado && momento === 'todos' && (
-            <h2 className="mb-4 border-t border-border pt-6 font-serif text-lg font-semibold text-muted-foreground">
-              Eventos pasados
-            </h2>
+            // Una franja llena, y no solo un título: el corte se tiene que ver al recorrer la lista.
+            <div className="mt-10 mb-6 flex items-center gap-3 rounded-xl bg-bordo px-5 py-4 text-crema">
+              <History className="size-6 shrink-0" aria-hidden />
+              <div>
+                <h2 className="font-serif text-xl font-semibold">Eventos pasados</h2>
+                <p className="text-sm">Desde acá, los que ya terminaron</p>
+              </div>
+            </div>
           )}
           <h3 className="mb-3 text-xs font-semibold tracking-[0.2em] text-dorado-texto uppercase first-letter:uppercase">
             {mes}
