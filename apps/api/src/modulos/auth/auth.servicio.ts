@@ -209,16 +209,15 @@ export async function restablecerContrasena(
 const MENSAJE_CONTRASENA_ACTUAL = 'La contraseña actual no es correcta';
 
 /**
- * HU-30 del backlog: cada usuario cambia su contraseña desde Mi cuenta, con la actual (PO,
- * 06/11/2026). Como restablecerla, sube la versión de sesión: las demás sesiones abiertas se cierran
- * y queda viva solo la que se emite acá. Una contraseña actual incorrecta responde 422 y no 401,
- * para no sacar de la sesión a quien solo se equivocó al tipearla.
+ * Primer paso para cambiar la contraseña desde Mi cuenta: controla la actual antes de pedir la nueva.
+ * No habilita nada por sí solo: cambiarMiContrasena() la vuelve a controlar al guardar. Una contraseña
+ * incorrecta responde 422 y no 401, para no sacar de la sesión a quien solo se equivocó al tipearla.
  */
-export async function cambiarMiContrasena(
+export async function verificarMiContrasena(
   usuarioId: number,
-  { actual, nueva }: CambiarMiContrasena,
-  repositorio: RestablecimientoRepositorio = authRepositorioReal,
-): Promise<{ sesion: Sesion; token: string }> {
+  actual: string,
+  repositorio: Pick<RestablecimientoRepositorio, 'buscarUsuarioPorId'> = authRepositorioReal,
+) {
   const usuario = await repositorio.buscarUsuarioPorId(usuarioId);
   if (!usuario) throw ErrorApi.noAutenticado();
   if (!(await compararContrasena(actual, usuario.hashContrasena))) {
@@ -226,6 +225,20 @@ export async function cambiarMiContrasena(
       { campo: 'actual', mensaje: MENSAJE_CONTRASENA_ACTUAL },
     ]);
   }
+  return usuario;
+}
+
+/**
+ * HU-30 del backlog: cada usuario cambia su contraseña desde Mi cuenta, con la actual (PO,
+ * 06/11/2026). Como restablecerla, sube la versión de sesión: las demás sesiones abiertas se cierran
+ * y queda viva solo la que se emite acá.
+ */
+export async function cambiarMiContrasena(
+  usuarioId: number,
+  { actual, nueva }: CambiarMiContrasena,
+  repositorio: RestablecimientoRepositorio = authRepositorioReal,
+): Promise<{ sesion: Sesion; token: string }> {
+  const usuario = await verificarMiContrasena(usuarioId, actual, repositorio);
   const version = await repositorio.actualizarContrasena(
     usuario.id,
     await hashearContrasena(nueva),

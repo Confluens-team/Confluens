@@ -252,7 +252,8 @@ propuestos (`dominio.md`, «Personal»):
   del personal. Nadie más cambia la contraseña de otro. Cada usuario cambia la suya desde **Mi
   cuenta**, con la contraseña actual y la nueva (que cumple la política de `dominio.md`, «Personal»:
   desde el 08/11/2026 son 8 caracteres como mínimo), sin pasar por el correo. Al cambiarla se cierran
-  sus otras sesiones.
+  sus otras sesiones. Son dos pasos en la misma ventana: primero la actual y, si es correcta, la nueva
+  dos veces, sin volver a pedir la actual (Juani, 26/12/2026).
 
 ## HU-24 del backlog — Aviso por WhatsApp y resumen en PDF
 

@@ -136,6 +136,18 @@ export function usePerfilCliente(habilitado: boolean) {
   });
 }
 
+// Primer paso para cambiar la contraseña desde Mi cuenta: controla la actual, sin cambiar nada.
+export function useVerificarMiContrasena() {
+  return useMutation({
+    mutationFn: (datos: Pick<CambiarMiContrasena, 'actual'>) =>
+      apiFetch<void>('/auth/contrasena/verificar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(datos),
+      }),
+  });
+}
+
 // HU-30 del backlog: cambiar la contraseña desde Mi cuenta. La API renueva la cookie con la versión
 // de sesión nueva (las otras sesiones se cierran); la sesión de esta pestaña sigue igual.
 export function useCambiarMiContrasena() {

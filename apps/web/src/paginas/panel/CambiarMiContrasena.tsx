@@ -2,62 +2,164 @@ import { esquemaCambiarMiContrasena } from '@confluens/shared';
 import { CheckCircle2, KeyRound } from 'lucide-react';
 import { useState } from 'react';
 
+import { InputContrasena } from '@/components/InputContrasena';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { VentanaFormulario } from '@/components/VentanaFormulario';
-import { useCambiarMiContrasena } from '@/hooks/use-sesion';
+import { useCambiarMiContrasena, useVerificarMiContrasena } from '@/hooks/use-sesion';
 import { ErrorApiCliente } from '@/lib/api';
+import { ariaDeCampo, idDeError } from '@/lib/campo-accesible';
 
-const vacio = { actual: '', nueva: '', repetida: '' };
+const esquemaActual = esquemaCambiarMiContrasena.pick({ actual: true });
+const esquemaNueva = esquemaCambiarMiContrasena.pick({ nueva: true });
 
-// La contraseña actual y la nueva dos veces, para no dejarla mal tipeada.
-function FormularioMiContrasena({ onGuardada }: { onGuardada: () => void }) {
+function mensajeDe(error: unknown, porDefecto: string) {
+  return error instanceof ErrorApiCliente ? error.message : porDefecto;
+}
+
+function Campo({
+  id,
+  etiqueta,
+  autoComplete,
+  valor,
+  error,
+  enfocar,
+  onCambiar,
+}: {
+  id: string;
+  etiqueta: string;
+  autoComplete: string;
+  valor: string;
+  error: string | undefined;
+  enfocar?: boolean;
+  onCambiar: (valor: string) => void;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>{etiqueta}</Label>
+      <InputContrasena
+        id={id}
+        autoComplete={autoComplete}
+        autoFocus={enfocar}
+        value={valor}
+        {...ariaDeCampo(id, error)}
+        onChange={(e) => onCambiar(e.target.value)}
+      />
+      {error && (
+        <p id={idDeError(id)} role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// Paso 1: la contraseña actual. Recién cuando la API la da por buena se pasa a elegir la nueva.
+function PasoActual({
+  errorInicial,
+  onVerificada,
+}: {
+  errorInicial: string | undefined;
+  onVerificada: (actual: string) => void;
+}) {
+  const verificar = useVerificarMiContrasena();
+  const [actual, setActual] = useState('');
+  const [error, setError] = useState(errorInicial);
+
+  function manejarEnvio(evento: React.FormEvent) {
+    evento.preventDefault();
+    const resultado = esquemaActual.safeParse({ actual });
+    setError(resultado.error?.issues[0]?.message);
+    if (!resultado.success) return;
+    verificar.mutate(resultado.data, {
+      onSuccess: () => onVerificada(actual),
+      onError: (e) => setError(mensajeDe(e, 'No se pudo comprobar la contraseña.')),
+    });
+  }
+
+  return (
+    <form onSubmit={manejarEnvio} className="space-y-4" noValidate>
+      <Campo
+        id="mi-contrasena-actual"
+        etiqueta="Contraseña actual"
+        autoComplete="current-password"
+        valor={actual}
+        error={error}
+        enfocar
+        onCambiar={setActual}
+      />
+      <Button type="submit" disabled={verificar.isPending}>
+        {verificar.isPending ? 'Comprobando…' : 'Continuar'}
+      </Button>
+    </form>
+  );
+}
+
+// Paso 2: la nueva dos veces, para no dejarla mal tipeada. La actual ya se ingresó en el paso 1 y no
+// se vuelve a pedir, pero viaja igual: la API la controla otra vez al guardar.
+function PasoNueva({
+  actual,
+  onGuardada,
+  onActualRechazada,
+}: {
+  actual: string;
+  onGuardada: () => void;
+  onActualRechazada: (mensaje: string) => void;
+}) {
   const cambiar = useCambiarMiContrasena();
-  const [valores, setValores] = useState(vacio);
-  const [errores, setErrores] = useState<Record<string, string>>({});
+  const [nueva, setNueva] = useState('');
+  const [repetida, setRepetida] = useState('');
+  const [errores, setErrores] = useState<{ nueva?: string; repetida?: string }>({});
 
   function manejarEnvio(evento: React.FormEvent) {
     evento.preventDefault();
     cambiar.reset();
-    const resultado = esquemaCambiarMiContrasena.safeParse(valores);
-    const nuevos: Record<string, string> = {};
+    const resultado = esquemaNueva.safeParse({ nueva });
     if (!resultado.success) {
-      for (const issue of resultado.error.issues) nuevos[String(issue.path[0])] = issue.message;
+      setErrores({ nueva: resultado.error.issues[0]!.message });
+      return;
     }
-    if (!nuevos['nueva'] && valores.nueva !== valores.repetida) {
-      nuevos['repetida'] = 'Las dos contraseñas nuevas no coinciden';
+    if (nueva !== repetida) {
+      setErrores({ repetida: 'Las dos contraseñas nuevas no coinciden' });
+      return;
     }
-    setErrores(nuevos);
-    if (!resultado.success || Object.keys(nuevos).length > 0) return;
-    cambiar.mutate(resultado.data, { onSuccess: onGuardada });
+    setErrores({});
+    cambiar.mutate(
+      { actual, nueva },
+      {
+        onSuccess: onGuardada,
+        // 422: la contraseña cambió desde otro lado entre los dos pasos. Se vuelve a pedir la actual.
+        onError: (e) => {
+          if (e instanceof ErrorApiCliente && e.code === 'BUSINESS_RULE_VIOLATION') {
+            onActualRechazada(e.message);
+          }
+        },
+      },
+    );
   }
 
-  const campo = (id: keyof typeof vacio, etiqueta: string, autocompletar: string) => (
-    <div className="space-y-1.5">
-      <Label htmlFor={`mi-contrasena-${id}`}>{etiqueta}</Label>
-      <Input
-        id={`mi-contrasena-${id}`}
-        type="password"
-        autoComplete={autocompletar}
-        value={valores[id]}
-        aria-invalid={!!errores[id]}
-        onChange={(e) => setValores((anteriores) => ({ ...anteriores, [id]: e.target.value }))}
-      />
-      {errores[id] && <p className="text-sm text-destructive">{errores[id]}</p>}
-    </div>
-  );
-
   return (
-    <form onSubmit={manejarEnvio} className="space-y-4">
-      {campo('actual', 'Contraseña actual', 'current-password')}
-      {campo('nueva', 'Contraseña nueva', 'new-password')}
-      {campo('repetida', 'Repetí la contraseña nueva', 'new-password')}
+    <form onSubmit={manejarEnvio} className="space-y-4" noValidate>
+      <Campo
+        id="mi-contrasena-nueva"
+        etiqueta="Contraseña nueva"
+        autoComplete="new-password"
+        valor={nueva}
+        error={errores.nueva}
+        enfocar
+        onCambiar={setNueva}
+      />
+      <Campo
+        id="mi-contrasena-repetida"
+        etiqueta="Repetí la contraseña nueva"
+        autoComplete="new-password"
+        valor={repetida}
+        error={errores.repetida}
+        onCambiar={setRepetida}
+      />
       {cambiar.isError && (
-        <p className="text-sm text-destructive">
-          {cambiar.error instanceof ErrorApiCliente
-            ? cambiar.error.message
-            : 'No se pudo cambiar la contraseña.'}
+        <p role="alert" className="text-sm text-destructive">
+          {mensajeDe(cambiar.error, 'No se pudo cambiar la contraseña.')}
         </p>
       )}
       <Button type="submit" disabled={cambiar.isPending}>
@@ -73,6 +175,15 @@ function FormularioMiContrasena({ onGuardada }: { onGuardada: () => void }) {
 export function BotonCambiarMiContrasena() {
   const [abierto, setAbierto] = useState(false);
   const [cambiada, setCambiada] = useState(false);
+  // La actual ya comprobada, solo en memoria y mientras la ventana está abierta. null: paso 1.
+  const [actual, setActual] = useState<string | null>(null);
+  const [rechazo, setRechazo] = useState<string>();
+
+  function cambiarAbierto(abrir: boolean) {
+    setAbierto(abrir);
+    setActual(null);
+    setRechazo(undefined);
+  }
 
   return (
     <>
@@ -80,7 +191,7 @@ export function BotonCambiarMiContrasena() {
         variant="outline"
         onClick={() => {
           setCambiada(false);
-          setAbierto(true);
+          cambiarAbierto(true);
         }}
       >
         <KeyRound /> Cambiar contraseña
@@ -92,18 +203,29 @@ export function BotonCambiarMiContrasena() {
       )}
       <VentanaFormulario
         abierto={abierto}
-        onCambiarAbierto={setAbierto}
+        onCambiarAbierto={cambiarAbierto}
         titulo="Cambiar contraseña"
-        descripcion="Al menos 8 caracteres, y no una contraseña común. Se cierran tus sesiones abiertas en otros dispositivos."
+        descripcion={
+          actual === null
+            ? 'Primero ingresá tu contraseña actual.'
+            : 'Al menos 8 caracteres, y no una contraseña común. Se cierran tus sesiones abiertas en otros dispositivos.'
+        }
       >
-        {/* La key vacía el formulario cada vez que se abre la ventana. */}
-        <FormularioMiContrasena
-          key={String(abierto)}
-          onGuardada={() => {
-            setCambiada(true);
-            setAbierto(false);
-          }}
-        />
+        {actual === null ? (
+          <PasoActual errorInicial={rechazo} onVerificada={setActual} />
+        ) : (
+          <PasoNueva
+            actual={actual}
+            onGuardada={() => {
+              setCambiada(true);
+              cambiarAbierto(false);
+            }}
+            onActualRechazada={(mensaje) => {
+              setRechazo(mensaje);
+              setActual(null);
+            }}
+          />
+        )}
       </VentanaFormulario>
     </>
   );

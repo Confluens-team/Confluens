@@ -17,6 +17,7 @@ import {
   restablecerContrasena,
   solicitarRestablecimiento,
   verificarCodigoCelular,
+  verificarMiContrasena,
 } from './auth.servicio.js';
 
 // El controlador arma la respuesta HTTP; la lógica de negocio vive en el servicio
@@ -77,6 +78,12 @@ export async function cambiarContrasena(req: Request, res: Response): Promise<vo
   res.cookie(NOMBRE_COOKIE_SESION, token, opcionesCookieSesion(sesion.rol));
   const cuerpo: RespuestaExito<Sesion> = { data: sesion };
   res.json(cuerpo);
+}
+
+// Primer paso del cambio desde Mi cuenta: la web pide la contraseña nueva recién con este 204.
+export async function verificarContrasena(req: Request, res: Response): Promise<void> {
+  await verificarMiContrasena(req.usuario!.id, req.body.actual);
+  res.status(204).send();
 }
 
 export async function restablecer(req: Request, res: Response): Promise<void> {
