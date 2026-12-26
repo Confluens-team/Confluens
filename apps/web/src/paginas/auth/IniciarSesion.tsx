@@ -43,23 +43,18 @@ export function IniciarSesion() {
             alt="Los Abuelos Servicios Gastronómicos"
             width={300}
             height={300}
-            className="size-44 rounded-2xl shadow-2xl ring-1 ring-dorado/60 lg:size-56"
+            className="size-56 rounded-2xl shadow-2xl ring-1 ring-dorado/60 lg:size-72"
           />
-          <div>
-            <p className="font-display text-3xl leading-snug italic lg:text-4xl">
-              ¡Te damos la bienvenida!
-            </p>
-            <p className="mt-3 text-sm leading-relaxed text-crema/80 lg:text-base">
-              Qué bueno tenerte en el equipo de Los Abuelos.
-            </p>
-          </div>
+          <p className="font-display text-3xl leading-snug italic lg:text-4xl">
+            Te damos la bienvenida
+          </p>
         </div>
 
         <div className="p-6 sm:p-10 lg:px-14 lg:py-16">
           <LogoConfluens />
           <h1 className="mt-8 text-2xl font-semibold text-bordo sm:text-3xl">Ingresá al panel</h1>
           <p className="mt-2 text-sm text-muted-foreground sm:text-base">
-            Con tu email y tu contraseña del personal.
+            Con tu email y tu contraseña.
           </p>
 
           <form onSubmit={onSubmit} className="mt-8 flex flex-col gap-5">
