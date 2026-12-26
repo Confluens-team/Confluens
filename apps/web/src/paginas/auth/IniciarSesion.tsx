@@ -45,10 +45,9 @@ export function IniciarSesion() {
             height={300}
             className="size-56 rounded-2xl shadow-2xl ring-1 ring-dorado/60 lg:size-72"
           />
-          {/* font-display y no font-serif: Cinzel, la de los títulos, no tiene minúsculas. */}
-          <p className="font-display text-4xl leading-tight font-medium text-balance text-white lg:text-[2.75rem]">
+          <p className="font-display text-4xl leading-tight text-balance text-white italic lg:text-[2.75rem]">
             Que te sea leve{' '}
-            <span aria-hidden className="font-sans text-[0.85em]">
+            <span aria-hidden className="font-sans text-[0.85em] not-italic">
               🤗
             </span>
           </p>
