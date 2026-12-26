@@ -33,7 +33,7 @@ export function IniciarSesion() {
   });
 
   return (
-    <main className="fondo-papel flex flex-1 items-center justify-center px-4 py-8 text-foreground sm:px-6">
+    <main className="flex flex-1 items-center justify-center px-4 py-8 text-foreground sm:px-6">
       {/* Misma composición que el acceso del cliente (AccesoCliente.tsx), más grande, con el
           logo de Los Abuelos en lugar de la foto y la marca de Confluens sobre el formulario. */}
       <div className="grid w-full max-w-md overflow-hidden rounded-2xl bg-papel shadow-2xl ring-1 ring-border md:max-w-5xl md:grid-cols-[1fr_1.15fr]">
@@ -45,8 +45,9 @@ export function IniciarSesion() {
             height={300}
             className="size-56 rounded-2xl shadow-2xl ring-1 ring-dorado/60 lg:size-72"
           />
-          <p className="font-display text-3xl leading-snug italic lg:text-4xl">
-            Te damos la bienvenida
+          {/* lang: la página está en español y el lector de pantalla tiene que leerlo en inglés. */}
+          <p lang="en" className="font-display text-3xl leading-snug italic lg:text-4xl">
+            Welcome Back Sir
           </p>
         </div>
 

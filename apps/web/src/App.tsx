@@ -1,4 +1,5 @@
 import type { Sesion } from '@confluens/shared';
+import { ArrowLeft } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
   Navigate,
@@ -217,13 +218,20 @@ function AccesoDelPersonal() {
   const navigate = useNavigate();
   useEtiquetasDeLaApp();
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
-      <div className="flex justify-start border-b bg-card p-2 text-xs">
+    <div className="fondo-papel flex min-h-screen flex-col text-foreground">
+      <div className="flex justify-start px-4 pt-4 sm:px-6 sm:pt-6">
         <button
-          className="underline underline-offset-2"
+          type="button"
+          className="group inline-flex h-12 items-center gap-3 rounded-full border border-dorado bg-papel pr-5 pl-1.5 text-sm font-medium text-bordo shadow-md transition-all outline-none hover:border-bordo hover:bg-bordo hover:text-crema hover:shadow-lg focus-visible:ring-3 focus-visible:ring-ring/50 sm:text-base"
           onClick={() => abrirSitioPublico(() => navigate('/'))}
         >
-          ← Volver al sitio público
+          <span className="flex size-9 items-center justify-center rounded-full bg-bordo text-crema transition-colors group-hover:bg-dorado-claro group-hover:text-bordo-oscuro">
+            <ArrowLeft
+              aria-hidden
+              className="size-5 transition-transform motion-safe:group-hover:-translate-x-0.5"
+            />
+          </span>
+          Volver al sitio público
         </button>
       </div>
       <IniciarSesion />
