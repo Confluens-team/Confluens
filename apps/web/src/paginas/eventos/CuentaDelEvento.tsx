@@ -102,13 +102,13 @@ export function CuentaDelEvento({ evento }: { evento: EventoDetallado }) {
               ya está completo. Va en el azul con el que la agenda marca los eventos Cobrados, para
               que se lea de un vistazo sin tener que interpretar un $0 de saldo. */}
         {cobrado ? (
-          <div className="rounded-xl bg-estado-cobrado px-4 py-3 text-crema">
+          <div className="rounded-xl bg-estado-cobrado px-4 py-3 text-crema-claro">
             <p className="text-xs font-medium tracking-wide uppercase opacity-90">Evento cobrado</p>
             <p className="text-2xl font-semibold tabular-nums">{formateadorMoneda.format(base)}</p>
             <p className="text-xs opacity-90">
               Total cobrado por completo ({saldo.incluyeIva ? 'con IVA' : 'sin IVA'})
             </p>
-            {excedente > 0 && <Excedente importe={excedente} className="border-crema/30" />}
+            {excedente > 0 && <Excedente importe={excedente} className="border-crema-claro/30" />}
           </div>
         ) : cancelado ? (
           // RN-06: lo abonado no se reintegra. La cuenta queda para consulta, sin cobro ni saldo
@@ -323,7 +323,7 @@ export function CuentaDelEvento({ evento }: { evento: EventoDetallado }) {
                           <span
                             key={hito.texto}
                             className={cn(
-                              'rounded-full px-2 py-0.5 text-xs font-medium text-crema',
+                              'rounded-full px-2 py-0.5 text-xs font-medium text-crema-claro',
                               hito.clase,
                             )}
                           >
