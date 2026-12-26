@@ -47,7 +47,10 @@ export function IniciarSesion() {
           />
           {/* font-display y no font-serif: Cinzel, la de los títulos, no tiene minúsculas. */}
           <p className="font-display text-4xl leading-tight font-medium text-balance text-white lg:text-[2.75rem]">
-            ¡Bienvenidos de nuevo!
+            Que te sea leve{' '}
+            <span aria-hidden className="font-sans text-[0.85em]">
+              🤗
+            </span>
           </p>
         </div>
 
