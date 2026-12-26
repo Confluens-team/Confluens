@@ -1373,7 +1373,7 @@ export function EditarConsultaPorDias({
                     >
                       {elegido && <Check className="size-3.5" />}
                       {s.nombre}
-                      <span className={elegido ? 'text-crema/75' : 'text-muted-foreground'}>
+                      <span className={elegido ? 'text-crema-claro/75' : 'text-muted-foreground'}>
                         · hasta {s.capacidadMaxima}
                       </span>
                     </button>
