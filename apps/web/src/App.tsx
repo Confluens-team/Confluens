@@ -218,7 +218,13 @@ function AccesoDelPersonal() {
   const navigate = useNavigate();
   useEtiquetasDeLaApp();
   return (
-    <div className="fondo-papel flex min-h-screen flex-col text-foreground">
+    <div className="fondo-papel relative isolate flex min-h-screen flex-col text-foreground">
+      {/* Corrientes que confluyen en el formulario, por el nombre del sistema. Baja 72px de más para
+          que el centro del dibujo quede detrás de la tarjeta, que está debajo del botón. */}
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-x-0 top-0 -bottom-18 -z-10 bg-[url(/fondo-confluencia.svg)] bg-cover bg-center"
+      />
       <div className="flex justify-start px-4 pt-4 sm:px-6 sm:pt-6">
         <button
           type="button"
