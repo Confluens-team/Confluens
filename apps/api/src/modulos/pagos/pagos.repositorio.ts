@@ -1,3 +1,4 @@
+import { bloquearEvento, sumarExcedente } from '../../lib/excedente-de-evento.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { enTransaccion, registrarAuditoria } from '../../lib/auditoria.js';
 import { prisma } from '../../lib/prisma.js';
@@ -282,7 +283,11 @@ export async function crearEnTransaccion<T>(
   return prisma.$transaction((tx) => ejecutar(tx), { timeout: 60_000 });
 }
 
+export { bloquearEvento, sumarExcedente };
+
 export type PagosRepositorio = {
+  bloquearEvento: typeof bloquearEvento;
+  sumarExcedente: typeof sumarExcedente;
   buscarDetallado: typeof buscarDetallado;
   buscarSolapamiento: typeof buscarSolapamiento;
   buscarChoquesPorDia: typeof buscarChoquesPorDia;

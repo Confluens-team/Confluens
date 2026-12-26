@@ -722,7 +722,7 @@ describe('POST /api/eventos/:id/cancelar', () => {
       .set('Cookie', [cookiePersonal]);
 
     expect(respuesta.status).toBe(200);
-    expect(cancelarMock).toHaveBeenCalledWith(20);
+    expect(cancelarMock).toHaveBeenCalledWith(20, 'EnConsulta');
   });
 
   it('cancela un evento Reservado con más de 48 horas hábiles de anticipación', async () => {
@@ -735,7 +735,7 @@ describe('POST /api/eventos/:id/cancelar', () => {
       .set('Cookie', [cookiePersonal]);
 
     expect(respuesta.status).toBe(200);
-    expect(cancelarMock).toHaveBeenCalledWith(20);
+    expect(cancelarMock).toHaveBeenCalledWith(20, 'Reservado');
   });
 
   // RN-07 (equipo, 11/12/2026): la cancelación la registra el responsable de eventos, no el
@@ -754,7 +754,7 @@ describe('POST /api/eventos/:id/cancelar', () => {
         .set('Cookie', [cookiePersonal]);
 
       expect(respuesta.status).toBe(200);
-      expect(cancelarMock).toHaveBeenCalledWith(20);
+      expect(cancelarMock).toHaveBeenCalledWith(20, 'Reservado');
     },
   );
 
@@ -772,6 +772,18 @@ describe('POST /api/eventos/:id/cancelar', () => {
       expect(cancelarMock).not.toHaveBeenCalled();
     },
   );
+
+  it('responde 409 si un pago cambió el estado del evento mientras se cancelaba (HU-52)', async () => {
+    buscarDetalladoMock.mockResolvedValue(eventoFixture({ estado: 'EnConsulta' }));
+    cancelarMock.mockResolvedValue(null);
+
+    const respuesta = await request(app)
+      .post('/api/eventos/20/cancelar')
+      .set('Cookie', [cookiePersonal]);
+
+    expect(respuesta.status).toBe(409);
+    expect(respuesta.body.error.code).toBe('CONFLICT');
+  });
 
   it('responde 404 si el evento no existe', async () => {
     buscarDetalladoMock.mockResolvedValue(null);
@@ -800,7 +812,7 @@ describe('POST /api/eventos/:id/cancelar', () => {
       .set('Cookie', [cookiePersonal]);
 
     expect(respuesta.status).toBe(200);
-    expect(cancelarMock).toHaveBeenCalledWith(20);
+    expect(cancelarMock).toHaveBeenCalledWith(20, 'EnConsulta');
   });
 });
 

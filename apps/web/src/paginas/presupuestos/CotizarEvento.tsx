@@ -551,7 +551,7 @@ export function CotizarEvento({
   // HU-34: cada mes con el porcentaje de su tramo; un servicio con el suyo propio si tiene.
   const tramos = configuracion.data?.tramos ?? [];
   const proyector = proyectorDePrecios(tramos);
-  const meses = fechaDeReferencia ? proyector.meses(fechaDeReferencia) : 0;
+  const hayAumento = fechaDeReferencia ? proyector.proyecta(fechaDeReferencia) : false;
   const proyectar = (precio: string) =>
     fechaDeReferencia ? proyector.general(precio, fechaDeReferencia) : precio;
   const precioDeSalonEn = (salon: SalonConDistribuciones, jornadaDelDia: TipoJornada) =>
@@ -1459,7 +1459,7 @@ export function CotizarEvento({
                           {/* AC2 de la auditoría de accesibilidad: mismo criterio que las tarjetas
                               de salones de la landing. */}
                           <div className="absolute inset-0 bg-gradient-to-t from-bordo-oscuro/95 via-bordo-oscuro/30 to-transparent" />
-                          <span className="absolute bottom-3 left-4 inline-flex items-center gap-2 font-serif text-lg font-semibold text-crema">
+                          <span className="absolute bottom-3 left-4 inline-flex items-center gap-2 font-serif text-lg font-semibold text-crema-claro">
                             <Icono className="size-5 text-dorado" /> {titulo}
                           </span>
                           {elegido && (
@@ -1701,7 +1701,7 @@ export function CotizarEvento({
                   <p className="text-xs font-semibold tracking-[0.25em] text-dorado-claro uppercase">
                     {personal ? 'Presupuesto estimado' : 'Tu presupuesto'}
                   </p>
-                  <p className="mt-1 text-sm text-crema/75">
+                  <p className="mt-1 text-sm text-crema-claro/75">
                     {!fecha
                       ? 'Sin fecha'
                       : variosDias
@@ -1798,7 +1798,7 @@ export function CotizarEvento({
                     </div>
                   </dl>
                   <p className="mt-1 text-right text-xs text-muted-foreground">
-                    {meses > 0 && tramos.some((t) => Number(t.porcentaje) > 0)
+                    {hayAumento
                       ? `Precios proyectados a la fecha del evento (${textoDelIncremento(tramos)})`
                       : `Precios de ${mesVigente}`}
                   </p>
@@ -1936,7 +1936,7 @@ function ResumenConsultaSocial({
         <p className="text-xs font-semibold tracking-[0.25em] text-dorado-claro uppercase">
           {personal ? 'Consulta' : 'Tu consulta'}
         </p>
-        <p className="mt-1 text-sm text-crema/75">Evento social</p>
+        <p className="mt-1 text-sm text-crema-claro/75">Evento social</p>
       </div>
       <div className="p-6">
         <dl className="space-y-3 text-sm">

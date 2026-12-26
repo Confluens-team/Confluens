@@ -9,7 +9,7 @@ import { ErrorApiCliente } from '@/lib/api';
 import { formatearFechaNumerica, formatearPesos } from '@/lib/formato';
 
 // Franco, 10/12/2026: un cambio del catálogo (el precio de un servicio o de un salón, los tramos o el
-// aumento del día 1) ya no recalcula solo los presupuestos en consulta. La consulta que quedó con los
+// aumento mensual) ya no recalcula solo los presupuestos en consulta. La consulta que quedó con los
 // precios anteriores lo avisa, y el Responsable de Eventos ve el comparativo y elige: recalcular con
 // los precios de hoy o mantener los anteriores, según el cambio y el cliente. Con seña no aparece:
 // los precios ya no cambian.

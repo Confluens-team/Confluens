@@ -88,7 +88,7 @@ export function FormularioDePago({ evento }: { evento: EventoDetallado }) {
   // Redondeado al centavo: la resta de dos number puede dejar 184058.00000000003.
   const faltaParaLaSena = saldo.senaAlcanzada
     ? 0
-    : Number((montoSena - Number(saldo.pagado)).toFixed(2));
+    : Number((montoSena - (Number(saldo.pagado) - Number(saldo.excedente))).toFixed(2));
   const saldoPendiente = Number(saldo.saldo);
   const resultado = registrarPago.data;
   // Sin horario o sin distribución en algún día, el pago que llega a la seña no puede reservar.

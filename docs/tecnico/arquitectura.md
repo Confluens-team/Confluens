@@ -48,7 +48,7 @@ módulos (ver `AGENTS.md`).
 | Base de datos | PostgreSQL 16 (Neon en la nube, Docker en local) |
 | Tests | Vitest, Supertest, React Testing Library |
 | CI/CD | GitHub Actions |
-| Deploy | Vercel (web), Render (api), Neon (base) |
+| Deploy | Cloudflare Workers (web, ADR 0016), Render (api), Neon (base) |
 | Servicios externos | Resend (correo), Cloudinary (fotos de la landing), Bird Verify (verificación del celular), enlace `wa.me` (aviso por WhatsApp) |
 
 Las versiones se fijan sin `^` ni `~` en los `package.json`, para que los tres entornos de
@@ -67,9 +67,10 @@ aunque se active en el Sprint 2.
 - **Expiración de presupuestos** (RN-08, `trabajos/vigencia.trabajo.ts`): pasa a `Expirado` los
   `Estimado` con `venceEn` vencido. Corre al levantar la API y después cada hora. No cancela
   eventos ni borra nada.
-- **Incremento mensual de precios** (RN-10): el día 1 de cada mes sube los servicios propios con su
-  porcentaje propio o con el general del tramo vigente, y los salones con el general, y registra un
-  `IncrementoAplicado`. Si la API estuvo apagada ese día, lo aplica al levantar, mes por mes. No
+- **Incremento mensual de precios** (RN-10): el día que empieza cada tramo, y ese mismo día de cada
+  mes, sube los servicios propios con su porcentaje propio o con el del tramo, y los salones con el
+  del tramo, y registra un `IncrementoAplicado`. Corre al levantar la API, cada hora y al guardar los
+  tramos; si la API estuvo apagada ese día, lo aplica al levantar, uno por uno. No
   toca tercerizados ni presupuestos `Confirmado`. Queda en la auditoría a nombre del Sistema.
 
 **No existe** una tarea de cancelación automática por falta de seña (se eliminó en la entrevista

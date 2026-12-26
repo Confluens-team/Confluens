@@ -1,4 +1,4 @@
-import { mesesHastaEvento, proyectarPrecio } from '@confluens/shared';
+import { aumentosEntre, porcentajesGenerales, proyectarPrecioPorMeses } from '@confluens/shared';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -10,8 +10,9 @@ import {
 
 // Hoy noviembre de 2026, incremento del 10% mensual: un año después son 12 meses, ×1,10^12.
 const HOY = '2026-11-09';
+const TRAMOS = [{ desde: '2026-01-01', hasta: null, porcentaje: '10' }];
 const proyectar = (precio: string, fecha: string) =>
-  proyectarPrecio(precio, '10', mesesHastaEvento(HOY, fecha));
+  proyectarPrecioPorMeses(precio, porcentajesGenerales(aumentosEntre(TRAMOS, HOY, fecha)));
 
 const fuentes = (cambios: Partial<FuentesDePrecio> = {}): FuentesDePrecio => ({
   originalesSalon: new Map([[1, '1000.00']]),

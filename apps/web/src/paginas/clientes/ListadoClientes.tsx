@@ -1,4 +1,4 @@
-import { Mail, Phone, Plus, Search } from 'lucide-react';
+import { Mail, Phone, Plus, Search, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { Cargando } from '@/components/PantallaDeCarga';
@@ -111,9 +111,12 @@ export function ListadoClientes({ reinicio }: { reinicio?: string }) {
               <option key={etiqueta.id} value={etiqueta.nombre} />
             ))}
           </datalist>
-          <p className="text-xs text-muted-foreground">
-            {lista.length === 1 ? '1 cliente' : `${lista.length} clientes`}
-            {busqueda && (lista.length === 1 ? ' coincide' : ' coinciden') + ' con la búsqueda'}
+          <p className="flex w-fit items-center gap-2 rounded-full border border-dorado/50 bg-card px-4 py-1.5 text-sm">
+            <Users className="size-4 shrink-0 text-dorado-texto" aria-hidden />
+            <span>
+              Cantidad de Clientes: <span className="font-semibold">{lista.length}</span>
+              {busqueda && (lista.length === 1 ? ' coincide' : ' coinciden') + ' con la búsqueda'}
+            </span>
           </p>
           <div className="overflow-x-auto rounded-xl bg-card ring-1 ring-border">
             <table className="w-full min-w-[820px] text-sm">

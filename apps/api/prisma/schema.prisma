@@ -486,6 +486,8 @@ model Pago {
   // plata que el cliente entregó, y se mide contra la base de cobro de RN-01, que incluye el IVA
   // cuando el presupuesto tiene requiereFactura.
   monto        Decimal   @db.Decimal(12, 2)
+  // HU-52: la parte de este pago que quedó de más cuando el total bajó. No cuenta para el saldo.
+  excedente    Decimal   @default(0) @db.Decimal(12, 2)
   medioPagoId  Int
   medioPago    MedioPago @relation(fields: [medioPagoId], references: [id])
   observacion  String?

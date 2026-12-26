@@ -34,8 +34,12 @@ import {
   registro,
   restablecer,
   verificarCelular,
+  verificarContrasena,
   yo,
 } from './auth.controlador.js';
+
+// Body de POST /auth/contrasena/verificar: solo la contraseña actual, con la misma validación.
+const esquemaVerificarMiContrasena = esquemaCambiarMiContrasena.pick({ actual: true });
 
 registroOpenApi.registerPath({
   method: 'post',
@@ -169,6 +173,21 @@ registroOpenApi.registerPath({
 
 registroOpenApi.registerPath({
   method: 'post',
+  path: '/auth/contrasena/verificar',
+  tags: ['Auth'],
+  summary: 'Controla la contraseña actual antes de pedir la nueva, sin cambiar nada (HU-30)',
+  request: { body: { content: { 'application/json': { schema: esquemaVerificarMiContrasena } } } },
+  responses: {
+    204: { description: 'La contraseña actual es correcta' },
+    400: { description: 'Falta la contraseña actual' },
+    401: { description: 'Sin sesión' },
+    422: { description: 'La contraseña actual no es correcta' },
+    429: { description: 'Demasiados intentos; el límite es por IP y ventana (H2)' },
+  },
+});
+
+registroOpenApi.registerPath({
+  method: 'post',
   path: '/auth/celular/codigo',
   tags: ['Auth'],
   summary: 'Manda el código de verificación al celular del cliente, por WhatsApp o SMS (ADR 0015)',
@@ -252,6 +271,13 @@ rutasAuth.post(
   autenticar,
   validar({ body: esquemaCambiarMiContrasena }),
   asincrono(cambiarContrasena),
+);
+rutasAuth.post(
+  '/contrasena/verificar',
+  limitadorCredenciales,
+  autenticar,
+  validar({ body: esquemaVerificarMiContrasena }),
+  asincrono(verificarContrasena),
 );
 rutasAuth.post(
   '/contrasena/restablecer',

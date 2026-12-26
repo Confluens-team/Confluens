@@ -10,11 +10,13 @@ const actualizarSalon = vi.fn();
 const createMany = vi.fn();
 const recalcular = vi.fn();
 const tramos = vi.fn();
+const tramosGuardados = vi.fn();
 
 // $transaction corre el callback con el mismo cliente falso.
 vi.mock('../lib/prisma.js', () => {
   const prisma: Record<string, unknown> = {
     incrementoAplicado: { findFirst: ultimoAplicado, createMany: anotarMeses },
+    tramoIncremento: { findFirst: tramosGuardados },
     servicio: { findMany: listarServicios, update: actualizarServicio },
     salon: { findMany: listarSalones, update: actualizarSalon },
     auditLog: { createMany },
@@ -29,28 +31,42 @@ vi.mock('../modulos/presupuestos/presupuestos.servicio.js', () => ({
   marcarPreciosDesactualizados: recalcular,
 }));
 
-const { aplicarIncrementoMensual, mesesPendientes } =
+const { aplicarIncrementoMensual, aumentosPendientes } =
   await import('./incremento-mensual.trabajo.js');
 
 const decimal = (valor: string) => new Prisma.Decimal(valor);
 // 1/12/2026 a las 0:30 de Córdoba (3:30 UTC).
 const diaUno = new Date('2026-12-01T03:30:00.000Z');
 
-describe('mesesPendientes (RN-10, S-10)', () => {
-  it('la primera vez aplica solo el mes en curso', () => {
-    expect(mesesPendientes(null, '2026-12-01')).toEqual(['2026-12-01']);
+describe('aumentosPendientes (RN-10, S-10)', () => {
+  const desdeEl15 = [
+    { desde: '2026-12-01', hasta: '2027-01-14', porcentaje: '3' },
+    { desde: '2027-01-15', hasta: null, porcentaje: '10' },
+  ];
+  const fechas = (ultimo: string | null, guardados: string | null, hoy: string) =>
+    aumentosPendientes(desdeEl15, ultimo, guardados, hoy).map(({ fecha }) => fecha);
+
+  it('la primera vez aplica solo los del mes en curso', () => {
+    expect(fechas(null, null, '2026-12-01')).toEqual(['2026-12-01']);
   });
 
-  it('no aplica nada si el mes en curso ya está', () => {
-    expect(mesesPendientes('2026-12-01', '2026-12-20')).toEqual([]);
+  it('el 14 no sube nada y el 15, cuando empieza el tramo, sí', () => {
+    expect(fechas('2027-01-01', '2026-12-23', '2027-01-14')).toEqual([]);
+    expect(fechas('2027-01-01', '2026-12-23', '2027-01-15')).toEqual(['2027-01-15']);
+    expect(fechas('2027-01-15', '2026-12-23', '2027-02-14')).toEqual([]);
   });
 
-  it('si la API estuvo apagada, aplica cada mes que falta, también al pasar de año', () => {
-    expect(mesesPendientes('2026-11-01', '2027-02-03')).toEqual([
-      '2026-12-01',
+  it('si la API estuvo apagada, aplica cada uno que falta', () => {
+    expect(fechas('2026-12-01', '2026-12-05', '2027-02-20')).toEqual([
       '2027-01-01',
-      '2027-02-01',
+      '2027-01-15',
+      '2027-02-15',
     ]);
+  });
+
+  it('un tramo cargado con fecha pasada no sube para atrás; uno que empieza hoy sí', () => {
+    expect(fechas('2027-01-01', '2027-01-20', '2027-01-20')).toEqual([]);
+    expect(fechas('2027-01-01', '2027-01-15', '2027-01-15')).toEqual(['2027-01-15']);
   });
 });
 
@@ -61,11 +77,12 @@ describe('aplicarIncrementoMensual (RN-10, S-10)', () => {
       { desde: '2026-01-01', hasta: '2026-12-31', porcentaje: '3.00' },
       { desde: '2027-01-01', hasta: null, porcentaje: '5.00' },
     ]);
+    tramosGuardados.mockResolvedValue({ creadoEn: new Date('2026-10-01T12:00:00.000Z') });
     listarServicios.mockResolvedValue([]);
     listarSalones.mockResolvedValue([]);
   });
 
-  it('no toca nada si el mes ya se aplicó', async () => {
+  it('no toca nada si el aumento ya se aplicó', async () => {
     ultimoAplicado.mockResolvedValue({ mes: new Date('2026-12-01T00:00:00.000Z') });
 
     expect(await aplicarIncrementoMensual(diaUno)).toEqual([]);
@@ -113,7 +130,7 @@ describe('aplicarIncrementoMensual (RN-10, S-10)', () => {
     expect(recalcular).toHaveBeenCalledOnce();
   });
 
-  it('si faltan varios meses, aplica cada uno con el tramo de su día 1', async () => {
+  it('si faltan varios meses, aplica cada uno con el porcentaje de su tramo', async () => {
     ultimoAplicado.mockResolvedValue({ mes: new Date('2026-11-01T00:00:00.000Z') });
     listarServicios.mockResolvedValue([
       { id: 1, precio: decimal('10000'), porcentajeIncremento: null },

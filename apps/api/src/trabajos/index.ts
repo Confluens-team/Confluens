@@ -11,8 +11,8 @@ function ejecutarControlDeVigencia(): void {
 
 function ejecutarIncrementoMensual(): void {
   aplicarIncrementoMensual()
-    .then((meses) => {
-      if (meses.length > 0) console.log(`Incremento mensual aplicado: ${meses.join(', ')}`);
+    .then((fechas) => {
+      if (fechas.length > 0) console.log(`Incremento mensual aplicado: ${fechas.join(', ')}`);
     })
     .catch((error: unknown) => {
       console.error('Error al aplicar el incremento mensual:', error);
@@ -21,8 +21,8 @@ function ejecutarIncrementoMensual(): void {
 
 // RN-08: la vigencia se mide en días, alcanza con revisarla cada hora. También corre al levantar la
 // API, para no esperar a la próxima hora si estuvo apagada (por ejemplo, dormida en el hosting).
-// RN-10 (S-10): el incremento del día 1 se revisa igual, cada hora y al levantar: si el mes ya está
-// aplicado no hace nada, y si la API estuvo dormida el día 1 lo aplica apenas despierta.
+// RN-10 (S-10): el incremento mensual se revisa igual, cada hora y al levantar: si el de hoy ya está
+// aplicado no hace nada, y si la API estuvo dormida ese día lo aplica apenas despierta.
 export function iniciarTrabajosProgramados(): void {
   ejecutarIncrementoMensual();
   ejecutarControlDeVigencia();

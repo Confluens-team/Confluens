@@ -10,6 +10,7 @@ export class ErrorApiCliente extends Error {
   constructor(
     message: string,
     public readonly code: string,
+    public readonly details?: RespuestaError['error']['details'],
   ) {
     super(message);
     this.name = 'ErrorApiCliente';
@@ -31,7 +32,7 @@ export async function apiFetch<T>(ruta: string, opciones?: RequestInit): Promise
 
   if (!respuesta.ok) {
     const cuerpo = (await respuesta.json()) as RespuestaError;
-    throw new ErrorApiCliente(cuerpo.error.message, cuerpo.error.code);
+    throw new ErrorApiCliente(cuerpo.error.message, cuerpo.error.code, cuerpo.error.details);
   }
 
   return (await respuesta.json()) as T;

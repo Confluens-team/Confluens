@@ -11,6 +11,7 @@ describe('auditoría: formato de los valores', () => {
 
   it('los importes se muestran en pesos y el porcentaje con su signo', () => {
     expect(formatearValor('precio', '1200.00')).toMatch(/1\.200/);
+    expect(formatearValor('excedente', '50000.00')).toMatch(/50\.000/);
     expect(formatearValor('porcentajeMensual', '3.00')).toBe('3.00 %');
   });
 

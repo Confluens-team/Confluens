@@ -302,6 +302,8 @@ export const esquemaModificarPresupuesto = z
       message: MENSAJE_SERVICIO_REPETIDO,
     }),
     adicionales: z.array(esquemaAdicional).default([]),
+    // HU-52: el excedente que la persona aceptó dejar al bajar el total por debajo de lo pagado.
+    excedenteConfirmado: esquemaImporte.optional(),
   })
   .superRefine((datos, ctx) => {
     if (datos.dias) {

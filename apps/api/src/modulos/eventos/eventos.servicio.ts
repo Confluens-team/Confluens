@@ -404,6 +404,11 @@ export async function cancelarEvento(
       `El evento ${id} no admite cancelación (estado actual: ${evento.estado})`,
     );
   }
-  await repo.cancelar(id);
+  const cancelado = await repo.cancelar(id, evento.estado);
+  if (!cancelado) {
+    throw ErrorApi.conflicto(
+      'El evento cambió mientras lo cancelabas. Volvé a abrirlo y revisá los datos',
+    );
+  }
   return releerDetalle(id, repo);
 }

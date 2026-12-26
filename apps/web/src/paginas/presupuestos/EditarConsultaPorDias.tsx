@@ -48,6 +48,7 @@ import { SelectorModalidad } from '@/components/SelectorModalidad';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { useAgendarEvento, useEvento } from '@/hooks/use-eventos';
 import {
   useChoquesDeConsulta,
@@ -782,7 +783,7 @@ export function EditarConsultaPorDias({
   // Se mandan los precios que se ven: lo que se guarda es exactamente lo que está en pantalla. Con
   // `preciosAnteriores` (11/12/2026), las líneas que recalculó el cambio de fecha vuelven a su precio
   // guardado.
-  function enviar(preciosAnteriores = false) {
+  function enviar(preciosAnteriores = false, excedenteConfirmado?: string) {
     setConfirmandoPrecios(false);
     setGuardada(null);
     const conPreciosNuevos = !preciosAnteriores && cambiosPorFecha.length > 0;
@@ -859,11 +860,22 @@ export function EditarConsultaPorDias({
         salones: [],
         servicios: [],
         adicionales: [],
+        excedenteConfirmado,
         tipo,
         tipoSocial: tipo === 'Social' && tipoSocial ? tipoSocial : null,
         tipoSocialDetalle: tipo === 'Social' && tipoSocial === 'Otro' ? detalleOtro.trim() : null,
       },
       {
+        onError: (error) => {
+          // HU-52: la API calcula el excedente y no guarda hasta que se confirme ese importe.
+          if (!(error instanceof ErrorApiCliente)) return;
+          const importe = error.details?.find((d) => d.campo === 'excedenteConfirmado')?.mensaje;
+          if (!importe) return;
+          modificar.reset();
+          if (window.confirm(`${error.message} ¿Guardar los cambios?`)) {
+            enviar(preciosAnteriores, importe);
+          }
+        },
         onSuccess: (resultado) => {
           // El formulario sigue abierto y pasa a comparar contra lo recién guardado, con las claves
           // de las líneas nuevas.
@@ -1219,14 +1231,17 @@ export function EditarConsultaPorDias({
               </div>
             )}
             {tipo === 'Social' && tipoSocial === 'Otro' && (
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 sm:col-span-full">
                 <Label htmlFor="consulta-detalle-otro">Detalle</Label>
-                <Input
+                {/* Es el nombre del evento en listados y presupuestos: el texto se acomoda en varios
+                    renglones, pero se guarda sin saltos de línea. */}
+                <Textarea
                   id="consulta-detalle-otro"
                   maxLength={120}
                   value={detalleOtro}
                   aria-invalid={!detalleOtro.trim()}
-                  onChange={(e) => setDetalleOtro(e.target.value)}
+                  onChange={(e) => setDetalleOtro(e.target.value.replace(/[\r\n]+/g, ' '))}
+                  className="min-h-28"
                 />
               </div>
             )}
@@ -1358,7 +1373,7 @@ export function EditarConsultaPorDias({
                     >
                       {elegido && <Check className="size-3.5" />}
                       {s.nombre}
-                      <span className={elegido ? 'text-crema/75' : 'text-muted-foreground'}>
+                      <span className={elegido ? 'text-crema-claro/75' : 'text-muted-foreground'}>
                         · hasta {s.capacidadMaxima}
                       </span>
                     </button>

@@ -36,3 +36,34 @@ export function calcularBaseDeCobro(presupuesto: PresupuestoDeBase): Prisma.Deci
 export function alcanza(pagado: Prisma.Decimal, base: Prisma.Decimal, porcentaje: number): boolean {
   return pagado.times(CIEN).greaterThanOrEqualTo(base.times(porcentaje));
 }
+
+/**
+ * HU-52: lo pagado de más que queda apartado. No baja cuando el total vuelve a subir, así lo que se
+ * agregue después se paga completo; solo lo reduce la anulación de un pago.
+ */
+export function calcularExcedente(
+  pagado: Prisma.Decimal,
+  apartado: Prisma.Decimal | null | undefined,
+  base: Prisma.Decimal,
+): Prisma.Decimal {
+  return Prisma.Decimal.max(apartado ?? 0, pagado.minus(base), 0);
+}
+
+/**
+ * HU-52: en qué pagos queda un excedente nuevo. `pagos` viene del más reciente al más viejo: lo
+ * último que entró es lo que sobra. Ningún pago aparta más que su monto.
+ */
+export function repartirExcedente<P extends { monto: Prisma.Decimal; excedente: Prisma.Decimal }>(
+  pagos: P[],
+  monto: Prisma.Decimal,
+): { pago: P; excedente: Prisma.Decimal }[] {
+  const cambios: { pago: P; excedente: Prisma.Decimal }[] = [];
+  let resta = monto;
+  for (const pago of pagos) {
+    const parte = Prisma.Decimal.min(resta, pago.monto.minus(pago.excedente));
+    if (parte.lessThanOrEqualTo(0)) continue;
+    cambios.push({ pago, excedente: pago.excedente.plus(parte) });
+    resta = resta.minus(parte);
+  }
+  return cambios;
+}

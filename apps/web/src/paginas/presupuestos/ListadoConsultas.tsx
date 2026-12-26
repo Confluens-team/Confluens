@@ -318,7 +318,7 @@ export function ListadoConsultas({ reinicio }: { reinicio?: string }) {
       {lista.length > 0 && (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-            <p>
+            <p className="text-sm text-foreground">
               {lista.length} {lista.length === 1 ? 'consulta' : 'consultas'} · de la más reciente a
               la más antigua
             </p>

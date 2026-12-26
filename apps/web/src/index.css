@@ -29,6 +29,9 @@
   --color-bordo: #5e1f1a;
   --color-bordo-oscuro: #3b1411;
   --color-crema: #f6f1ea;
+  /* El mismo crema, pero fijo: `crema` se vuelve oscuro en el modo oscuro. Es para el texto sobre
+     fotos y rellenos que son oscuros en los dos modos. */
+  --color-crema-claro: #f6f1ea;
   --color-papel: #fffdf9;
 
   /* Estados (decisión de Franco, 16/10/2026). Un color por etapa, el mismo para el evento y para

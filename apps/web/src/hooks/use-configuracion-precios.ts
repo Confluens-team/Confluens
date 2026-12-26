@@ -40,8 +40,10 @@ export function useGuardarConfiguracionPrecios() {
       // 10/12/2026): el listado y el detalle lo muestran.
       void queryClient.invalidateQueries({ queryKey: ['presupuestos'] });
       void queryClient.invalidateQueries({ queryKey: ['eventos'] });
-      // HU-34: los servicios que pasaron al porcentaje general.
+      // HU-34: los servicios que pasaron al porcentaje general. Y si un tramo empieza hoy, subieron
+      // los precios de lista de los servicios y de los salones.
       void queryClient.invalidateQueries({ queryKey: ['servicios'] });
+      void queryClient.invalidateQueries({ queryKey: ['salones'] });
     },
   });
 }

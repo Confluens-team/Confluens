@@ -40,6 +40,7 @@ const NOMBRES_DE_CAMPO: Record<string, string> = {
   clienteId: 'Cliente',
   contrasena: 'Contraseña',
   correo: 'Correo',
+  excedente: 'Excedente',
   cuentaDePractica: 'Cuenta de práctica', // TEMPORAL (presentación de la tesis)
   descripcion: 'Descripción',
   email: 'Correo',
@@ -94,6 +95,7 @@ export function nombreDeCampo(campo: string): string {
 }
 
 const CAMPOS_EN_PESOS = new Set([
+  'excedente',
   'monto',
   'precio',
   'precioBase',

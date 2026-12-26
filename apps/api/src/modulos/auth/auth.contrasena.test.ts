@@ -94,6 +94,41 @@ describe('usuario dado de baja (HU-31 del backlog)', () => {
   });
 });
 
+describe('POST /api/auth/contrasena/verificar — controlar la actual antes de cambiarla', () => {
+  const verificar = (cuerpo: object, cookie: string | null = cookieRE) => {
+    const pedido = request(app).post('/api/auth/contrasena/verificar');
+    return (cookie ? pedido.set('Cookie', [cookie]) : pedido).send(cuerpo);
+  };
+
+  it('con la actual correcta responde 204 sin cambiar nada', async () => {
+    buscarUsuarioPorIdMock.mockResolvedValue(usuarioRE());
+
+    const respuesta = await verificar({ actual: CONTRASENA });
+
+    expect(respuesta.status).toBe(204);
+    expect(actualizarContrasenaMock).not.toHaveBeenCalled();
+  });
+
+  it('con la actual incorrecta responde 422 con el detalle en el campo', async () => {
+    buscarUsuarioPorIdMock.mockResolvedValue(usuarioRE());
+
+    const respuesta = await verificar({ actual: 'otra' });
+
+    expect(respuesta.status).toBe(422);
+    expect(respuesta.body.error.details).toEqual([
+      { campo: 'actual', mensaje: 'La contraseña actual no es correcta' },
+    ]);
+  });
+
+  it('sin la contraseña actual responde 400', async () => {
+    expect((await verificar({ actual: '' })).status).toBe(400);
+  });
+
+  it('sin sesión responde 401', async () => {
+    expect((await verificar({ actual: CONTRASENA }, null)).status).toBe(401);
+  });
+});
+
 describe('POST /api/auth/contrasena — cambiar la propia contraseña (HU-30 del backlog)', () => {
   const cambiar = (cuerpo: object, cookie: string | null = cookieRE) => {
     const pedido = request(app).post('/api/auth/contrasena');
