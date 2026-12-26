@@ -46,10 +46,7 @@ export function IniciarSesion() {
             className="size-56 rounded-2xl shadow-2xl ring-1 ring-dorado/60 lg:size-72"
           />
           <p className="font-display text-4xl leading-tight text-balance text-white italic lg:text-[2.75rem]">
-            Que te sea leve{' '}
-            <span aria-hidden className="font-sans text-[0.85em] not-italic">
-              🤗
-            </span>
+            ¡Éxitos el día de hoy!
           </p>
         </div>
 
