@@ -1,7 +1,8 @@
 import { esquemaCrearServicio, esquemaModificarServicio, type Servicio } from '@confluens/shared';
-import { ArchiveRestore, Ban, ChevronDown, ChevronLeft, Info, Pencil, Plus } from 'lucide-react';
+import { ArchiveRestore, Ban, Pencil, Plus } from 'lucide-react';
 import { useState } from 'react';
 
+import { ListadoConBajas } from '@/components/ListadoConBajas';
 import { Cargando } from '@/components/PantallaDeCarga';
 import { ErrorApiCliente } from '@/lib/api';
 import { InputImporte } from '@/components/InputImporte';
@@ -310,7 +311,6 @@ export function RegistrarServicio() {
   const { data: servicios, isLoading, isError } = useServicios(true);
   const activos = servicios?.filter((s) => s.activo) ?? [];
   const dadosDeBaja = servicios?.filter((s) => !s.activo) ?? [];
-  const [verDadosDeBaja, setVerDadosDeBaja] = useState(false);
   const [abierto, setAbierto] = useState(false);
   const [enEdicion, setEnEdicion] = useState<Servicio | null>(null);
   const cambiarEstado = useCambiarEstadoServicio();
@@ -453,73 +453,29 @@ export function RegistrarServicio() {
         </p>
       )}
       {servicios && (
-        <div className="space-y-3">
-          <p className="flex items-start gap-2.5 rounded-lg border border-dorado bg-dorado/15 px-4 py-3 text-sm font-medium">
-            <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-dorado" />
-            Un servicio dado de baja deja de ofrecerse; los presupuestos que ya lo tienen no
-            cambian.
-          </p>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="servicios-catalogo-actual" className="text-lg font-medium">
-              Catálogo actual
-            </h2>
-            <h2 id="servicios-dados-de-baja" className="text-lg font-medium">
-              <button
-                type="button"
-                aria-expanded={verDadosDeBaja}
-                aria-controls="servicios-lista-dados-de-baja"
-                onClick={() => setVerDadosDeBaja((ver) => !ver)}
-                className="flex items-center gap-2 rounded-lg border px-3 py-1.5 whitespace-nowrap transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
-              >
-                <ChevronDown
-                  aria-hidden
-                  className={cn('size-5 shrink-0 xl:hidden', verDadosDeBaja && 'rotate-180')}
-                />
-                <ChevronLeft
-                  aria-hidden
-                  className={cn('hidden size-5 shrink-0 xl:block', verDadosDeBaja && 'rotate-180')}
-                />
-                <span>
-                  Dados de baja{' '}
-                  <span className="text-muted-foreground">({dadosDeBaja.length})</span>
-                </span>
-              </button>
-            </h2>
-          </div>
-          {/* En pantallas anchas los dados de baja se abren al costado, de derecha a izquierda, y
-              cerrados le ceden todo el ancho al catálogo; en las angostas se abren arriba de él,
-              junto a su botón. */}
-          <div className="flex flex-col xl:flex-row">
-            <section aria-labelledby="servicios-catalogo-actual" className="min-w-0 flex-1">
-              {activos.length > 0 ? (
-                <ul className="divide-y rounded-lg border">{activos.map(filaDe)}</ul>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  {servicios.length === 0
-                    ? 'Todavía no hay servicios registrados.'
-                    : 'Todos los servicios están dados de baja.'}
-                </p>
-              )}
-            </section>
-            <section
-              id="servicios-lista-dados-de-baja"
-              aria-labelledby="servicios-dados-de-baja"
-              className={cn(
-                'max-xl:order-first xl:shrink-0 xl:overflow-hidden xl:transition-[width] xl:duration-300 motion-reduce:transition-none',
-                verDadosDeBaja ? 'xl:w-[42%]' : 'xl:w-0',
-              )}
-            >
-              {/* El ancho mínimo evita que los textos se reacomoden mientras se abre. */}
-              <div hidden={!verDadosDeBaja} className="max-xl:pb-6 xl:min-w-94 xl:pl-6">
-                {dadosDeBaja.length > 0 ? (
-                  <ul className="divide-y rounded-lg border">{dadosDeBaja.map(filaDe)}</ul>
-                ) : (
-                  <p className="text-sm text-muted-foreground">No hay servicios dados de baja.</p>
-                )}
-              </div>
-            </section>
-          </div>
-        </div>
+        <ListadoConBajas
+          id="servicios"
+          titulo="Catálogo actual"
+          aviso="Un servicio dado de baja deja de ofrecerse; los presupuestos que ya lo tienen no cambian."
+          cantidadDeBajas={dadosDeBaja.length}
+          dadosDeBaja={
+            dadosDeBaja.length > 0 ? (
+              <ul className="divide-y rounded-lg border">{dadosDeBaja.map(filaDe)}</ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">No hay servicios dados de baja.</p>
+            )
+          }
+        >
+          {activos.length > 0 ? (
+            <ul className="divide-y rounded-lg border">{activos.map(filaDe)}</ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              {servicios.length === 0
+                ? 'Todavía no hay servicios registrados.'
+                : 'Todos los servicios están dados de baja.'}
+            </p>
+          )}
+        </ListadoConBajas>
       )}
     </div>
   );

@@ -287,7 +287,7 @@ export function Personal({ sesion }: { sesion: Sesion }) {
   const [conContrasenaNueva, setConContrasenaNueva] = useState<Usuario | null>(null);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-8 p-6">
+    <div className="mx-auto max-w-6xl space-y-8 p-6">
       <div>
         <h1 className="text-2xl font-semibold">Personal</h1>
         <p className="text-sm text-muted-foreground">
