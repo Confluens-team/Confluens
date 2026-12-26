@@ -1,5 +1,5 @@
 import { esquemaCrearServicio, esquemaModificarServicio, type Servicio } from '@confluens/shared';
-import { ArchiveRestore, Ban, ChevronDown, Pencil, Plus } from 'lucide-react';
+import { ArchiveRestore, Ban, ChevronDown, ChevronLeft, Pencil, Plus } from 'lucide-react';
 import { useState } from 'react';
 
 import { Cargando } from '@/components/PantallaDeCarga';
@@ -304,7 +304,8 @@ function FormularioServicio({
 
 // El catálogo de servicios. El alta y el incremento mensual se abren desde sus botones, en
 // una ventana sobre el listado. Los dados de baja van en su propia lista, a la derecha, para
-// reactivarlos (HU-35 del backlog): es desplegable y arranca cerrada.
+// reactivarlos (HU-35 del backlog): arranca cerrada, como una solapa
+// angosta, y se abre hacia la izquierda.
 export function RegistrarServicio() {
   const { data: servicios, isLoading, isError } = useServicios(true);
   const activos = servicios?.filter((s) => s.activo) ?? [];
@@ -339,9 +340,9 @@ export function RegistrarServicio() {
           </p>
         </div>
         {aDarDeBaja === servicio.id ? (
-          // En su propio renglón, debajo de la descripción, para no aplastarla.
-          <span className="flex w-full flex-wrap items-center justify-end gap-1.5 text-xs">
-            ¿Dar de baja? Deja de ofrecerse; los presupuestos que ya lo tienen no cambian.
+          // Qué implica la baja está siempre a la vista, arriba de las listas.
+          <div className="flex shrink-0 items-center gap-1.5 text-xs">
+            ¿Dar de baja?
             <Button
               variant="destructive"
               size="sm"
@@ -353,7 +354,7 @@ export function RegistrarServicio() {
             <Button variant="outline" size="sm" onClick={() => setADarDeBaja(null)}>
               No
             </Button>
-          </span>
+          </div>
         ) : (
           <div className="flex shrink-0 items-center gap-2">
             {/* HU-34: el porcentaje propio, para verlo sin abrir el servicio. */}
@@ -452,11 +453,15 @@ export function RegistrarServicio() {
         </p>
       )}
       {servicios && (
-        <div className="grid gap-8 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:items-start">
-          <section aria-labelledby="servicios-catalogo-actual" className="space-y-2">
+        <div className="flex flex-col gap-8 xl:flex-row">
+          <section aria-labelledby="servicios-catalogo-actual" className="min-w-0 flex-1 space-y-2">
             <h2 id="servicios-catalogo-actual" className="text-lg font-medium">
               Catálogo actual
             </h2>
+            <p className="text-sm text-muted-foreground">
+              Un servicio dado de baja deja de ofrecerse; los presupuestos que ya lo tienen no
+              cambian.
+            </p>
             {activos.length > 0 ? (
               <ul className="divide-y rounded-lg border">{activos.map(filaDe)}</ul>
             ) : (
@@ -467,26 +472,49 @@ export function RegistrarServicio() {
               </p>
             )}
           </section>
-          <section aria-labelledby="servicios-dados-de-baja" className="space-y-2">
-            <h2 id="servicios-dados-de-baja" className="text-lg font-medium">
+          {/* En pantallas anchas es una solapa al costado que se abre hacia la izquierda y le cede el
+              ancho al catálogo cuando está cerrada; en las angostas va debajo, a lo ancho. */}
+          <section
+            aria-labelledby="servicios-dados-de-baja"
+            className={cn(
+              'xl:shrink-0 xl:overflow-hidden xl:transition-[width] xl:duration-300 motion-reduce:transition-none',
+              verDadosDeBaja ? 'xl:w-2/5' : 'xl:w-12',
+            )}
+          >
+            <h2
+              id="servicios-dados-de-baja"
+              className={cn('text-lg font-medium', !verDadosDeBaja && 'xl:h-full')}
+            >
               <button
                 type="button"
                 aria-expanded={verDadosDeBaja}
                 aria-controls="servicios-lista-dados-de-baja"
                 onClick={() => setVerDadosDeBaja((ver) => !ver)}
-                className="flex w-full items-center justify-between gap-2 rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                className={cn(
+                  'flex w-full items-center gap-3 rounded-lg border px-3 py-2 text-left whitespace-nowrap transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset',
+                  !verDadosDeBaja && 'xl:h-full xl:px-2 xl:py-3 xl:[writing-mode:vertical-rl]',
+                )}
               >
+                <ChevronDown
+                  aria-hidden
+                  className={cn('size-5 shrink-0 xl:hidden', verDadosDeBaja && 'rotate-180')}
+                />
+                <ChevronLeft
+                  aria-hidden
+                  className={cn('hidden size-5 shrink-0 xl:block', verDadosDeBaja && 'rotate-180')}
+                />
                 <span>
                   Dados de baja{' '}
                   <span className="text-muted-foreground">({dadosDeBaja.length})</span>
                 </span>
-                <ChevronDown
-                  aria-hidden
-                  className={cn('size-5 transition-transform', verDadosDeBaja && 'rotate-180')}
-                />
               </button>
             </h2>
-            <div id="servicios-lista-dados-de-baja" hidden={!verDadosDeBaja}>
+            {/* El ancho mínimo evita que los textos se reacomoden mientras se abre. */}
+            <div
+              id="servicios-lista-dados-de-baja"
+              hidden={!verDadosDeBaja}
+              className="mt-2 xl:min-w-88"
+            >
               {dadosDeBaja.length > 0 ? (
                 <ul className="divide-y rounded-lg border">{dadosDeBaja.map(filaDe)}</ul>
               ) : (
