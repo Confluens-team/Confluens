@@ -48,6 +48,7 @@ import { SelectorModalidad } from '@/components/SelectorModalidad';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { useAgendarEvento, useEvento } from '@/hooks/use-eventos';
 import {
   useChoquesDeConsulta,
@@ -1230,14 +1231,17 @@ export function EditarConsultaPorDias({
               </div>
             )}
             {tipo === 'Social' && tipoSocial === 'Otro' && (
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 sm:col-span-full">
                 <Label htmlFor="consulta-detalle-otro">Detalle</Label>
-                <Input
+                {/* Es el nombre del evento en listados y presupuestos: el texto se acomoda en varios
+                    renglones, pero se guarda sin saltos de línea. */}
+                <Textarea
                   id="consulta-detalle-otro"
                   maxLength={120}
                   value={detalleOtro}
                   aria-invalid={!detalleOtro.trim()}
-                  onChange={(e) => setDetalleOtro(e.target.value)}
+                  onChange={(e) => setDetalleOtro(e.target.value.replace(/[\r\n]+/g, ' '))}
+                  className="min-h-28"
                 />
               </div>
             )}
