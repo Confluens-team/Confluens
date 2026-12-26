@@ -182,39 +182,37 @@ function ConfiguracionDeNegocio({ sesion }: { sesion: Sesion }) {
 
 function MiCuenta({ sesion, onCerrarSesion }: { sesion: Sesion; onCerrarSesion: () => void }) {
   return (
-    <div className="grid gap-4 md:grid-cols-2">
-      <section className="rounded-xl bg-card p-6 ring-1 ring-border">
-        <div className="flex items-center gap-4">
-          <span className="flex size-12 items-center justify-center rounded-full bg-bordo font-serif text-lg text-crema uppercase">
-            {sesion.email.slice(0, 2)}
-          </span>
-          <div className="min-w-0">
-            <p className="truncate font-medium">{sesion.email}</p>
-            <p className="text-sm text-muted-foreground">{NOMBRES_DE_ROL[sesion.rol]}</p>
-          </div>
+    <section className="rounded-xl bg-card p-6 ring-1 ring-border">
+      <div className="flex items-center gap-4">
+        <span className="flex size-12 items-center justify-center rounded-full bg-bordo font-serif text-lg text-crema uppercase">
+          {sesion.email.slice(0, 2)}
+        </span>
+        <div className="min-w-0">
+          <p className="truncate font-medium">{sesion.email}</p>
+          <p className="text-sm text-muted-foreground">{NOMBRES_DE_ROL[sesion.rol]}</p>
         </div>
-        <dl className="mt-6 space-y-3 text-sm">
-          <div className="flex justify-between gap-4">
-            <dt className="text-muted-foreground">Email</dt>
-            <dd className="truncate">{sesion.email}</dd>
-          </div>
-          <div className="flex justify-between gap-4">
-            <dt className="text-muted-foreground">Rol</dt>
-            <dd>{NOMBRES_DE_ROL[sesion.rol]}</dd>
-          </div>
-          <div className="flex justify-between gap-4">
-            <dt className="text-muted-foreground">Sesión</dt>
-            <dd>Se cierra sola tras 2 horas sin actividad</dd>
-          </div>
-        </dl>
-        <div className="mt-6 flex flex-wrap items-center gap-2">
-          <Button variant="outline" onClick={onCerrarSesion}>
-            <LogOut /> Cerrar sesión
-          </Button>
-          <BotonCambiarMiContrasena />
+      </div>
+      <dl className="mt-6 max-w-md space-y-3 text-sm">
+        <div className="flex justify-between gap-4">
+          <dt className="text-muted-foreground">Email</dt>
+          <dd className="truncate">{sesion.email}</dd>
         </div>
-      </section>
-    </div>
+        <div className="flex justify-between gap-4">
+          <dt className="text-muted-foreground">Rol</dt>
+          <dd>{NOMBRES_DE_ROL[sesion.rol]}</dd>
+        </div>
+        <div className="flex justify-between gap-4">
+          <dt className="text-muted-foreground">Sesión</dt>
+          <dd>Se cierra sola tras 2 horas sin actividad</dd>
+        </div>
+      </dl>
+      <div className="mt-6 flex flex-wrap items-start gap-2">
+        <Button variant="outline" onClick={onCerrarSesion}>
+          <LogOut /> Cerrar sesión
+        </Button>
+        <BotonCambiarMiContrasena />
+      </div>
+    </section>
   );
 }
 
