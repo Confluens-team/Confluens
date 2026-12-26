@@ -45,9 +45,8 @@ export function IniciarSesion() {
             height={300}
             className="size-56 rounded-2xl shadow-2xl ring-1 ring-dorado/60 lg:size-72"
           />
-          {/* lang: la página está en español y el lector de pantalla tiene que leerlo en inglés. */}
-          <p lang="en" className="font-display text-3xl leading-snug italic lg:text-4xl">
-            Welcome Back Sir
+          <p className="font-serif text-2xl font-semibold text-balance text-white lg:text-3xl">
+            ¡Bienvenidos de nuevo!
           </p>
         </div>
 
