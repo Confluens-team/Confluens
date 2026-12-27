@@ -56,8 +56,7 @@ const PESTANIAS: { valor: Pestania; texto: string; icono: typeof Inbox; bajada: 
     valor: 'agenda',
     texto: 'Agenda',
     icono: CalendarDays,
-    bajada:
-      'Calendario de eventos por mes, semana y día, con filtros por salón y por estado. Juan Prueba',
+    bajada: 'Calendario de eventos por mes, semana y día, con filtros por salón y por estado.',
   },
   {
     valor: 'eventos',
